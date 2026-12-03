@@ -28,7 +28,7 @@ struct RootView: View {
     case .loading:
       SplashView()
     case .needsFamily:
-      NavigationStack { FamilyStartView() }
+      FamilyStartView()
     case .needsPin:
       SetPinView()
     case .ready:

@@ -14,8 +14,9 @@ final class AppModel {
   private(set) var activity: [ActivityItem] = []
   private(set) var activityHasMore = true
 
-  /// Set when the app is opened from an invite link (kinomy://join?token=).
-  var pendingInviteToken: String?
+  /// An invite link that hasn't been used yet (kinomy://join?token=).
+  /// Saved to disk so it survives signing up and the app being closed.
+  private(set) var pendingInviteToken: String?
 
   let api = APIClient.shared
   private let realtime = Realtime()
@@ -31,6 +32,7 @@ final class AppModel {
 
   init() {
     selectedFamilyId = UserDefaults.standard.string(forKey: AppModel.familyKey)
+    pendingInviteToken = PendingInvite.load()
     realtime.onEvent = { [weak self] event in
       guard let self, event.familyId == self.selectedFamilyId else { return }
       Task { await self.refresh() }
@@ -40,6 +42,20 @@ final class AppModel {
   private func select(_ familyId: String?) {
     selectedFamilyId = familyId
     UserDefaults.standard.set(familyId, forKey: AppModel.familyKey)
+  }
+
+  // MARK: Invites
+
+  /// Called when an invite link opens the app, signed in or not.
+  func receiveInvite(_ token: String) {
+    pendingInviteToken = token
+    PendingInvite.save(token)
+  }
+
+  /// After the invite is used, or the server says it's dead.
+  func clearInvite() {
+    pendingInviteToken = nil
+    PendingInvite.save(nil)
   }
 
   // MARK: Lifecycle
@@ -129,5 +145,35 @@ final class AppModel {
       "activity", ["family_id": familyId, "before_seq": last.seq, "limit": 30]) else { return }
     activity.append(contentsOf: page.items)
     activityHasMore = page.items.count == 30
+  }
+}
+
+/// The saved invite code. Kept at most 7 days (the longest invite lifetime);
+/// the server is the real judge of whether it still works.
+enum PendingInvite {
+  private static let tokenKey = "kinomy.pendingInvite.token"
+  private static let dateKey = "kinomy.pendingInvite.savedAt"
+  private static let maxAge: TimeInterval = 7 * 24 * 3600
+
+  static func load() -> String? {
+    let d = UserDefaults.standard
+    guard let token = d.string(forKey: tokenKey),
+          let saved = d.object(forKey: dateKey) as? Date,
+          Date().timeIntervalSince(saved) < maxAge else {
+      save(nil)
+      return nil
+    }
+    return token
+  }
+
+  static func save(_ token: String?) {
+    let d = UserDefaults.standard
+    if let token {
+      d.set(token, forKey: tokenKey)
+      d.set(Date(), forKey: dateKey)
+    } else {
+      d.removeObject(forKey: tokenKey)
+      d.removeObject(forKey: dateKey)
+    }
   }
 }

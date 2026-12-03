@@ -3,8 +3,29 @@ import SwiftUI
 /// First screen after sign-up when the user isn't in any family yet.
 struct FamilyStartView: View {
   @Environment(AppModel.self) private var model
+  @State private var path: [Route] = []
+  enum Route: Hashable { case join, create }
 
   var body: some View {
+    NavigationStack(path: $path) {
+      content
+        .navigationDestination(for: Route.self) { route in
+          switch route {
+          case .join: JoinFamilyView(initialToken: model.pendingInviteToken)
+          case .create: CreateFamilyView()
+          }
+        }
+    }
+    // A saved or newly opened invite link goes straight to joining.
+    .onAppear(perform: openInviteIfAny)
+    .onChange(of: model.pendingInviteToken) { _, _ in openInviteIfAny() }
+  }
+
+  private func openInviteIfAny() {
+    if model.pendingInviteToken != nil, path.last != .join { path = [.join] }
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
       Spacer()
       Mascot(pose: .waving, size: 140).frame(maxWidth: .infinity)
@@ -12,9 +33,9 @@ struct FamilyStartView: View {
       Text("Parents run the family bank. Kids earn, save and pay — with pretend money that works like the real thing.")
         .font(Theme.body(16)).foregroundStyle(Theme.muted)
       Spacer()
-      NavigationLink { JoinFamilyView(initialToken: model.pendingInviteToken) } label: { Text("Join with a code") }
+      NavigationLink(value: Route.join) { Text("Join with a code") }
         .buttonStyle(.pill)
-      NavigationLink { CreateFamilyView() } label: { Text("I'm a parent — start a family") }
+      NavigationLink(value: Route.create) { Text("I'm a parent — start a family") }
         .buttonStyle(.pillSecondary)
       Button("Sign out") { Task { await model.signOut() } }
         .font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.muted)
@@ -52,6 +73,7 @@ struct CreateFamilyView: View {
 }
 
 struct JoinFamilyView: View {
+  static let deadInviteCodes: Set<String> = ["invite_expired", "invite_used", "invite_invalid", "already_member"]
   @Environment(AppModel.self) private var model
   var initialToken: String?
   @State private var token: String?
@@ -66,11 +88,18 @@ struct JoinFamilyView: View {
       if let token {
         FormScreen(title: "Join your family", subtitle: "Pick how your family sees you.",
                    actionTitle: "Join", actionEnabled: !displayName.trimmed.isEmpty && Handle.isValid(handle), error: $error) {
-          let joined: Joined = try await model.api.call("redeem_invite", [
-            "token": token, "display_name": displayName.trimmed, "handle": handle.trimmed.lowercased(),
-          ])
-          model.pendingInviteToken = nil
-          await model.didJoin(familyId: joined.familyId)
+          do {
+            let joined: Joined = try await model.api.call("redeem_invite", [
+              "token": token, "display_name": displayName.trimmed, "handle": handle.trimmed.lowercased(),
+            ])
+            model.clearInvite()
+            await model.didJoin(familyId: joined.familyId)
+          } catch let e as APIError where JoinFamilyView.deadInviteCodes.contains(e.code) {
+            // The code can't work again: forget it and go back to scanning.
+            model.clearInvite()
+            self.token = nil
+            throw e
+          }
         } fields: {
           LabeledField("Your name", text: $displayName, prompt: "Kim", contentType: .givenName)
           HandleField(handle: $handle)
@@ -87,6 +116,7 @@ struct JoinFamilyView: View {
       }
     }
     .onAppear { if token == nil, let initialToken { token = initialToken } }
+    .onChange(of: model.pendingInviteToken) { _, new in if let new { token = new; error = nil } }
     .fullScreenCover(isPresented: $scanning) {
       QRScannerView { value in
         scanning = false

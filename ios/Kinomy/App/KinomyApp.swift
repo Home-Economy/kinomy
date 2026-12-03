@@ -21,7 +21,7 @@ struct KinomyApp: App {
         .preferredColorScheme(.dark)
         .onOpenURL { url in
           // kinomy://join?token=...
-          if let token = InviteLink.token(from: url) { model.pendingInviteToken = token }
+          if let token = InviteLink.token(from: url) { model.receiveInvite(token) }
         }
     }
   }

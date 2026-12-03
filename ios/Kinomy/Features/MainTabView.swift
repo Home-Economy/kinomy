@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct MainTabView: View {
+  @Environment(AppModel.self) private var model
   @State private var tab: TabID = .home
+  @State private var joining = false
   enum TabID { case home, chores, store, invest, me }
 
   var body: some View {
@@ -19,6 +21,22 @@ struct MainTabView: View {
     }
     .tint(Theme.accentText)
     .onChange(of: tab) { _, _ in Haptics.tap() }
+    // An invite link opened while already signed in (e.g. joining a second
+    // family). Own state, so a dead code can show its error without closing.
+    .onAppear { if model.pendingInviteToken != nil { joining = true } }
+    .onChange(of: model.pendingInviteToken) { _, new in if new != nil { joining = true } }
+    .sheet(isPresented: $joining, onDismiss: { model.clearInvite() }) {
+      NavigationStack {
+        JoinFamilyView(initialToken: model.pendingInviteToken)
+          .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+              Button { joining = false } label: { Image(systemName: "xmark") }
+                .foregroundStyle(Theme.text).accessibilityLabel("Close")
+            }
+          }
+      }
+      .presentationBackground(Theme.background)
+    }
   }
 }
 
