@@ -3,6 +3,7 @@ package com.jiayangchen.kinomy
 import android.app.Application
 import android.content.Context
 import com.clerk.api.Clerk
+import com.clerk.api.ClerkConfigurationOptions
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -17,7 +18,11 @@ class KinomyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.CLERK_PUBLISHABLE_KEY.isNotBlank()) {
-            Clerk.initialize(this, BuildConfig.CLERK_PUBLISHABLE_KEY)
+            Clerk.initialize(
+                this,
+                BuildConfig.CLERK_PUBLISHABLE_KEY,
+                options = ClerkConfigurationOptions(telemetryEnabled = false),
+            )
         }
     }
 }
