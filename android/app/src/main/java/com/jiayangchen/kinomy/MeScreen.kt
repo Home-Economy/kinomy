@@ -334,8 +334,8 @@ private fun KidDetail(app: AppModel, kid: KidUi, reload: () -> Unit, back: () ->
                                         true
                                     }
                                     if (removed == true) {
-                                        back()
                                         app.refresh()
+                                        back()
                                     }
                                 }
                             }

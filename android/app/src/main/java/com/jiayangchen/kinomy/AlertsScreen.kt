@@ -32,19 +32,20 @@ fun AlertsScreen(app: AppModel) = key(app.familyId) {
     val action = remember { FeatureAction() }
     var items by remember { mutableStateOf<List<AlertItem>?>(null) }
     var hasMore by remember { mutableStateOf(false) }
-    var markedThrough by remember { mutableStateOf<String?>(null) }
+    var needsMore by remember { mutableStateOf(false) }
     val pageSize = 40
 
     suspend fun markRead() {
         val latest = items?.firstOrNull()?.createdAt
-        if (latest != null && latest != markedThrough) {
+        if (latest != null) {
             app.api.run("mark_notifications_read", "family_id" to family, "up_to" to latest)
-            markedThrough = latest
+            items = items?.map { it.copy(read = true) }
             app.refresh()
         }
     }
 
     suspend fun fetch(more: Boolean) {
+        needsMore = more
         val previous = items.orEmpty()
         val page = app.api.call<AlertsPage>("notifications", "family_id" to family,
             "before_seq" to previous.lastOrNull()?.seq?.takeIf { more }, "limit" to pageSize)
@@ -66,7 +67,11 @@ fun AlertsScreen(app: AppModel) = key(app.familyId) {
         }
         if (action.error != null) {
             FeatureButton("Retry", action) {
-                if (items == null) fetch(false) else markRead()
+                when {
+                    needsMore -> fetch(true)
+                    items == null -> fetch(false)
+                    else -> markRead()
+                }
             }
         }
         if (hasMore) FeatureButton("Load more", action) { fetch(true) }

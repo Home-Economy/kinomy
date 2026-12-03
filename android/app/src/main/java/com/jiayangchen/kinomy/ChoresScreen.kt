@@ -288,8 +288,8 @@ private fun ReviewChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
                     true
                 }
                 if (done == true) {
-                    back()
                     app.refresh()
+                    back()
                 }
             }
             Pill("Send back", { sendingBack = true }, secondary = true, enabled = !action.busy)

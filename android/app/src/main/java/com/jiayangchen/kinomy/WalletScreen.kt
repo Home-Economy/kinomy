@@ -135,8 +135,8 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                                         }
                                         if (done == true) {
                                             requestKeys.remove(request.requestId to true)
-                                            receipt = WalletReceipt("Paid to ${request.from.displayName}", request.amountCents, request.memo)
                                             app.refresh()
+                                            receipt = WalletReceipt("Paid to ${request.from.displayName}", request.amountCents, request.memo)
                                         }
                                     }
                                 }
@@ -294,8 +294,8 @@ private fun MoneyEntry(app: AppModel, mode: MoneyMode, close: () -> Unit, comple
                 ) else app.api.call<MoneyResult>("pay", *args, "to_membership_id" to person.membershipId, "pin" to pin)
             }
             if (result != null) {
-                complete(WalletReceipt("${mode.receiptLabel} ${person.displayName}", result.amountCents ?: cents, note))
                 app.refresh()
+                complete(WalletReceipt("${mode.receiptLabel} ${person.displayName}", result.amountCents ?: cents, note))
             }
         }
     }
@@ -392,8 +392,8 @@ private fun SavingsScreen(app: AppModel, close: () -> Unit) {
                     true
                 }
                 if (done == true) {
-                    direction = null
                     app.refresh()
+                    direction = null
                 }
             }
         }
