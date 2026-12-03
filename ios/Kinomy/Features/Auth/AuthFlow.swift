@@ -12,6 +12,7 @@ import SwiftUI
 @Observable
 final class AuthFlow {
   enum Step: Hashable {
+    case kidScan
     case signInPassword
     case signInCode(FactorStrategy)
     case signInSecondFactor
@@ -85,6 +86,15 @@ final class AuthFlow {
       try await route(signUp: signUp)
     }
   }
+
+  /// A kid whose parent made their account: scanned code → server ticket →
+  /// Clerk session. No email, no password.
+  func signInAsKid(code: String) async throws {
+    let ticket = try await APIClient.shared.kidLoginTicket(code: code)
+    try await route(signIn: try await Clerk.shared.auth.signInWithTicket(ticket))
+  }
+
+  func showKidScan() { push(.kidScan) }
 
   func continueWith(_ provider: OAuthProvider) async throws {
     // Apple must use the native sheet, not the web OAuth flow.
@@ -297,6 +307,7 @@ final class AuthFlow {
     if isCancellation(error) { return nil }
     if let clerk = error as? ClerkAPIError { return clerk.longMessage ?? clerk.message ?? "Something went wrong." }
     if let flow = error as? AuthFlowError { return flow.errorDescription }
+    if let api = error as? APIError { return api.errorDescription }
     return error.localizedDescription
   }
 

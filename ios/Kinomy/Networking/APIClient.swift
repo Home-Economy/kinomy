@@ -39,6 +39,11 @@ struct APIError: Error, LocalizedError {
     case "not_authenticated": "Please sign in again."
     case "rate_limited": "Slow down a little and try again."
     case "network": "Can't reach kinomy. Check your connection."
+    case "login_code_invalid": "That sign-in code isn't valid. Ask a parent for a new one."
+    case "login_code_used": "That sign-in code was already used. Ask a parent for a new one."
+    case "login_code_expired": "That sign-in code expired. Ask a parent for a new one."
+    case "login_create_failed": "Couldn't create the account" + (detail.map { ": \($0)" } ?? ".")
+    case "login_failed": "Couldn't sign in. Try again."
     default: detail ?? "Something went wrong."
     }
   }
@@ -100,6 +105,25 @@ final class APIClient {
   func removeKid(familyId: String, kidId: String, pin: String, idempotencyKey: String) async throws {
     let body = try JSONSerialization.data(withJSONObject: ["pin": pin, "idempotency_key": idempotencyKey])
     let _: OKResult = try await send(path: "/api/families/\(familyId)/kids/\(kidId)", method: "DELETE", body: body)
+  }
+
+  // MARK: Kid accounts
+
+  /// Parent adds a kid; returns the code the kid scans to sign in.
+  func addKid(familyId: String, displayName: String, handle: String) async throws -> KidLoginCode {
+    let body = try JSONSerialization.data(withJSONObject: ["display_name": displayName, "handle": handle])
+    return try await send(path: "/api/families/\(familyId)/kids", method: "POST", body: body)
+  }
+
+  /// Kid's phone, signed out: trade a scanned code for a Clerk sign-in ticket.
+  func kidLoginTicket(code: String) async throws -> String {
+    var request = URLRequest(url: AppConfig.apiURL.appending(path: "/auth/kid-login"))
+    request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONSerialization.data(withJSONObject: ["code": code])
+    let (data, response) = try await perform(request)
+    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    return try decoder.decode(KidLoginTicket.self, from: data).ticket
   }
 
   // MARK: Chore photos

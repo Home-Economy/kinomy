@@ -28,7 +28,8 @@ A real phone can't reach `localhost`. Change `KINOMY_API_URL` in `Debug.xcconfig
 
 The sign-in screens read the instance settings at runtime, so these are dashboard switches, not code:
 
-- **User & authentication → Username**: on, and usable for sign-in. Kids sign up with only a username and password.
+- **User & authentication → Username**: on. The server gives parent-added kids a random username, and kids who sign up
+  themselves can use username + password.
 - **Email**: on, but *optional* at sign-up. Parents use it; kids don't need one.
 - **Password**: on.
 - **Apple**: on, with the native app's bundle ID `com.jiayangchen.kinomy` and your Team ID.
@@ -52,7 +53,14 @@ The sign-in screens read the instance settings at runtime, so these are dashboar
 | `State/` | `AppModel`: families, selected family, home data |
 | `Features/Auth` | Custom Clerk sign-in/sign-up, one view per step |
 | `Features/Onboarding` | Create family, join by QR, set PIN |
+| `Features/Parent` | Kids (add kid + sign-in QR, allowance, limits, removal), invites, family settings |
 | `Features/Home`, `Pay`, `Chores`, `Me`, `Parent`, `Notifications` | The tabs and their screens |
+
+## How kids sign in
+
+A parent adds the kid in Me → Kids → +, and their phone shows a QR. On the kid's phone, "I'm a kid: scan to sign in"
+scans it and the kid is in. There's no email and no password. If the kid is signed out or gets a new phone, the parent shows a fresh code from the
+kid's page. Codes work once and last 10 minutes. Kids who made their own account join with an invite code instead.
 
 ## Rules this app follows
 

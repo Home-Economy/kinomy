@@ -20,6 +20,7 @@ final class KidsModel {
 struct KidsListView: View {
   @Environment(AppModel.self) private var app
   @State private var model = KidsModel()
+  @State private var adding = false
 
   var body: some View {
     ScrollView {
@@ -29,7 +30,9 @@ struct KidsListView: View {
             VStack(spacing: Theme.Spacing.m) {
               Mascot(pose: .waving, size: 90)
               Text("No kids yet").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-              NavigationLink("Invite a kid") { InviteView() }.buttonStyle(.pill)
+              Text("Add your kid here, then they scan a code on their phone to sign in. No email or password.")
+                .font(Theme.body(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+              Button("Add a kid") { adding = true }.buttonStyle(.pill)
             }
             .frame(maxWidth: .infinity)
           }
@@ -61,6 +64,13 @@ struct KidsListView: View {
     .refreshable { await model.load(app) }
     .task { await model.load(app) }
     .screenBackground()
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Button { adding = true } label: { Image(systemName: "plus") }
+          .foregroundStyle(Theme.accentText).accessibilityLabel("Add a kid")
+      }
+    }
+    .sheet(isPresented: $adding, onDismiss: { Task { await model.load(app) } }) { AddKidView() }
     .navigationTitle("Kids")
     .navigationBarTitleDisplayMode(.inline)
   }
@@ -75,6 +85,7 @@ struct KidDetailView: View {
   @State private var editingAllowance = false
   @State private var editingLimit = false
   @State private var settingPassword = false
+  @State private var showingLoginCode = false
   @State private var confirmRemove = false
   @State private var message: String?
   @State private var error: String?
@@ -116,12 +127,18 @@ struct KidDetailView: View {
         }
 
         section("Account") {
+          Button { showingLoginCode = true } label: {
+            ListRow(icon: "qrcode", title: "Sign-in code", subtitle: "Show a code \(k.displayName) scans to sign in") {
+              Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+            }
+          }
+          .buttonStyle(.plain)
           actionRow("lock.rotation", "Reset PIN", k.pinLockedUntil.map { _ in "Locked right now" } ?? "They'll pick a new one") {
             try await app.api.run("reset_member_pin", ["family_id": app.selectedFamilyId, "membership_id": k.membershipId])
             message = "\(k.displayName) will set a new PIN next time."
           }
           Button { settingPassword = true } label: {
-            ListRow(icon: "key.fill", title: "Reset password", subtitle: "For username sign-in")
+            ListRow(icon: "key.fill", title: "Reset password", subtitle: "Only if they made their own account")
           }
           .buttonStyle(.plain)
           actionRow("rectangle.portrait.and.arrow.right", "Sign out everywhere", "Ends every session on every device") {
@@ -147,6 +164,7 @@ struct KidDetailView: View {
     .sheet(isPresented: $editingAllowance, onDismiss: reload) { AllowanceEditor(kid: k) }
     .sheet(isPresented: $editingLimit, onDismiss: reload) { SendLimitEditor(kid: k) }
     .sheet(isPresented: $settingPassword) { KidPasswordSheet(kid: k) }
+    .sheet(isPresented: $showingLoginCode) { KidLoginCodeSheet(kidId: k.membershipId, kidName: k.displayName, initial: nil) }
     .confirmationDialog("Remove \(k.displayName)?", isPresented: $confirmRemove, titleVisibility: .visible) {
       Button("Remove", role: .destructive) { Task { await remove() } }
     } message: {

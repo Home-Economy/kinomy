@@ -29,7 +29,7 @@ struct InviteView: View {
                 .foregroundStyle(left > 0 ? Theme.muted : Theme.loss)
             }
             Text(kind == "kid"
-                 ? "Have your kid open kinomy, choose Join with a code, and scan this. It works once."
+                 ? "For a kid who already has kinomy (their own account, or from another family). They tap Join with a code (or Me → Join another family) and scan this. It works once."
                  : "Send this to the other parent. It works once.")
               .font(Theme.body(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             if kind == "parent" {

@@ -20,8 +20,10 @@ struct KinomyApp: App {
         .environment(pins)
         .preferredColorScheme(.dark)
         .onOpenURL { url in
-          // kinomy://join?token=...
+          // kinomy://join?token=...      join a family (signed in, or after signing up)
+          // kinomy://kid-login?code=...  a parent-made kid signs in on this phone
           if let token = InviteLink.token(from: url) { model.receiveInvite(token) }
+          if let code = KidLoginLink.code(from: url) { model.pendingKidLoginCode = code }
         }
     }
   }
@@ -61,6 +63,23 @@ enum InviteLink {
   static func token(from text: String) -> String? {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if let url = URL(string: trimmed), let token = token(from: url) { return token }
+    return trimmed.range(of: "^[A-Za-z0-9_-]{16,64}$", options: .regularExpression) != nil ? trimmed : nil
+  }
+}
+
+enum KidLoginLink {
+  static func url(code: String) -> String { "kinomy://kid-login?code=\(code)" }
+
+  static func code(from url: URL) -> String? {
+    guard url.scheme == "kinomy", url.host == "kid-login" else { return nil }
+    return URLComponents(url: url, resolvingAgainstBaseURL: false)?
+      .queryItems?.first { $0.name == "code" }?.value
+  }
+
+  /// Accepts the full link or a bare code typed by hand.
+  static func code(from text: String) -> String? {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let url = URL(string: trimmed), let code = code(from: url) { return code }
     return trimmed.range(of: "^[A-Za-z0-9_-]{16,64}$", options: .regularExpression) != nil ? trimmed : nil
   }
 }

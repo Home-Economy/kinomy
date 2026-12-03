@@ -36,3 +36,26 @@ The owner chose to build without Supabase. Mapping:
 - Chore photos are re-encoded to JPEG (max 1600px, EXIF/location stripped), stored privately, and only served through the API after a visibility check.
 - Money errors come back as stable codes (`insufficient_funds`, `daily_limit_exceeded`, …). PIN failures are returned (`{ok:false, error:'wrong_pin'}`) rather than raised, so the failed attempt is committed.
 - Activity and notifications page by a sequence number, not a timestamp (several rows can share one timestamp).
+
+## Kid accounts made by parents (user decision, 2026-12-03)
+
+Parents add kids on their own phone (Me → Kids → +). The server creates the kid's
+Clerk login with no email and no password (a random, never-shown username,
+`private_metadata.kinomy_managed_kid = true`), then `service.create_kid` adds the
+membership. If the database step fails, the server deletes the login again.
+
+Kids sign in by scanning a code from the parent's phone:
+
+- Codes last 10 minutes, work once, and are stored only as a sha256 hash
+  (`kid_login_codes`, with no client grants).
+- A new code for a kid cancels that kid's older unused codes.
+- `POST /auth/kid-login` (no session; 20 per 15 minutes per IP) trades the code for
+  a 2-minute Clerk sign-in token, which the app redeems with `signInWithTicket`.
+- No code is ever issued for, or redeemed by, a login that is a parent in any family.
+
+The user also chose:
+
+- **Signed out or a new phone:** the parent shows a new code (Kids → name → Sign-in code). Kids have no passwords.
+- **Second family:** the already-signed-in kid scans that family's invite (Me → Join another family). One login, separate memberships.
+- **Self sign-up stays:** kids may still create their own account (Apple, Google or username) and join with an invite code.
+

@@ -14,6 +14,10 @@ final class AppModel {
   private(set) var activity: [ActivityItem] = []
   private(set) var activityHasMore = true
 
+  /// A kid sign-in link opened while signed out. Memory only: it's good for
+  /// 10 minutes, so there's no point keeping it across launches.
+  var pendingKidLoginCode: String?
+
   /// An invite link that hasn't been used yet (kinomy://join?token=).
   /// Saved to disk so it survives signing up and the app being closed.
   private(set) var pendingInviteToken: String?
@@ -63,6 +67,7 @@ final class AppModel {
   /// After sign-in (or launch with a session): load families, pick one.
   func bootstrap() async {
     phase = .loading
+    pendingKidLoginCode = nil // only means something while signed out
     do {
       me = try await api.call("me")
       if current == nil { select(memberships.first?.familyId) }

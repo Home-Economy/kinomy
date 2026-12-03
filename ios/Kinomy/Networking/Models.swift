@@ -191,3 +191,6 @@ struct MoneyResult: Decodable { let transactionId: String?; let amountCents: Int
 struct RequestCreated: Decodable { let requestId: String }
 struct ChoreCreated: Decodable { let choreId: String }
 struct PhotoUploaded: Decodable { let photoPath: String }
+/// A one-time code a kid scans to sign in (10 minutes, single use).
+struct KidLoginCode: Decodable, Identifiable { let membershipId: String; let code: String; let expiresAt: Date; var id: String { code } }
+struct KidLoginTicket: Decodable { let ticket: String }

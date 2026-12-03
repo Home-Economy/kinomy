@@ -50,7 +50,11 @@ struct AuthStartView: View {
             ErrorText(message: error)
           }
 
-          Text("Kids: sign in with the username your parent helped you set up.")
+          Button { flow.showKidScan() } label: {
+            Label("I'm a kid: scan to sign in", systemImage: "qrcode.viewfinder")
+          }
+          .buttonStyle(.pillSecondary)
+          Text("Your parent shows the code from their phone (Me → Kids).")
             .font(Theme.body(13))
             .foregroundStyle(Theme.muted)
             .multilineTextAlignment(.center)
