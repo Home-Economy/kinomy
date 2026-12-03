@@ -21,7 +21,10 @@
 			<key>CFBundleURLSchemes</key><array><string>kinomy</string></array>
 		</dict>
 	</array>
-	<key>NSCameraUsageDescription</key><string>Scan a family invite code, or take a photo of a finished chore.</string>
+	<key>NSCameraUsageDescription</key><string>Scan a family invite code or a pay code, or take a photo of a finished chore.</string>
+	<key>NFCReaderUsageDescription</key><string>Tap a kinomy card to pay at the family store.</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array><string>D2760000850101</string></array>
 	<key>NSFaceIDUsageDescription</key><string>Use Face ID instead of typing your PIN.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>Attach a photo of a finished chore.</string>
 	<key>NSAppTransportSecurity</key>

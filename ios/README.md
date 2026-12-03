@@ -52,12 +52,23 @@ The sign-in screens read the instance settings at runtime, so these are dashboar
 | `Theme/` | Cobalt tokens, fonts, pill buttons, cards, form helpers, money formatting, haptics |
 | `Mascot/` | `Mascot(pose:)`. Drop final art into the asset catalog as `bo-<pose>`; a drawn placeholder shows until then |
 | `Networking/` | API client (Clerk token as Bearer), models, realtime WebSocket |
-| `Security/` | PIN keypad, Face ID keychain vault, the coordinator that asks for a PIN and retries on a wrong one |
+| `Security/` | PIN keypad, Face ID keychain vault, the coordinator that asks for a PIN and retries on a wrong one, the NFC card reader |
 | `State/` | `AppModel`: families, selected family, home data |
 | `Features/Auth` | Custom Clerk sign-in/sign-up, one view per step |
 | `Features/Onboarding` | Create family, join by QR, set PIN |
 | `Features/Parent` | Kids (add kid + sign-in QR, allowance, limits, removal), invites, family settings |
 | `Features/Home`, `Pay`, `Chores`, `Me`, `Parent`, `Notifications` | The tabs and their screens |
+| `Features/Store` | Kid shop and pay code; parent store (hand over, items, sales, cards) and the register |
+
+## Store and NFC cards
+
+- The register reads NFC cards with Core NFC (`Security/NFCReader.swift`). The app needs the **NFC Tag Reading**
+  capability: `Kinomy.entitlements` has `com.apple.developer.nfc.readersession.formats = [TAG]`, and `Info.plist`
+  has `NFCReaderUsageDescription` plus one ISO 7816 select identifier (required by iOS when polling ISO 14443).
+  Turn on NFC Tag Reading for the App ID in the Apple Developer portal too.
+- NFC needs a physical iPhone (XR or newer); the simulator can't read tags. Cheap NTAG213/215 stickers work. The app
+  only reads the tag's ID; the server hashes it and caps every tap.
+- Tablets: the iOS app is iPhone-only. On an iPad, parents use the web register (QR codes and requests).
 
 ## How kids sign in
 

@@ -39,13 +39,9 @@ struct ShopView: View {
           }
           if !data.myOrders.isEmpty {
             Text("Your orders").sectionLabel().padding(.leading, Theme.Spacing.s).padding(.top, Theme.Spacing.s)
-            VStack(spacing: 0) {
-              ForEach(data.myOrders) { sale in
-                SaleRow(sale: sale).padding(.horizontal, Theme.Spacing.l).padding(.vertical, Theme.Spacing.s)
-              }
+            ListCard {
+              ForEach(data.myOrders) { sale in SaleRow(sale: sale).listRow() }
             }
-            .padding(.vertical, Theme.Spacing.s)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
           }
         } else if model.error == nil {
           ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 80)

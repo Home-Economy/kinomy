@@ -28,6 +28,7 @@ struct QRCodeImage: View {
 
 /// Full-screen camera that reports the first QR code it sees.
 struct QRScannerView: View {
+  var title = "Scan the invite code"
   let onFound: (String) -> Void
   let onCancel: () -> Void
 
@@ -40,7 +41,7 @@ struct QRScannerView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
       HStack {
-        Text("Scan the invite code").font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text)
+        Text(title).font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text)
         Spacer()
         Button(action: onCancel) {
           Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text)
