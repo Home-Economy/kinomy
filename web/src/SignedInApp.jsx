@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useFamily } from './state/FamilyProvider.jsx';
 import { Button, ErrorText, FullScreenSpinner, Mascot } from './components/ui.jsx';
 import { loadPendingInvite } from './lib/pendingInvite.js';
@@ -13,9 +13,11 @@ import KidsPage from './pages/kids/KidsPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
 import SettingsPage from './pages/settings/SettingsPage.jsx';
 import StorePage from './pages/store/StorePage.jsx';
+import RegisterPage from './pages/register/RegisterPage.jsx';
 
 export default function SignedInApp() {
   const family = useFamily();
+  const location = useLocation();
   // An invite link opened before signing in (or just now) takes priority.
   const [inviteToken, setInviteToken] = useState(loadPendingInvite);
 
@@ -36,6 +38,9 @@ export default function SignedInApp() {
   if (inviteToken) return <JoinFamily token={inviteToken} onDone={() => setInviteToken(null)} />;
   if (family.phase === 'needsFamily') return <FamilyStart />;
   if (family.phase === 'needsPin') return <SetPin />;
+
+  // The register is full screen, outside the app's navigation (parents only).
+  if (family.isParent && location.pathname === '/register') return <RegisterPage />;
 
   return (
     <Shell>
