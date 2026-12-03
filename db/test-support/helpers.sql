@@ -1,7 +1,7 @@
 -- Loaded into kinomy_test only (never a migration). Lets pgTAP files act as a
 -- signed-in Clerk user under the same restricted role the API uses.
 CREATE SCHEMA IF NOT EXISTS tests;
-GRANT USAGE ON SCHEMA tests TO kinomy_user;
+GRANT USAGE ON SCHEMA tests TO kinomy_user, kinomy_service;
 
 -- Become a signed-in user: set the Clerk claims and drop to kinomy_user.
 CREATE OR REPLACE FUNCTION tests.act_as(p_sub text) RETURNS void
@@ -94,6 +94,6 @@ BEGIN
     JOIN pg_depend d ON d.objid = p.oid AND d.deptype = 'e'
     JOIN pg_extension e ON e.oid = d.refobjid AND e.extname = 'pgtap'
   LOOP
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO kinomy_user', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO kinomy_user, kinomy_service', f);
   END LOOP;
 END $$;

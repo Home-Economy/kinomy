@@ -126,8 +126,10 @@ BEGIN
   IF p_from.role = 'kid' THEN
     PERFORM internal.check_kid_can_send(p_from.id, p_amount);
   END IF;
+  -- to_membership_id: a parent recipient's money lands in the shared
+  -- treasury, so the feed needs this to say which parent was paid.
   RETURN internal.post_transaction(p_from.family_id, p_kind, p_from.id, p_memo,
-    ARRAY[v_from, v_to], ARRAY[-p_amount, p_amount]);
+    ARRAY[v_from, v_to], ARRAY[-p_amount, p_amount], jsonb_build_object('to_membership_id', p_to.id));
 END $$;
 
 -- Pay ---------------------------------------------------------------------------------

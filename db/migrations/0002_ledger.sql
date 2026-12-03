@@ -41,6 +41,7 @@ CREATE INDEX accounts_family_idx ON public.accounts (family_id);
 
 CREATE TABLE public.transactions (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  seq          bigint GENERATED ALWAYS AS IDENTITY UNIQUE,  -- stable feed order and paging cursor
   family_id    uuid NOT NULL REFERENCES public.families (id) ON DELETE RESTRICT,
   kind         public.txn_kind NOT NULL,
   initiated_by uuid REFERENCES public.memberships (id) ON DELETE RESTRICT,
@@ -48,7 +49,7 @@ CREATE TABLE public.transactions (
   metadata     jsonb NOT NULL DEFAULT '{}',
   created_at   timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX transactions_family_idx ON public.transactions (family_id, created_at DESC);
+CREATE INDEX transactions_family_idx ON public.transactions (family_id, seq DESC);
 
 CREATE TABLE public.entries (
   id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
