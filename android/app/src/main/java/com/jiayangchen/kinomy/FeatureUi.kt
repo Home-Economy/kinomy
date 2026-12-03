@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,24 +56,30 @@ internal class FeatureAction {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeaturePage(
     title: String,
     back: (() -> Unit)? = null,
     action: FeatureAction? = null,
+    onRefresh: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (back != null) BackHandler(onBack = back)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
-            .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (back != null) TextButton(onClick = back) { Text("‹ Back") }
-        if (title.isNotEmpty()) Display(title)
-        content()
-        action?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    if (back != null) BackHandler { if (action?.busy != true) back() }
+    val page: @Composable () -> Unit = {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
+                .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (back != null) TextButton(enabled = action?.busy != true, onClick = back) { Text("‹ Back") }
+            if (title.isNotEmpty()) Display(title)
+            content()
+            action?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
     }
+    if (onRefresh == null) page()
+    else PullToRefreshBox(action?.busy == true, onRefresh, Modifier.fillMaxSize()) { page() }
 }
 
 @Composable

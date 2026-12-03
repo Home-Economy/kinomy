@@ -37,7 +37,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,17 +84,18 @@ fun ChoresScreen(app: AppModel) = key(app.familyId) {
     val action = remember { FeatureAction() }
     val scope = rememberCoroutineScope()
     var data by remember { mutableStateOf<ChoresUi?>(null) }
-    var page by remember { mutableStateOf("list") }
-    var selected by remember { mutableStateOf<ChoreOccurrenceUi?>(null) }
+    var page by rememberSaveable { mutableStateOf("list") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     fun back() {
-        selected = null
+        selectedId = null
         page = "list"
         revision++
     }
     LaunchedEffect(revision, app.home?.unreadNotifications) {
         action.run { data = app.api.call("chores", "family_id" to family) }
     }
+    val selected = data?.occurrences?.firstOrNull { it.id == selectedId }
     when (page) {
         "create" -> CreateChore(app, ::back)
         "templates" -> FeaturePage("All chores", ::back, action) {
@@ -120,9 +120,13 @@ fun ChoresScreen(app: AppModel) = key(app.familyId) {
             }
             if (data?.templates.isNullOrEmpty()) Text("No active chores")
         }
-        "review" -> selected?.let { ReviewChore(app, it, ::back) }
-        "submit" -> selected?.let { SubmitChore(app, it, ::back) }
-        else -> FeaturePage("Chores", action = action) {
+        "review", "submit" -> {
+            if (selected == null) FeaturePage("Chores", ::back, action) {
+                if (action.busy) CircularProgressIndicator() else Text("This chore is no longer available.")
+            } else if (page == "review") ReviewChore(app, selected, ::back)
+            else SubmitChore(app, selected, ::back)
+        }
+        else -> FeaturePage("Chores", action = action, onRefresh = { revision++ }) {
             if (app.isParent) Pill("New chore", { page = "create" })
             val items = data?.occurrences.orEmpty()
             val mine = items.filter { it.assignee?.id == app.current?.membershipId && it.assignee != null }
@@ -156,8 +160,8 @@ fun ChoresScreen(app: AppModel) = key(app.familyId) {
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(money(chore.price), style = MaterialTheme.typography.titleMedium)
                                     when {
-                                        label == "Needs review" -> TextButton(onClick = { selected = chore; page = "review" }) { Text("Review") }
-                                        label == "To do" -> TextButton(onClick = { selected = chore; page = "submit" }) { Text("Done?") }
+                                        label == "Needs review" -> TextButton(onClick = { selectedId = chore.id; page = "review" }) { Text("Review") }
+                                        label == "To do" -> TextButton(onClick = { selectedId = chore.id; page = "submit" }) { Text("Done?") }
                                         label == "Up for grabs" -> TextButton(enabled = !action.busy, onClick = {
                                             scope.launch {
                                                 action.run {
@@ -250,7 +254,7 @@ private fun CreateChore(app: AppModel, back: () -> Unit) {
 private fun ReviewChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Unit) {
     val action = remember { FeatureAction() }
     val photoAction = remember { FeatureAction() }
-    val key = remember(chore.id) { UUID.randomUUID().toString() }
+    val intent = rememberSaveable(chore.id) { newIdempotencyKey() }
     var sendingBack by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
@@ -284,7 +288,7 @@ private fun ReviewChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
                 val member = app.current ?: return@FeatureButton
                 val done = app.pins.withPin(member.membershipId, "Pay ${chore.assignee?.name.orEmpty()} ${money(chore.price)}") { pin ->
                     app.api.run("approve_chore", "family_id" to member.familyId, "occurrence_id" to chore.id,
-                        "pin" to pin, "idempotency_key" to key)
+                        "pin" to pin, "idempotency_key" to intent)
                     true
                 }
                 if (done == true) {

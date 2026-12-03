@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -32,8 +33,8 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
     val action = remember { FeatureAction() }
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
-    var mode by remember { mutableStateOf<MoneyMode?>(null) }
-    var savings by remember { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf<MoneyMode?>(null) }
+    var savings by rememberSaveable { mutableStateOf(false) }
     var receipt by remember { mutableStateOf<WalletReceipt?>(null) }
     var transaction by remember { mutableStateOf<ActivityItem?>(null) }
     val requestKeys = remember { mutableMapOf<Pair<String, Boolean>, String>() }
@@ -223,15 +224,17 @@ private fun activityColor(item: ActivityItem) = when (item.direction) {
 @Composable
 private fun MoneyEntry(app: AppModel, mode: MoneyMode, close: () -> Unit, complete: (WalletReceipt) -> Unit) {
     val action = remember { FeatureAction() }
-    var editingRecipient by remember { mutableStateOf(false) }
-    var amount by remember { mutableStateOf("0") }
-    var recipient by remember { mutableStateOf<MemberCard?>(null) }
-    var memo by remember { mutableStateOf("") }
-    var intent by remember { mutableStateOf(newIdempotencyKey()) }
+    var editingRecipient by rememberSaveable { mutableStateOf(false) }
+    var amount by rememberSaveable { mutableStateOf("0") }
+    var recipientId by rememberSaveable { mutableStateOf<String?>(null) }
+    var memo by rememberSaveable { mutableStateOf("") }
+    var intent by rememberSaveable { mutableStateOf(newIdempotencyKey()) }
     val cents = decimalCents(amount) ?: 0
     val choices = app.home?.members.orEmpty().filter {
         it.membershipId != app.current?.membershipId && (!app.isParent || it.role == Role.KID)
     }
+
+    val recipient = choices.firstOrNull { it.membershipId == recipientId }
 
     if (!editingRecipient) FeaturePage(mode.label, close) {
         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -251,8 +254,8 @@ private fun MoneyEntry(app: AppModel, mode: MoneyMode, close: () -> Unit, comple
         if (choices.isNotEmpty()) Panel {
             choices.forEach { person ->
                 Box(Modifier.fillMaxWidth().clickable(enabled = !action.busy, role = SemanticRole.RadioButton) {
-                    if (recipient != person) {
-                        recipient = person
+                    if (recipientId != person.membershipId) {
+                        recipientId = person.membershipId
                         intent = newIdempotencyKey()
                     }
                 }.padding(vertical = 4.dp)) {
@@ -346,7 +349,7 @@ private fun ReceiptPage(receipt: WalletReceipt, close: () -> Unit) {
 
 @Composable
 private fun SavingsScreen(app: AppModel, close: () -> Unit) {
-    var direction by remember { mutableStateOf<String?>(null) }
+    var direction by rememberSaveable { mutableStateOf<String?>(null) }
     val home = app.home
     val balances = home?.balances
     val rate = home?.family?.savingsRateBps ?: 0
@@ -370,8 +373,8 @@ private fun SavingsScreen(app: AppModel, close: () -> Unit) {
     } else key(direction) {
         val inbound = direction == "in"
         val action = remember { FeatureAction() }
-        var amount by remember { mutableStateOf("") }
-        var intent by remember { mutableStateOf(newIdempotencyKey()) }
+        var amount by rememberSaveable { mutableStateOf("") }
+        var intent by rememberSaveable { mutableStateOf(newIdempotencyKey()) }
         val cents = decimalCents(amount) ?: 0
         FeaturePage(if (inbound) "Add to Savings" else "Move to Cash", { direction = null }, action) {
             Text(if (inbound) "From your ${money(cash)} cash." else "From your ${money(savings)} savings.")
