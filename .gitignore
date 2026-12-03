@@ -22,3 +22,6 @@ ios/*.xcodeproj/
 
 # Web build
 web/dist/
+
+android/.kotlin/
+android/app/google-services.json
