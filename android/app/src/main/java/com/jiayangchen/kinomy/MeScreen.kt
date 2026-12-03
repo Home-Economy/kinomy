@@ -53,80 +53,82 @@ private data class InviteUi(val token: String, @SerialName("expires_at") val exp
 private data class LoginCodeUi(val code: String, @SerialName("expires_at") val expires: String)
 
 @Composable
-fun MeScreen(app: AppModel) = key(app.familyId) {
-    val me = app.current ?: return@key
-    val action = remember { FeatureAction() }
-    val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf("me") }
-    var confirmSignOut by remember { mutableStateOf(false) }
-    var biometricOn by remember { mutableStateOf(app.pins.hasBiometrics(me.membershipId)) }
-    when (page) {
-        "kids" -> KidsScreen(app) { page = "me" }
-        "invite" -> InviteScreen(app, "parent") { page = "me" }
-        "settings" -> FamilySettings(app) { page = "me" }
-        "pin" -> ChangePin(app) {
-            biometricOn = app.pins.hasBiometrics(me.membershipId)
-            page = "me"
-        }
-        else -> FeaturePage(me.displayName, action = action) {
-            Text("$" + me.handle + " · " + me.familyName + " family",
-                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (app.isParent) "Parent" else "Kid", color = MaterialTheme.colorScheme.primary)
-            if (app.isParent) {
-                Text("Family", style = MaterialTheme.typography.titleMedium)
+fun MeScreen(app: AppModel) {
+    val me = app.current ?: return
+    key(app.familyId) {
+        val action = remember { FeatureAction() }
+        val scope = rememberCoroutineScope()
+        var page by remember { mutableStateOf("me") }
+        var confirmSignOut by remember { mutableStateOf(false) }
+        var biometricOn by remember { mutableStateOf(app.pins.hasBiometrics(me.membershipId)) }
+        when (page) {
+            "kids" -> KidsScreen(app) { page = "me" }
+            "invite" -> InviteScreen(app, "parent") { page = "me" }
+            "settings" -> FamilySettings(app) { page = "me" }
+            "pin" -> ChangePin(app) {
+                biometricOn = app.pins.hasBiometrics(me.membershipId)
+                page = "me"
+            }
+            else -> FeaturePage(me.displayName, action = action) {
+                Text("$" + me.handle + " · " + me.familyName + " family",
+                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (app.isParent) "Parent" else "Kid", color = MaterialTheme.colorScheme.primary)
+                if (app.isParent) {
+                    Text("Family", style = MaterialTheme.typography.titleMedium)
+                    Panel {
+                        Column {
+                            SettingsLink("Kids", "Allowance, limits, accounts") { page = "kids" }
+                            SettingsLink("Invite a parent", "Share a one-time invite") { page = "invite" }
+                            SettingsLink("Family settings", "Name, time zone and savings interest") { page = "settings" }
+                        }
+                    }
+                }
+                Text("Security", style = MaterialTheme.typography.titleMedium)
                 Panel {
                     Column {
-                        SettingsLink("Kids", "Allowance, limits, accounts") { page = "kids" }
-                        SettingsLink("Invite a parent", "Share a one-time invite") { page = "invite" }
-                        SettingsLink("Family settings", "Name, time zone and savings interest") { page = "settings" }
-                    }
-                }
-            }
-            Text("Security", style = MaterialTheme.typography.titleMedium)
-            Panel {
-                Column {
-                    if (app.pins.biometricAvailable()) FeatureRow("Use biometrics", "Instead of typing your PIN") {
-                        Switch(checked = biometricOn, enabled = !action.busy, onCheckedChange = { enabled ->
-                            scope.launch {
-                                action.run {
-                                    if (enabled) {
-                                        val pin = app.pins.withPin(me.membershipId, "Enter your PIN") { entered ->
-                                            app.api.run("change_pin", "family_id" to me.familyId,
-                                                "old_pin" to entered, "new_pin" to entered)
-                                            entered
+                        if (app.pins.biometricAvailable()) FeatureRow("Use biometrics", "Instead of typing your PIN") {
+                            Switch(checked = biometricOn, enabled = !action.busy, onCheckedChange = { enabled ->
+                                scope.launch {
+                                    action.run {
+                                        if (enabled) {
+                                            val pin = app.pins.withPin(me.membershipId, "Enter your PIN") { entered ->
+                                                app.api.run("change_pin", "family_id" to me.familyId,
+                                                    "old_pin" to entered, "new_pin" to entered)
+                                                entered
+                                            }
+                                            if (pin != null) {
+                                                biometricOn = app.pins.saveBiometrics(me.membershipId, pin)
+                                                if (!biometricOn) action.error = "Biometric setup didn’t finish."
+                                            }
+                                        } else {
+                                            app.pins.clearBiometrics(me.membershipId)
+                                            biometricOn = false
                                         }
-                                        if (pin != null) {
-                                            biometricOn = app.pins.saveBiometrics(me.membershipId, pin)
-                                            if (!biometricOn) action.error = "Biometric setup didn’t finish."
-                                        }
-                                    } else {
-                                        app.pins.clearBiometrics(me.membershipId)
-                                        biometricOn = false
                                     }
                                 }
-                            }
-                        })
+                            })
+                        }
+                        SettingsLink("Change PIN") { page = "pin" }
+                        SettingsLink("Account") { app.showAccount = true }
                     }
-                    SettingsLink("Change PIN") { page = "pin" }
-                    SettingsLink("Account") { app.showAccount = true }
                 }
+                Text("Families", style = MaterialTheme.typography.titleMedium)
+                Panel { SettingsLink("Join another family") { app.showJoin = true } }
+                Pill("Sign out", { confirmSignOut = true }, Modifier.fillMaxWidth(), secondary = true)
             }
-            Text("Families", style = MaterialTheme.typography.titleMedium)
-            Panel { SettingsLink("Join another family") { app.showJoin = true } }
-            Pill("Sign out", { confirmSignOut = true }, Modifier.fillMaxWidth(), secondary = true)
         }
+        if (confirmSignOut) AlertDialog(
+            onDismissRequest = { confirmSignOut = false },
+            title = { Text("Sign out of kinomy?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSignOut = false
+                    scope.launch { action.run { app.signOut() } }
+                }) { Text("Sign out") }
+            },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+        )
     }
-    if (confirmSignOut) AlertDialog(
-        onDismissRequest = { confirmSignOut = false },
-        title = { Text("Sign out of kinomy?") },
-        confirmButton = {
-            TextButton(onClick = {
-                confirmSignOut = false
-                scope.launch { action.run { app.signOut() } }
-            }) { Text("Sign out") }
-        },
-        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
-    )
 }
 
 @Composable
