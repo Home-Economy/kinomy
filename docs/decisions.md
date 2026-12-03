@@ -68,3 +68,13 @@ The parent-entered setup (`service.create_kid`, migration 0012) was replaced by 
 - Username enabled.
 - Email *not* required.
 - The Frontend API domain must resolve, because the app signs in through it.
+
+## Web app (2026-12-03)
+
+- Vite + React 19 + React Router 7 + Tailwind 4 SPA in `web/`, served by Express on the same origin (owner's stack;
+  replaces Next.js in the design).
+- Realtime from the browser: the Clerk token goes in `Sec-WebSocket-Protocol` (`kinomy, <token>`), not the URL, so it
+  never lands in access logs.
+- The web app does everything the phone app does in Project 1, including kid setup from an invite link and kid
+  sign-in with a code (pasted or opened as a link). QR codes keep the `kinomy://` scheme; the web links are https.
+- Removing a kid on the web also asks the parent to type the kid's handle, on top of the PIN.

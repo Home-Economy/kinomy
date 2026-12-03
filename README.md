@@ -11,7 +11,9 @@ Design: [docs/kinomy-design.md](docs/kinomy-design.md). Changes and calls: [docs
 | `db/tests` | pgTAP tests (each file runs in a rolled-back transaction) |
 | `db/tests-node` | Concurrency tests on real parallel connections (Node test runner) |
 | `server` | Express API: Clerk auth, RPC to `api.*`, realtime socket, push worker, webhooks, photos |
-| `ios`, `android` | Native apps (next) |
+| `web` | Web app: Vite + React 19 + React Router 7 + Tailwind 4, served by the API on the same origin |
+| `ios` | SwiftUI app |
+| `android` | Native app (next) |
 
 ## Run it locally
 
@@ -41,3 +43,26 @@ Functions raise a stable snake_case code (`insufficient_funds`, `wallet_frozen`,
 ## iPhone app
 
 SwiftUI app in `ios/`. See [ios/README.md](ios/README.md) for building on a Mac and the Clerk dashboard setup.
+
+## Web app
+
+`web/` is a Vite + React Router SPA with the same screens as the phone app (Project 1): sign-in (Clerk), kid sign-in
+by code, joining from an invite link, family switcher, PIN, home with Pay / Request / Send / Charge, savings, chores
+(with photos), the parent's Kids page (invite QR, sign-in codes, allowance, limits, freeze, PIN reset, removal),
+alerts and settings.
+
+```sh
+cd web && npm install
+cp .env.example .env      # VITE_CLERK_PUBLISHABLE_KEY, the same key as the apps
+npm run dev               # :5173, proxies /api, /auth and /realtime to the API on :8787
+npm run build             # web/dist, which the API then serves at / (index.html for app routes)
+```
+
+- Same origin: the API serves `web/dist` (or `KINOMY_WEB_DIST`) with a CSP that allows Clerk's Frontend API host
+  (read from `CLERK_PUBLISHABLE_KEY`).
+- Browsers can't set headers on a WebSocket, so the web app sends the Clerk token as the subprotocols
+  `kinomy, <token>`. The server only ever echoes back `kinomy`.
+- Invite links: QR codes stay `kinomy://` for the phone app. The copyable links are
+  `https://<host>/join?token=…` and `https://<host>/kid-login?code=…`, so a kid can also set up or sign in on a
+  computer.
+- Clerk production keys only work on the Clerk app's domain. To run locally, use a development instance's key.
