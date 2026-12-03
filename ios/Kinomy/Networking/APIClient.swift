@@ -1,0 +1,200 @@
+import ClerkKit
+import Foundation
+
+/// An error from the kinomy API. `code` is the server's stable code
+/// (insufficient_funds, wrong_pin, ...).
+struct APIError: Error, LocalizedError {
+  let status: Int
+  let code: String
+  var detail: String?
+  var attemptsLeft: Int?
+  var lockedUntil: Date?
+
+  var isPinError: Bool { ["wrong_pin", "pin_locked", "pin_not_set"].contains(code) }
+
+  var errorDescription: String? {
+    switch code {
+    case "insufficient_funds": "Not enough money for that."
+    case "daily_limit_exceeded": "That's over your daily sending limit" + (detail.map { " (\($0))." } ?? ".")
+    case "wallet_frozen": "Your wallet is frozen. Ask a parent."
+    case "wrong_pin":
+      attemptsLeft.map { "Wrong PIN. \($0) \($0 == 1 ? "try" : "tries") left." } ?? "Wrong PIN."
+    case "pin_locked": "Too many wrong PINs. Try again in 15 minutes."
+    case "pin_not_set": "Set a PIN first."
+    case "handle_taken": "That handle is taken in this family."
+    case "invalid_handle": "Handles are 3–20 letters, numbers or underscores."
+    case "invite_expired": "That code expired. Ask for a new one."
+    case "invite_used": "That code was already used."
+    case "invite_invalid": "That code isn't valid."
+    case "already_member": "You're already in this family."
+    case "already_claimed": "Someone already claimed that chore."
+    case "not_a_member": "You're not in this family."
+    case "parent_only": "Only parents can do that."
+    case "request_not_pending": "That request was already handled."
+    case "invalid_amount": "Enter an amount."
+    case "memo_too_long": "Notes can be up to 140 characters."
+    case "cannot_pay_self": "You can't pay yourself."
+    case "invalid_recipient": "Parents share the family bank, so they can't pay each other."
+    case "password_rejected": detail ?? "Clerk rejected that password."
+    case "not_authenticated": "Please sign in again."
+    case "rate_limited": "Slow down a little and try again."
+    case "network": "Can't reach kinomy. Check your connection."
+    default: detail ?? "Something went wrong."
+    }
+  }
+}
+
+/// Talks to the kinomy API. Every call carries the Clerk session token.
+/// Money logic lives on the server; this only sends requests.
+@MainActor
+final class APIClient {
+  static let shared = APIClient()
+
+  private let session: URLSession = {
+    let config = URLSessionConfiguration.default
+    config.timeoutIntervalForRequest = 20
+    config.waitsForConnectivity = false
+    return URLSession(configuration: config)
+  }()
+
+  let decoder: JSONDecoder = {
+    let d = JSONDecoder()
+    d.keyDecodingStrategy = .convertFromSnakeCase
+    d.dateDecodingStrategy = .custom { decoder in
+      let raw = try decoder.singleValueContainer().decode(String.self)
+      if let date = PostgresDate.parse(raw) { return date }
+      throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "bad date \(raw)"))
+    }
+    return d
+  }()
+
+  /// A fresh key for one user intent (one tap of Pay). Reuse it on retries.
+  static func newIdempotencyKey() -> String { UUID().uuidString }
+
+  // MARK: RPC
+
+  /// POST /api/rpc/<fn>. nil arguments are sent as JSON null.
+  func call<T: Decodable>(_ fn: String, _ args: [String: Any?] = [:], as _: T.Type = T.self) async throws -> T {
+    var body: [String: Any] = [:]
+    for (k, v) in args { body[k] = v ?? NSNull() }
+    let data = try JSONSerialization.data(withJSONObject: body)
+    return try await send(path: "/api/rpc/\(fn)", method: "POST", body: data, contentType: "application/json")
+  }
+
+  @discardableResult
+  func run(_ fn: String, _ args: [String: Any?] = [:]) async throws -> OKResult {
+    try await call(fn, args)
+  }
+
+  // MARK: Parent admin
+
+  func resetKidPassword(familyId: String, kidId: String, password: String) async throws {
+    let body = try JSONSerialization.data(withJSONObject: ["password": password])
+    let _: OKResult = try await send(path: "/api/families/\(familyId)/kids/\(kidId)/password", method: "POST", body: body)
+  }
+
+  func signOutKidEverywhere(familyId: String, kidId: String) async throws {
+    let _: OKResult = try await send(path: "/api/families/\(familyId)/kids/\(kidId)/sign-out-everywhere", method: "POST", body: Data("{}".utf8))
+  }
+
+  func removeKid(familyId: String, kidId: String, pin: String, idempotencyKey: String) async throws {
+    let body = try JSONSerialization.data(withJSONObject: ["pin": pin, "idempotency_key": idempotencyKey])
+    let _: OKResult = try await send(path: "/api/families/\(familyId)/kids/\(kidId)", method: "DELETE", body: body)
+  }
+
+  // MARK: Chore photos
+
+  func uploadChorePhoto(familyId: String, occurrenceId: String, jpeg: Data) async throws -> String {
+    let boundary = "kinomy-\(UUID().uuidString)"
+    var body = Data()
+    body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"chore.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
+    body.append(jpeg)
+    body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+    let result: PhotoUploaded = try await send(
+      path: "/api/families/\(familyId)/chore-occurrences/\(occurrenceId)/photo", method: "POST",
+      body: body, contentType: "multipart/form-data; boundary=\(boundary)")
+    return result.photoPath
+  }
+
+  func chorePhoto(familyId: String, occurrenceId: String) async throws -> Data {
+    var request = try await authorizedRequest(path: "/api/families/\(familyId)/chore-occurrences/\(occurrenceId)/photo", method: "GET")
+    request.cachePolicy = .returnCacheDataElseLoad
+    let (data, response) = try await perform(request)
+    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    return data
+  }
+
+  // MARK: Plumbing
+
+  func bearerToken() async throws -> String {
+    guard let token = try await Clerk.shared.auth.getToken() else {
+      throw APIError(status: 401, code: "not_authenticated")
+    }
+    return token
+  }
+
+  private func authorizedRequest(path: String, method: String) async throws -> URLRequest {
+    var request = URLRequest(url: AppConfig.apiURL.appending(path: path))
+    request.httpMethod = method
+    request.setValue("Bearer \(try await bearerToken())", forHTTPHeaderField: "Authorization")
+    request.setValue("application/json", forHTTPHeaderField: "Accept")
+    return request
+  }
+
+  private func send<T: Decodable>(path: String, method: String, body: Data?, contentType: String = "application/json") async throws -> T {
+    var request = try await authorizedRequest(path: path, method: method)
+    request.httpBody = body
+    request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+    let (data, response) = try await perform(request)
+    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    if T.self == OKResult.self { return OKResult() as! T }
+    return try decoder.decode(T.self, from: data)
+  }
+
+  private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+    do {
+      let (data, response) = try await session.data(for: request)
+      return (data, response as! HTTPURLResponse)
+    } catch {
+      throw APIError(status: 0, code: "network")
+    }
+  }
+
+  private struct ErrorBody: Decodable {
+    let error: String?
+    let detail: String?
+    let attemptsLeft: Int?
+    let lockedUntil: Date?
+  }
+
+  private func error(from data: Data, status: Int) -> APIError {
+    let body = try? decoder.decode(ErrorBody.self, from: data)
+    return APIError(status: status, code: body?.error ?? "server_error", detail: body?.detail,
+                    attemptsLeft: body?.attemptsLeft, lockedUntil: body?.lockedUntil)
+  }
+}
+
+/// Postgres JSON timestamps look like 2026-12-03T12:13:14.123456+00:00.
+enum PostgresDate {
+  private static let formats = [
+    "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXXXX",
+    "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX",
+    "yyyy-MM-dd'T'HH:mm:ssXXXXX",
+  ].map { format -> DateFormatter in
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = format
+    return f
+  }
+
+  static func parse(_ raw: String) -> Date? {
+    for f in formats { if let d = f.date(from: raw) { return d } }
+    // Other fraction lengths: trim to 6 digits and retry.
+    if let dot = raw.firstIndex(of: "."), let tz = raw[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
+      var digits = String(raw[raw.index(after: dot)..<tz])
+      digits = String((digits + "000000").prefix(6))
+      return formats[0].date(from: String(raw[..<dot]) + "." + digits + String(raw[tz...]))
+    }
+    return nil
+  }
+}

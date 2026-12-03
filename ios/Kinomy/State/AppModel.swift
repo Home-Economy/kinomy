@@ -1,0 +1,128 @@
+import ClerkKit
+import SwiftUI
+
+/// App-wide state for the signed-in user: their families, the selected one,
+/// and what the home screen shows. Everything here is read from the server.
+@MainActor
+@Observable
+final class AppModel {
+  enum Phase: Equatable { case loading, needsFamily, needsPin, ready, failed(String) }
+
+  private(set) var phase: Phase = .loading
+  private(set) var me: MeResponse?
+  private(set) var home: Home?
+  private(set) var activity: [ActivityItem] = []
+  private(set) var activityHasMore = true
+
+  /// Set when the app is opened from an invite link (kinomy://join?token=).
+  var pendingInviteToken: String?
+
+  let api = APIClient.shared
+  private let realtime = Realtime()
+  private var lastCash: Int?
+
+  private static let familyKey = "kinomy.selectedFamilyId"
+  private(set) var selectedFamilyId: String? = UserDefaults.standard.string(forKey: familyKey) {
+    didSet { UserDefaults.standard.set(selectedFamilyId, forKey: Self.familyKey) }
+  }
+
+  var memberships: [MembershipSummary] { me?.memberships ?? [] }
+  var current: MembershipSummary? { memberships.first { $0.familyId == selectedFamilyId } }
+  var isParent: Bool { current?.role == .parent }
+
+  init() {
+    realtime.onEvent = { [weak self] event in
+      guard let self, event.familyId == self.selectedFamilyId else { return }
+      Task { await self.refresh() }
+    }
+  }
+
+  // MARK: Lifecycle
+
+  /// After sign-in (or launch with a session): load families, pick one.
+  func bootstrap() async {
+    phase = .loading
+    do {
+      me = try await api.call("me")
+      if current == nil { selectedFamilyId = memberships.first?.familyId }
+      realtime.start()
+      PushRegistration.shared.requestAuthorization()
+      try await enterCurrentFamily()
+    } catch {
+      phase = .failed((error as? APIError)?.errorDescription ?? error.localizedDescription)
+    }
+  }
+
+  private func enterCurrentFamily() async throws {
+    guard let current else {
+      phase = .needsFamily
+      return
+    }
+    guard current.hasPin else {
+      phase = .needsPin
+      return
+    }
+    try await loadHome()
+    phase = .ready
+  }
+
+  func switchFamily(to familyId: String) async {
+    guard familyId != selectedFamilyId else { return }
+    selectedFamilyId = familyId
+    home = nil
+    activity = []
+    lastCash = nil
+    try? await enterCurrentFamily()
+  }
+
+  /// After creating or joining a family.
+  func didJoin(familyId: String) async {
+    selectedFamilyId = familyId
+    realtime.refreshMemberships()
+    await bootstrap()
+  }
+
+  func didSetPin() async {
+    me = try? await api.call("me")
+    try? await enterCurrentFamily()
+  }
+
+  func signOut() async {
+    realtime.stop()
+    await PushRegistration.shared.unregister()
+    try? await Clerk.shared.auth.signOut()
+    me = nil
+    home = nil
+    activity = []
+    phase = .loading
+  }
+
+  // MARK: Data
+
+  func refresh() async {
+    try? await loadHome()
+  }
+
+  func loadHome() async throws {
+    guard let familyId = selectedFamilyId else { return }
+    async let home: Home = api.call("home", ["family_id": familyId])
+    async let page: ActivityPage = api.call("activity", ["family_id": familyId, "limit": 30])
+    let (h, p) = try await (home, page)
+
+    if let previous = lastCash, let cash = h.balances.cashCents, cash > previous { Haptics.received() }
+    lastCash = h.balances.cashCents
+    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+      self.home = h
+      self.activity = p.items
+    }
+    activityHasMore = p.items.count == 30
+  }
+
+  func loadMoreActivity() async {
+    guard activityHasMore, let familyId = selectedFamilyId, let last = activity.last else { return }
+    guard let page: ActivityPage = try? await api.call(
+      "activity", ["family_id": familyId, "before_seq": last.seq, "limit": 30]) else { return }
+    activity.append(contentsOf: page.items)
+    activityHasMore = page.items.count == 30
+  }
+}

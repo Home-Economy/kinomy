@@ -1,0 +1,82 @@
+import Foundation
+import LocalAuthentication
+import Security
+
+/// Keeps a member's PIN in the Keychain behind Face ID / Touch ID, so
+/// biometrics can stand in for typing it. The server still verifies the PIN
+/// on every money action; this only saves typing.
+enum PinVault {
+  private static let service = "com.jiayangchen.kinomy.pin"
+
+  static var biometryAvailable: Bool {
+    LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+  }
+
+  static var biometryName: String {
+    let context = LAContext()
+    _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    return context.biometryType == .touchID ? "Touch ID" : "Face ID"
+  }
+
+  /// Stores the PIN; reading it back requires biometrics enrolled now.
+  static func save(_ pin: String, membershipId: String) -> Bool {
+    delete(membershipId: membershipId)
+    guard let access = SecAccessControlCreateWithFlags(
+      nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .biometryCurrentSet, nil
+    ) else { return false }
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: membershipId,
+      kSecValueData as String: Data(pin.utf8),
+      kSecAttrAccessControl as String: access,
+    ]
+    return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+  }
+
+  static func hasPin(membershipId: String) -> Bool {
+    let context = LAContext()
+    context.interactionNotAllowed = true
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: membershipId,
+      kSecUseAuthenticationContext as String: context,
+    ]
+    let status = SecItemCopyMatching(query as CFDictionary, nil)
+    return status == errSecSuccess || status == errSecInteractionNotAllowed
+  }
+
+  /// Shows the Face ID prompt. nil if cancelled, failed, or not stored.
+  static func read(membershipId: String, reason: String) async -> String? {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global(qos: .userInitiated).async {
+        let context = LAContext()
+        context.localizedReason = reason
+        let query: [String: Any] = [
+          kSecClass as String: kSecClassGenericPassword,
+          kSecAttrService as String: service,
+          kSecAttrAccount as String: membershipId,
+          kSecReturnData as String: true,
+          kSecUseAuthenticationContext as String: context,
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let data = item as? Data {
+          continuation.resume(returning: String(data: data, encoding: .utf8))
+        } else {
+          continuation.resume(returning: nil)
+        }
+      }
+    }
+  }
+
+  static func delete(membershipId: String) {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: membershipId,
+    ]
+    SecItemDelete(query as CFDictionary)
+  }
+}
