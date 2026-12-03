@@ -30,6 +30,59 @@ BEGIN
   RETURN p_result;
 END $$;
 
+-- Named fixtures shared across statements in one test file (rolled back).
+CREATE TABLE tests.fx (k text PRIMARY KEY, v jsonb);
+GRANT ALL ON tests.fx TO kinomy_user;
+
+CREATE OR REPLACE FUNCTION tests.put(p_k text, p_v jsonb) RETURNS jsonb
+LANGUAGE sql AS $$
+  INSERT INTO tests.fx (k, v) VALUES (p_k, p_v) ON CONFLICT (k) DO UPDATE SET v = excluded.v RETURNING v
+$$;
+CREATE OR REPLACE FUNCTION tests.get(p_k text) RETURNS jsonb
+LANGUAGE sql AS $$ SELECT v FROM tests.fx WHERE k = p_k $$;
+-- A uuid field of a fixture: tests.id('kim') is kim's membership_id.
+CREATE OR REPLACE FUNCTION tests.id(p_k text, p_field text DEFAULT 'membership_id') RETURNS uuid
+LANGUAGE sql AS $$ SELECT (v ->> p_field)::uuid FROM tests.fx WHERE k = p_k $$;
+CREATE OR REPLACE FUNCTION tests.fam(p_k text) RETURNS uuid
+LANGUAGE sql AS $$ SELECT (v ->> 'family_id')::uuid FROM tests.fx WHERE k = p_k $$;
+
+-- Balances read as the superuser, whoever the test is acting as.
+CREATE OR REPLACE FUNCTION tests.bal(p_member_key text, p_type public.account_type DEFAULT 'cash') RETURNS bigint
+LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT balance_cents FROM public.accounts
+  WHERE membership_id = (SELECT (v ->> 'membership_id')::uuid FROM tests.fx WHERE k = p_member_key) AND type = p_type
+$$;
+CREATE OR REPLACE FUNCTION tests.treasury(p_family_key text) RETURNS bigint
+LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT balance_cents FROM public.accounts
+  WHERE family_id = (SELECT (v ->> 'family_id')::uuid FROM tests.fx WHERE k = p_family_key) AND type = 'treasury'
+$$;
+
+-- Standard family: parent pat (PIN 1111), kids kim and kai (PIN 1234),
+-- second parent sam (PIN 2222). Fixture keys: fam, pat, kim, kai, sam.
+CREATE OR REPLACE FUNCTION tests.standard_family(p_prefix text DEFAULT '') RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE v_tok text;
+BEGIN
+  PERFORM tests.act_as(p_prefix || 'u_pat');
+  PERFORM tests.put(p_prefix || 'fam', tests.ok(api.create_family('Rivera', 'Pat', p_prefix || 'pat', 'America/Chicago')));
+  PERFORM tests.put(p_prefix || 'pat', tests.get(p_prefix || 'fam'));
+  PERFORM tests.ok(api.set_pin(tests.fam(p_prefix || 'fam'), '1111'));
+  FOREACH v_tok IN ARRAY ARRAY['kim', 'kai', 'sam'] LOOP
+    PERFORM tests.act_as(p_prefix || 'u_pat');
+    PERFORM tests.put('_inv', tests.ok(api.create_invite(tests.fam(p_prefix || 'fam'),
+      CASE WHEN v_tok = 'sam' THEN 'parent' ELSE 'kid' END::public.invite_kind)));
+    PERFORM tests.act_as(p_prefix || 'u_' || v_tok);
+    PERFORM tests.put(p_prefix || v_tok, tests.ok(api.redeem_invite(tests.get('_inv') ->> 'token', initcap(v_tok), p_prefix || v_tok)));
+    PERFORM tests.ok(api.set_pin(tests.fam(p_prefix || 'fam'), CASE WHEN v_tok = 'sam' THEN '2222' ELSE '1234' END));
+  END LOOP;
+  PERFORM tests.act_as_admin();
+END $$;
+
+-- A fresh idempotency key.
+CREATE OR REPLACE FUNCTION tests.key() RETURNS text
+LANGUAGE sql AS $$ SELECT gen_random_uuid()::text $$;
+
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tests TO kinomy_user;
 
 -- pgTAP's own functions must be callable while acting as kinomy_user.

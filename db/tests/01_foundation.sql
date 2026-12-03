@@ -21,7 +21,7 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::int FROM information_schema.role_table_grants
-   WHERE grantee = 'kinomy_user' AND privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE')),
+   WHERE grantee = 'kinomy_user' AND table_schema = 'public' AND privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE')),
   0, 'app users cannot write any table directly');
 
 SELECT ok(NOT has_table_privilege('kinomy_user', 'public.member_pins', 'SELECT'), 'app users cannot read PIN hashes');
