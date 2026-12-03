@@ -4,7 +4,7 @@ kinomy is a dark-mode Jetpack Compose app for the Project 1 family economy. It u
 
 ## Build and run
 
-Install Android Studio, Android SDK Platform 37, and a JDK that supports the Gradle wrapper (JDK 21 works). Open `android/` in Android Studio or run:
+Install Android Studio, Android SDK Platform 37 and JDK 21. Open `android/` in Android Studio or run:
 
 ```sh
 cd android
@@ -38,7 +38,16 @@ Kotlin sources live in `app/src/main/java/com/jiayangchen/kinomy/`.
 
 | Feature | Source |
 | --- | --- |
+| App entry, tabs and onboarding | `MainActivity.kt` |
+| Custom sign-in, sign-up, Google and kid sign-in | `AuthScreen.kt`, `AuthFlow.kt` |
+| QR scanner, QR display and code parsing | `QrCodes.kt` |
+| Family selection, pending invites and activity paging | `AppModel.kt` |
+| Home, payments, requests, receipts and savings | `WalletScreen.kt` |
+| PIN keypad and biometric vault | `PinCoordinator.kt` |
 | Chore lists, creation, submissions, review and archive | `ChoresScreen.kt` |
 | Profile, family settings, PIN changes, kids, allowances and QR codes | `MeScreen.kt` |
 | Alerts and read status | `AlertsScreen.kt` |
+| Network client, wire models and realtime | `ApiClient.kt`, `Models.kt`, `Realtime.kt` |
+| Clerk initialization and optional FCM registration | `KinomyApplication.kt` |
+| Cobalt theme and type | `Theme.kt` |
 | Shared settings and chore form components | `FeatureUi.kt` |
