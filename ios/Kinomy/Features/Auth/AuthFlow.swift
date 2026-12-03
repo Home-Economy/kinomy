@@ -13,6 +13,7 @@ import SwiftUI
 final class AuthFlow {
   enum Step: Hashable {
     case kidScan
+    case kidSetup(String) // invite token
     case signInPassword
     case signInCode(FactorStrategy)
     case signInSecondFactor
@@ -24,6 +25,9 @@ final class AuthFlow {
   }
 
   var path: [Step] = []
+  /// An invite the user already saw on the setup screen and chose to keep
+  /// for after sign-up (parent invites), so it doesn't reopen.
+  var deferredInviteToken: String?
   private(set) var signIn: SignIn?
   private(set) var signUp: SignUp?
   /// What the user typed on the first screen (shown on later steps).
@@ -95,6 +99,14 @@ final class AuthFlow {
   }
 
   func showKidScan() { push(.kidScan) }
+  func showKidSetup(token: String) { push(.kidSetup(token)) }
+
+  /// A kid scanned a parent's invite: the server makes their login, joins
+  /// them to the family, and returns a ticket that signs them in.
+  func signUpAsKid(token: String, displayName: String, handle: String) async throws {
+    let ticket = try await APIClient.shared.kidSignup(token: token, displayName: displayName, handle: handle)
+    try await route(signIn: try await Clerk.shared.auth.signInWithTicket(ticket))
+  }
 
   func continueWith(_ provider: OAuthProvider) async throws {
     // Apple must use the native sheet, not the web OAuth flow.

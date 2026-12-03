@@ -1,50 +1,28 @@
 import SwiftUI
 
-/// A parent adds a kid on their own phone. The server makes the kid's login
-/// (no email, no password); the kid then scans the code shown next.
+/// Kids → +: a kid invite QR. The kid scans it on their own phone and picks
+/// their name, handle and PIN there; no account or email needed first.
 struct AddKidView: View {
-  @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
-  @State private var name = ""
-  @State private var handle = ""
-  @State private var created: KidLoginCode?
-  @State private var error: String?
 
   var body: some View {
     NavigationStack {
-      Group {
-        if let created {
-          KidLoginCodeView(kidId: created.membershipId, kidName: name.trimmed, initial: created) { dismiss() }
-        } else {
-          FormScreen(title: "Add a kid", subtitle: "They'll sign in on their phone by scanning a code. No email or password.",
-                     actionTitle: "Add kid", actionEnabled: !name.trimmed.isEmpty && Handle.isValid(handle), error: $error) {
-            guard let familyId = app.selectedFamilyId else { return }
-            let code = try await app.api.addKid(familyId: familyId, displayName: name.trimmed, handle: handle.trimmed.lowercased())
-            Haptics.success()
-            withAnimation { created = code }
-            await app.refresh()
-          } fields: {
-            LabeledField("Their name", text: $name, prompt: "Kim", contentType: .givenName)
-            HandleField(handle: $handle)
-            NavigationLink { InviteView() } label: {
-              Text("Already has kinomy? Invite them instead")
-                .font(Theme.body(15, weight: .semibold)).foregroundStyle(Theme.accentText)
-                .frame(minHeight: Theme.Size.minTouch)
-            }
+      InviteView(fixedKind: "kid")
+        .navigationTitle("")
+        .toolbar {
+          ToolbarItem(placement: .topBarLeading) {
+            Button { dismiss() } label: { Image(systemName: "xmark") }.foregroundStyle(Theme.text).accessibilityLabel("Close")
+          }
+          ToolbarItem(placement: .topBarTrailing) {
+            Button("Done") { dismiss() }.foregroundStyle(Theme.accentText)
           }
         }
-      }
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button { dismiss() } label: { Image(systemName: "xmark") }.foregroundStyle(Theme.text).accessibilityLabel("Close")
-        }
-      }
     }
     .presentationBackground(Theme.background)
   }
 }
 
-/// Sheet wrapper for an existing kid's page.
+/// Sheet wrapper for an existing kid's sign-in code (signed out, new phone).
 struct KidLoginCodeSheet: View {
   let kidId: String
   let kidName: String
@@ -64,8 +42,7 @@ struct KidLoginCodeSheet: View {
   }
 }
 
-/// The QR a kid scans to sign in. Makes a fresh code if none was given or
-/// when the parent asks; each new code replaces the last.
+/// The QR an existing kid scans to sign back in. Each new code replaces the last.
 struct KidLoginCodeView: View {
   let kidId: String
   let kidName: String
@@ -79,7 +56,7 @@ struct KidLoginCodeView: View {
     ScrollView {
       VStack(spacing: Theme.Spacing.xl) {
         Text("Sign in \(kidName)").screenTitle().multilineTextAlignment(.center)
-        Text("On \(kidName)'s phone: open kinomy, tap “I'm a kid: scan to sign in”, and point it here.")
+        Text("On \(kidName)'s phone: open kinomy, tap “I'm a kid: scan”, and point it here.")
           .font(Theme.body(16)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
 
         ZStack {

@@ -193,4 +193,5 @@ struct ChoreCreated: Decodable { let choreId: String }
 struct PhotoUploaded: Decodable { let photoPath: String }
 /// A one-time code a kid scans to sign in (10 minutes, single use).
 struct KidLoginCode: Decodable, Identifiable { let membershipId: String; let code: String; let expiresAt: Date; var id: String { code } }
+struct InvitePreview: Decodable { let kind: String; let familyName: String; let expiresAt: Date }
 struct KidLoginTicket: Decodable { let ticket: String }

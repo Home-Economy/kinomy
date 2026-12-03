@@ -42,7 +42,9 @@ struct APIError: Error, LocalizedError {
     case "login_code_invalid": "That sign-in code isn't valid. Ask a parent for a new one."
     case "login_code_used": "That sign-in code was already used. Ask a parent for a new one."
     case "login_code_expired": "That sign-in code expired. Ask a parent for a new one."
-    case "login_create_failed": "Couldn't create the account" + (detail.map { ": \($0)" } ?? ".")
+    case "login_create_failed": "Couldn't create your account. Try again in a moment."
+    case "parent_invite": "That code is for a parent. Create your account first, then you'll join."
+    case "invalid_name": "Enter your name (up to 40 characters)."
     case "login_failed": "Couldn't sign in. Try again."
     default: detail ?? "Something went wrong."
     }
@@ -109,21 +111,33 @@ final class APIClient {
 
   // MARK: Kid accounts
 
-  /// Parent adds a kid; returns the code the kid scans to sign in.
-  func addKid(familyId: String, displayName: String, handle: String) async throws -> KidLoginCode {
-    let body = try JSONSerialization.data(withJSONObject: ["display_name": displayName, "handle": handle])
-    return try await send(path: "/api/families/\(familyId)/kids", method: "POST", body: body)
+  /// Signed out: which family an invite is for, and whether it's a kid invite.
+  func invitePreview(token: String) async throws -> InvitePreview {
+    try await signedOutPost("/auth/invite-preview", ["token": token])
   }
 
-  /// Kid's phone, signed out: trade a scanned code for a Clerk sign-in ticket.
+  /// Signed out: a kid scanned a parent's invite and picked a name and handle.
+  /// The server makes their login and returns a Clerk sign-in ticket.
+  func kidSignup(token: String, displayName: String, handle: String) async throws -> String {
+    let r: KidLoginTicket = try await signedOutPost("/auth/kid-signup",
+      ["token": token, "display_name": displayName, "handle": handle])
+    return r.ticket
+  }
+
+  /// Signed out: trade a parent's sign-in code for a Clerk sign-in ticket.
   func kidLoginTicket(code: String) async throws -> String {
-    var request = URLRequest(url: AppConfig.apiURL.appending(path: "/auth/kid-login"))
+    let r: KidLoginTicket = try await signedOutPost("/auth/kid-login", ["code": code])
+    return r.ticket
+  }
+
+  private func signedOutPost<T: Decodable>(_ path: String, _ body: [String: String]) async throws -> T {
+    var request = URLRequest(url: AppConfig.apiURL.appending(path: path))
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = try JSONSerialization.data(withJSONObject: ["code": code])
+    request.httpBody = try JSONSerialization.data(withJSONObject: body)
     let (data, response) = try await perform(request)
     guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
-    return try decoder.decode(KidLoginTicket.self, from: data).ticket
+    return try decoder.decode(T.self, from: data)
   }
 
   // MARK: Chore photos

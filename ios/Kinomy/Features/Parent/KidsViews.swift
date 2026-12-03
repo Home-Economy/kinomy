@@ -30,7 +30,7 @@ struct KidsListView: View {
             VStack(spacing: Theme.Spacing.m) {
               Mascot(pose: .waving, size: 90)
               Text("No kids yet").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-              Text("Add your kid here, then they scan a code on their phone to sign in. No email or password.")
+              Text("Show your kid a code; they scan it on their phone and pick their own name and PIN. No email or password.")
                 .font(Theme.body(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
               Button("Add a kid") { adding = true }.buttonStyle(.pill)
             }

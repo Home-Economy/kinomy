@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Shows a one-time QR invite. Kid codes last 10 minutes; parent codes 7 days.
 struct InviteView: View {
+  /// Set to lock the screen to one kind (Kids → + shows a kid invite).
+  var fixedKind: String?
   @Environment(AppModel.self) private var app
   @State private var kind = "kid"
   @State private var invite: Invite?
@@ -10,11 +12,15 @@ struct InviteView: View {
   var body: some View {
     ScrollView {
       VStack(spacing: Theme.Spacing.xl) {
-        Picker("Who", selection: $kind) {
-          Text("Kid").tag("kid")
-          Text("Parent").tag("parent")
+        if fixedKind == nil {
+          Picker("Who", selection: $kind) {
+            Text("Kid").tag("kid")
+            Text("Parent").tag("parent")
+          }
+          .pickerStyle(.segmented)
+        } else {
+          Text("Add a kid").screenTitle().frame(maxWidth: .infinity, alignment: .leading)
         }
-        .pickerStyle(.segmented)
 
         if let invite {
           VStack(spacing: Theme.Spacing.l) {
@@ -29,7 +35,7 @@ struct InviteView: View {
                 .foregroundStyle(left > 0 ? Theme.muted : Theme.loss)
             }
             Text(kind == "kid"
-                 ? "For a kid who already has kinomy (their own account, or from another family). They tap Join with a code (or Me → Join another family) and scan this. It works once."
+                 ? "On your kid's phone: open kinomy, tap “I'm a kid: scan”, and scan this. They pick their name, $handle and PIN. Already have kinomy? They use Join with a code. Works once."
                  : "Send this to the other parent. It works once.")
               .font(Theme.body(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             if kind == "parent" {
@@ -49,6 +55,12 @@ struct InviteView: View {
     .navigationTitle("Invite")
     .navigationBarTitleDisplayMode(.inline)
     .onChange(of: kind) { _, _ in invite = nil }
+    .task {
+      if let fixedKind {
+        kind = fixedKind
+        if invite == nil { await create() }
+      }
+    }
   }
 
   private func create() async {

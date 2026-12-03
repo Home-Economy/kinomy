@@ -30,7 +30,10 @@ The sign-in screens read the instance settings at runtime, so these are dashboar
 
 - **User & authentication → Username**: on. The server gives parent-added kids a random username, and kids who sign up
   themselves can use username + password.
-- **Email**: on, but *optional* at sign-up. Parents use it; kids don't need one.
+- **Email**: on, but **not required**. Parents use it. Kids' logins have no email, and the server can't create them
+  while email is required.
+- **Domains**: add the DNS records Clerk lists (the `clerk.` CNAME and the others). Until
+  `clerk.kinomy.jiayangchen.com` resolves, no one can sign in from the app.
 - **Password**: on.
 - **Apple**: on, with the native app's bundle ID `com.jiayangchen.kinomy` and your Team ID.
   Sign in with Apple uses the native sheet.
@@ -58,9 +61,17 @@ The sign-in screens read the instance settings at runtime, so these are dashboar
 
 ## How kids sign in
 
-A parent adds the kid in Me → Kids → +, and their phone shows a QR. On the kid's phone, "I'm a kid: scan to sign in"
-scans it and the kid is in. There's no email and no password. If the kid is signed out or gets a new phone, the parent shows a fresh code from the
-kid's page. Codes work once and last 10 minutes. Kids who made their own account join with an invite code instead.
+**New kid:**
+1. A parent taps Me → Kids → +, and their phone shows a QR.
+2. On the kid's phone, "I'm a kid: scan" reads it.
+3. The kid picks their name and `$handle`, then a PIN.
+
+There's no email and no password.
+
+**Signed out or a new phone:** the parent opens the kid's page and taps Sign-in code. Codes work
+once and last 10 minutes.
+
+**Second family:** a kid who already has kinomy uses Join with a code.
 
 ## Rules this app follows
 

@@ -37,25 +37,34 @@ The owner chose to build without Supabase. Mapping:
 - Money errors come back as stable codes (`insufficient_funds`, `daily_limit_exceeded`, …). PIN failures are returned (`{ok:false, error:'wrong_pin'}`) rather than raised, so the failed attempt is committed.
 - Activity and notifications page by a sequence number, not a timestamp (several rows can share one timestamp).
 
-## Kid accounts made by parents (user decision, 2026-12-03)
+## Kids set themselves up from a parent's QR (user decision, 2026-12-03)
 
-Parents add kids on their own phone (Me → Kids → +). The server creates the kid's
-Clerk login with no email and no password (a random, never-shown username,
-`private_metadata.kinomy_managed_kid = true`), then `service.create_kid` adds the
-membership. If the database step fails, the server deletes the login again.
+The parent only shows a kid invite QR (Me → Kids → +). The kid's phone does not need
+an account first:
 
-Kids sign in by scanning a code from the parent's phone:
+1. "I'm a kid: scan" reads the code, and `POST /auth/invite-preview` shows which family it's from.
+2. The kid picks a name and `$handle`. `POST /auth/kid-signup` checks the invite, name and handle
+   (`service.check_kid_signup`), then creates the kid's Clerk login with no email and no password
+   (a random, never-shown username, `private_metadata.kinomy_managed_kid = true`).
+3. `service.redeem_invite_as_new_kid` uses up the invite. The server returns a 2-minute Clerk sign-in
+   token, and the app redeems it with `signInWithTicket`.
+4. The kid picks a PIN. If the database step fails, the server deletes the new login.
 
-- Codes last 10 minutes, work once, and are stored only as a sha256 hash
-  (`kid_login_codes`, with no client grants).
-- A new code for a kid cancels that kid's older unused codes.
-- `POST /auth/kid-login` (no session; 20 per 15 minutes per IP) trades the code for
-  a 2-minute Clerk sign-in token, which the app redeems with `signInWithTicket`.
-- No code is ever issued for, or redeemed by, a login that is a parent in any family.
+**Signed out or a new phone:** the parent shows a sign-in code (Kids → name → Sign-in code), and
+`POST /auth/kid-login` trades it for a sign-in token.
 
-The user also chose:
+- Sign-in codes last 10 minutes, work once, are stored hashed, and a new code replaces any older one.
+- They are never issued for, or redeemed by, a login that is a parent anywhere.
+- All `/auth/*` routes are limited to 30 requests per 15 minutes per IP.
 
-- **Signed out or a new phone:** the parent shows a new code (Kids → name → Sign-in code). Kids have no passwords.
-- **Second family:** the already-signed-in kid scans that family's invite (Me → Join another family). One login, separate memberships.
-- **Self sign-up stays:** kids may still create their own account (Apple, Google or username) and join with an invite code.
+**Second family:** the signed-in kid scans that family's invite (Join with a code).
 
+**Self sign-up stays:** kids may still make their own account (Apple, Google or username) and
+join with Join with a code.
+
+The parent-entered setup (`service.create_kid`, migration 0012) was replaced by 0013 the same day.
+
+**Clerk requirements:**
+- Username enabled.
+- Email *not* required.
+- The Frontend API domain must resolve, because the app signs in through it.
