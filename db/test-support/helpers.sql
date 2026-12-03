@@ -32,7 +32,7 @@ END $$;
 
 -- Named fixtures shared across statements in one test file (rolled back).
 CREATE TABLE tests.fx (k text PRIMARY KEY, v jsonb);
-GRANT ALL ON tests.fx TO kinomy_user;
+GRANT ALL ON tests.fx TO kinomy_user, kinomy_service;
 
 CREATE OR REPLACE FUNCTION tests.put(p_k text, p_v jsonb) RETURNS jsonb
 LANGUAGE sql AS $$
@@ -83,7 +83,7 @@ END $$;
 CREATE OR REPLACE FUNCTION tests.key() RETURNS text
 LANGUAGE sql AS $$ SELECT gen_random_uuid()::text $$;
 
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tests TO kinomy_user;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tests TO kinomy_user, kinomy_service;
 
 -- pgTAP's own functions must be callable while acting as kinomy_user.
 DO $$
