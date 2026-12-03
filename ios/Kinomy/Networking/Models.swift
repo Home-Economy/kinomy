@@ -61,6 +61,10 @@ struct Home: Decodable {
   let requestsIncoming: [IncomingRequest]
   let requestsOutgoing: [OutgoingRequest]
   let unreadNotifications: Int
+  /// Parents: kid orders still to hand over. Optional: older servers don't send it.
+  let toHandOverCount: Int?
+  /// Kids: register requests waiting for them.
+  let storeRequests: [StoreSale]?
 }
 
 struct IncomingRequest: Decodable, Identifiable, Hashable {
@@ -180,6 +184,104 @@ struct KidSummary: Decodable, Identifiable, Hashable {
   let allowance: Allowance?
   var id: String { membershipId }
 }
+
+// MARK: store
+
+struct StoreItem: Decodable, Identifiable, Hashable {
+  let itemId: String
+  let name: String
+  let emoji: String?
+  let photoPath: String?
+  let priceCents: Int
+  /// nil = unlimited.
+  let stock: Int?
+  let kidCanBuy: Bool
+  let sortOrder: Int
+  var id: String { itemId }
+  var soldOut: Bool { stock == 0 }
+}
+
+enum SaleStatus: String, Decodable {
+  case awaitingPayment = "awaiting_payment", toHandOver = "to_hand_over", handedOver = "handed_over"
+  case refunded, declined, canceled, expired
+
+  var label: String {
+    switch self {
+    case .awaitingPayment: "Waiting to be paid"
+    case .toHandOver: "Waiting for a parent"
+    case .handedOver: "Handed over"
+    case .refunded: "Refunded"
+    case .declined: "Declined"
+    case .canceled: "Canceled"
+    case .expired: "Expired"
+    }
+  }
+}
+
+struct SaleLine: Decodable, Hashable {
+  let itemId: String?
+  let name: String
+  let emoji: String?
+  let unitPriceCents: Int
+  let quantity: Int
+}
+
+struct StoreSale: Decodable, Identifiable, Hashable {
+  let saleId: String
+  let seq: Int
+  let kid: MemberCard
+  let channel: String
+  let method: String?
+  let status: SaleStatus
+  let totalCents: Int
+  let note: String?
+  let memo: String?
+  let lines: [SaleLine]
+  let createdAt: Date
+  let paidAt: Date?
+  let handedOverAt: Date?
+  let refundedAt: Date?
+  let expiresAt: Date?
+  let cardLast4: String?
+  var id: String { saleId }
+
+  var title: String { memo ?? "Store" }
+  var emoji: String? { lines.first { $0.emoji != nil }?.emoji }
+  var methodLabel: String {
+    switch method {
+    case "phone": "Bought on their phone"
+    case "nfc": cardLast4.map { "Card •••• \($0)" } ?? "Card"
+    case "qr": "Pay code"
+    case "request": "Request"
+    default: "Store"
+    }
+  }
+}
+
+struct StoreCard: Decodable, Identifiable, Hashable {
+  let cardId: String
+  let kid: MemberCard
+  let uidLast4: String
+  let perTapCapCents: Int
+  let frozen: Bool
+  var id: String { cardId }
+}
+
+struct StoreSnapshot: Decodable {
+  let items: [StoreItem]
+  let hasCards: Bool
+  let toHandOver: [StoreSale]
+  let myOrders: [StoreSale]
+  let cards: [StoreCard]
+}
+
+struct SalesPage: Decodable { let items: [StoreSale]; let todayCents: Int }
+struct SaleResult: Decodable { let sale: StoreSale }
+struct ItemSaved: Decodable { let itemId: String }
+struct CardAdded: Decodable { let cardId: String }
+/// A kid's QR pay code: 60 seconds, works once.
+struct PayCode: Decodable, Identifiable { let payCodeId: String; let code: String; let expiresAt: Date; var id: String { payCodeId } }
+struct PayCodeStatus: Decodable { let status: String; let sale: StoreSale? }
 
 // MARK: action results
 

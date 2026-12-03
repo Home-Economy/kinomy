@@ -8,9 +8,28 @@ struct RequestsSection: View {
   @State private var error: String?
 
   var body: some View {
-    if !home.requestsIncoming.isEmpty || !home.requestsOutgoing.isEmpty {
+    let store = home.storeRequests ?? []
+    if !home.requestsIncoming.isEmpty || !home.requestsOutgoing.isEmpty || !store.isEmpty {
       VStack(alignment: .leading, spacing: Theme.Spacing.m) {
         Text("Requests").sectionLabel().padding(.leading, Theme.Spacing.s)
+        ForEach(store) { s in
+          Card(padding: Theme.Spacing.l) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+              HStack(spacing: Theme.Spacing.m) {
+                IconCircle(systemName: "bag.fill")
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("The store asks for \(Money.format(s.totalCents))")
+                    .font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
+                  Text(s.title).font(Theme.body(14)).foregroundStyle(Theme.muted).lineLimit(2)
+                }
+              }
+              HStack(spacing: Theme.Spacing.m) {
+                AsyncPillButton(title: "Pay") { await respondStore(s, accept: true) }
+                AsyncPillButton(title: "Decline", style: .pillSecondary) { await respondStore(s, accept: false) }
+              }
+            }
+          }
+        }
         ForEach(home.requestsIncoming) { r in
           Card(padding: Theme.Spacing.l) {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
@@ -74,6 +93,31 @@ struct RequestsSection: View {
     } catch {
       self.error = errorMessage(error)
       Haptics.error()
+    }
+  }
+
+  private func respondStore(_ s: StoreSale, accept: Bool) async {
+    guard let familyId = model.selectedFamilyId, let me = model.current else { return }
+    error = nil
+    let key = APIClient.newIdempotencyKey()
+    do {
+      if accept {
+        let done: SaleResult? = try await pins.withPin(membershipId: me.membershipId,
+                                                       title: "Pay \(Money.format(s.totalCents)) at the store") { pin in
+          try await model.api.call("respond_store_request", [
+            "family_id": familyId, "sale_id": s.saleId, "accept": true, "pin": pin, "idempotency_key": key,
+          ])
+        }
+        guard done != nil else { return }
+        Haptics.success()
+      } else {
+        try await model.api.run("respond_store_request", ["family_id": familyId, "sale_id": s.saleId, "accept": false])
+      }
+      await model.refresh()
+    } catch {
+      self.error = errorMessage(error)
+      Haptics.error()
+      await model.refresh()
     }
   }
 

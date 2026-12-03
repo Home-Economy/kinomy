@@ -46,6 +46,24 @@ struct APIError: Error, LocalizedError {
     case "parent_invite": "That code is for a parent. Create your account first, then you'll join."
     case "invalid_name": "Enter your name (up to 40 characters)."
     case "login_failed": "Couldn't sign in. Try again."
+    case "not_kid": "Only kids can buy from the store."
+    case "item_not_found": "That item isn't in the store anymore."
+    case "out_of_stock": "Sold out" + (detail.map { " (\($0))." } ?? ".")
+    case "price_changed": "The price just changed. Take another look."
+    case "code_invalid": "That pay code expired. Ask for a new one."
+    case "code_used": "That pay code was already used."
+    case "card_not_found": "This card isn't set up."
+    case "card_frozen": "This card is frozen."
+    case "card_in_use": "That card is already set up."
+    case "over_card_limit": detail ?? "That's over this card's limit."
+    case "request_closed": "This request is closed."
+    case "request_expired": "This request expired."
+    case "sale_not_found": "Couldn't find that sale."
+    case "sale_not_pending": "That order was already handled."
+    case "sale_not_paid": "That sale wasn't paid."
+    case "already_refunded": "Already refunded."
+    case "kids_only": "Only kids can do that."
+    case "unsupported_image": "Use a JPEG, PNG or WebP photo."
     default: detail ?? "Something went wrong."
     }
   }
@@ -156,6 +174,28 @@ final class APIClient {
 
   func chorePhoto(familyId: String, occurrenceId: String) async throws -> Data {
     var request = try await authorizedRequest(path: "/api/families/\(familyId)/chore-occurrences/\(occurrenceId)/photo", method: "GET")
+    request.cachePolicy = .returnCacheDataElseLoad
+    let (data, response) = try await perform(request)
+    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    return data
+  }
+
+  // MARK: Store item photos
+
+  func uploadItemPhoto(familyId: String, jpeg: Data) async throws -> String {
+    let boundary = "kinomy-\(UUID().uuidString)"
+    var body = Data()
+    body.append("--\(boundary)\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"item.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".data(using: .utf8)!)
+    body.append(jpeg)
+    body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
+    let result: PhotoUploaded = try await send(
+      path: "/api/families/\(familyId)/store-items/photo", method: "POST",
+      body: body, contentType: "multipart/form-data; boundary=\(boundary)")
+    return result.photoPath
+  }
+
+  func itemPhoto(familyId: String, itemId: String) async throws -> Data {
+    var request = try await authorizedRequest(path: "/api/families/\(familyId)/store-items/\(itemId)/photo", method: "GET")
     request.cachePolicy = .returnCacheDataElseLoad
     let (data, response) = try await perform(request)
     guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }

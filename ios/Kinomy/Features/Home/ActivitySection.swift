@@ -74,6 +74,8 @@ struct ActivityRow: View {
     case "allowance": return isParent ? "Allowance to \(to)" : "Allowance"
     case "chore_payout": return item.memo ?? "Chore"
     case "member_removal": return "\(from) left"
+    case "store_purchase": return isParent ? "\(from) at the store" : "Store"
+    case "store_refund": return isParent ? "Store refund to \(to)" : "Store refund"
     default:
       switch item.direction {
       case .incoming: return from
@@ -91,6 +93,8 @@ struct ActivityRow: View {
     case "parent_charge": item.memo.map { "Charge · \($0)" } ?? "Charge"
     case "chore_payout": isParent ? "Chore · \(item.to?.displayName ?? "")" : "Chore"
     case "interest": "Savings"
+    case "store_purchase": item.memo ?? "Store"
+    case "store_refund": item.memo.map { $0.replacingOccurrences(of: "Refund: ", with: "") } ?? "Refund"
     default: ""
     }
     return label.isEmpty ? when : "\(label) · \(when)"
@@ -104,6 +108,8 @@ struct ActivityRow: View {
     case "chore_payout": "checkmark.seal.fill"
     case "parent_charge": "minus.circle.fill"
     case "member_removal": "person.fill.xmark"
+    case "store_purchase": "bag.fill"
+    case "store_refund": "arrow.uturn.backward"
     default: item.direction == .incoming ? "arrow.down.left" : "arrow.up.right"
     }
   }

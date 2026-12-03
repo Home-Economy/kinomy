@@ -12,8 +12,9 @@ struct MainTabView: View {
         .tabItem { Label("Home", systemImage: "house.fill") }.tag(TabID.home)
       NavigationStack { ChoresView() }
         .tabItem { Label("Chores", systemImage: "checklist") }.tag(TabID.chores)
-      NavigationStack { ComingSoonView(title: "Store", icon: "bag.fill", text: "Spend at the family store. Coming soon.") }
+      NavigationStack { StoreView() }
         .tabItem { Label("Store", systemImage: "bag.fill") }.tag(TabID.store)
+        .badge(model.isParent ? model.home?.toHandOverCount ?? 0 : 0)
       NavigationStack { ComingSoonView(title: "Invest", icon: "chart.line.uptrend.xyaxis", text: "Buy pretend shares of real companies. Coming soon.") }
         .tabItem { Label("Invest", systemImage: "chart.line.uptrend.xyaxis") }.tag(TabID.invest)
       NavigationStack { MeView() }

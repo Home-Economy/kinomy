@@ -2,8 +2,11 @@ import SwiftUI
 
 struct HomeView: View {
   @Environment(AppModel.self) private var model
+  @Environment(PinCoordinator.self) private var pins
   @State private var flow: MoneyFlow.Mode?
   @State private var showNotifications = false
+  @State private var payCode: PayCode?
+  @State private var payCodeError: String?
 
   var body: some View {
     ScrollView {
@@ -11,7 +14,10 @@ struct HomeView: View {
         HomeTopBar(showNotifications: $showNotifications)
         if let home = model.home {
           BalanceCard(home: home, isParent: model.isParent) { flow = $0 }
-          if !model.isParent { tiles(home) }
+          if !model.isParent {
+            tiles(home)
+            payAtStore(home)
+          }
           RequestsSection(home: home)
           ActivitySection()
         } else {
@@ -26,6 +32,24 @@ struct HomeView: View {
     .toolbar(.hidden, for: .navigationBar)
     .sheet(item: $flow) { mode in MoneyFlow(mode: mode) }
     .sheet(isPresented: $showNotifications) { NotificationsView() }
+    .sheet(item: $payCode) { code in PayCodeView(code: code) }
+  }
+
+  /// Show a QR code to pay at the family store's register.
+  @ViewBuilder private func payAtStore(_ home: Home) -> some View {
+    VStack(spacing: Theme.Spacing.s) {
+      AsyncPillButton(title: "Pay at the store", style: .pillSecondary) {
+        payCodeError = nil
+        do {
+          if let code = try await model.createPayCode(pins: pins) { payCode = code }
+        } catch {
+          payCodeError = errorMessage(error)
+          Haptics.error()
+        }
+      }
+      .disabled(home.me.frozen)
+      ErrorText(message: payCodeError)
+    }
   }
 
   @ViewBuilder private func tiles(_ home: Home) -> some View {

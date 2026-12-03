@@ -13,6 +13,9 @@ final class AppModel {
   private(set) var home: Home?
   private(set) var activity: [ActivityItem] = []
   private(set) var activityHasMore = true
+  /// Bumps on every realtime event for the selected family, so screens with
+  /// their own data (store, register) can refetch.
+  private(set) var version = 0
 
   /// A kid sign-in link opened while signed out. Memory only: it's good for
   /// 10 minutes, so there's no point keeping it across launches.
@@ -39,6 +42,7 @@ final class AppModel {
     pendingInviteToken = PendingInvite.load()
     realtime.onEvent = { [weak self] event in
       guard let self, event.familyId == self.selectedFamilyId else { return }
+      self.version += 1
       Task { await self.refresh() }
     }
   }
