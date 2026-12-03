@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router';
-import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, Users } from 'lucide-react';
+import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, ShoppingBag, Users } from 'lucide-react';
 import { useFamily } from '../state/FamilyProvider.jsx';
 import { Avatar } from './ui.jsx';
 import { Wordmark } from '../pages/auth/AuthLayout.jsx';
@@ -17,6 +17,7 @@ export default function Shell({ children }) {
   const tabs = [
     { to: '/', label: 'Home', icon: House, end: true },
     { to: '/chores', label: 'Chores', icon: ClipboardCheck },
+    { to: '/store', label: 'Store', icon: ShoppingBag, badge: isParent ? home?.to_hand_over_count ?? 0 : 0 },
     ...(isParent ? [{ to: '/kids', label: 'Kids', icon: Users }] : []),
     { to: '/notifications', label: 'Alerts', icon: Bell, badge: unread },
     { to: '/settings', label: 'Settings', icon: Settings },

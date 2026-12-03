@@ -59,4 +59,13 @@ export const api = {
   },
   chorePhotoBlob: (familyId, occurrenceId) =>
     send({ method: 'GET', url: `/api/families/${familyId}/chore-occurrences/${occurrenceId}/photo`, responseType: 'blob' }),
+
+  // Store item photos
+  uploadItemPhoto: (familyId, file) => {
+    const form = new FormData();
+    form.append('photo', file);
+    return send({ method: 'POST', url: `/api/families/${familyId}/store-items/photo`, data: form });
+  },
+  itemPhotoBlob: (familyId, itemId) =>
+    send({ method: 'GET', url: `/api/families/${familyId}/store-items/${itemId}/photo`, responseType: 'blob' }),
 };

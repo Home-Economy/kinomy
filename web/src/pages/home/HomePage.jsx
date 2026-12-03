@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, Snowflake } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, ScanLine, Snowflake } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
-import { Card, Spinner } from '../../components/ui.jsx';
+import { Card, ErrorText, Spinner } from '../../components/ui.jsx';
+import { usePin } from '../../components/PinProvider.jsx';
+import { rpc } from '../../lib/api.js';
+import PayCodeModal from '../store/PayCodeModal.jsx';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import ActivityList from './ActivityList.jsx';
 import MoneyFlow from './MoneyFlow.jsx';
@@ -9,9 +12,20 @@ import RequestsSection from './RequestsSection.jsx';
 import SavingsModal from './SavingsModal.jsx';
 
 export default function HomePage() {
-  const { home, activity, activityHasMore, loadMoreActivity, isParent } = useFamily();
+  const { home, activity, activityHasMore, loadMoreActivity, isParent, familyId } = useFamily();
+  const askPin = usePin();
+  const [payCode, setPayCode] = useState(null);
+  const [payCodeError, setPayCodeError] = useState(null);
   const [flow, setFlow] = useState(null); // pay | send | request | charge
   const [savings, setSavings] = useState(false);
+  // A QR pay code for the register (PIN first). Returns the new code, or null if canceled.
+  async function newPayCode() {
+    const code = await askPin((pin) => rpc('create_pay_code', { family_id: familyId, pin }),
+      { subtitle: 'Show a code to pay at the store' });
+    if (code) setPayCode(code);
+    return code;
+  }
+
   if (!home) return <div className="grid place-items-center py-24"><Spinner /></div>;
 
   const actions = isParent
@@ -31,6 +45,14 @@ export default function HomePage() {
             </button>
           ))}
         </div>
+        {!isParent && (
+          <button type="button" disabled={home.me.frozen}
+            onClick={() => { setPayCodeError(null); newPayCode().catch(setPayCodeError); }}
+            className="-mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-surface text-[16px] font-semibold text-accent-text transition hover:bg-surface-2 active:scale-[0.98] disabled:text-muted">
+            <ScanLine className="size-5" /> Pay at the store
+          </button>
+        )}
+        <ErrorText error={payCodeError} />
         {!isParent && home.me.daily_send_limit_cents != null && (
           <p className="text-center text-[14px] text-muted">
             Sent today: {formatMoney(home.me.sent_today_cents ?? 0)} of {formatMoney(home.me.daily_send_limit_cents)}
@@ -43,6 +65,7 @@ export default function HomePage() {
       </div>
       {flow && <MoneyFlow mode={flow} onClose={() => setFlow(null)} />}
       {savings && <SavingsModal onClose={() => setSavings(false)} />}
+      {payCode && <PayCodeModal code={payCode} onNewCode={newPayCode} onClose={() => setPayCode(null)} />}
     </div>
   );
 }

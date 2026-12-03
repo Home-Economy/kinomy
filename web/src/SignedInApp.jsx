@@ -12,6 +12,7 @@ import ChoresPage from './pages/chores/ChoresPage.jsx';
 import KidsPage from './pages/kids/KidsPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
 import SettingsPage from './pages/settings/SettingsPage.jsx';
+import StorePage from './pages/store/StorePage.jsx';
 
 export default function SignedInApp() {
   const family = useFamily();
@@ -41,6 +42,7 @@ export default function SignedInApp() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/chores" element={<ChoresPage />} />
+        <Route path="/store" element={<StorePage />} />
         <Route path="/kids" element={family.isParent ? <KidsPage /> : <Navigate to="/" replace />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />

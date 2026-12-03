@@ -1,3 +1,4 @@
+import { ShoppingBag } from 'lucide-react';
 import { Avatar, Button, Card } from '../../components/ui.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import { newIdempotencyKey, rpc } from '../../lib/api.js';
@@ -14,7 +15,8 @@ export default function RequestsSection() {
   const [error, setError] = useState(null);
   const incoming = home.requests_incoming ?? [];
   const outgoing = home.requests_outgoing ?? [];
-  if (!incoming.length && !outgoing.length) return null;
+  const store = home.store_requests ?? [];
+  if (!incoming.length && !outgoing.length && !store.length) return null;
 
   const act = (fn) => async () => {
     setError(null);
@@ -26,6 +28,28 @@ export default function RequestsSection() {
       <h2 className="section-label">Requests</h2>
       {error && <p role="alert" className="text-[15px] font-medium text-loss">{errorMessage(error)}</p>}
       <ul className="divide-y divide-divider">
+        {store.map((s) => (
+          <li key={s.sale_id} className="flex flex-wrap items-center gap-3 py-3">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><ShoppingBag className="size-[18px]" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[16px] font-semibold">Store asks for <span className="tabular-nums">{formatMoney(s.total_cents)}</span></p>
+              <p className="truncate text-[14px] text-muted">{s.memo} · {relative(s.created_at)}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" className="h-10 px-4 text-[15px]" onClick={act(() =>
+                rpc('respond_store_request', { family_id: familyId, sale_id: s.sale_id, accept: false }))}>
+                Decline
+              </Button>
+              <Button className="h-10 px-4 text-[15px]" onClick={act(async () => {
+                const key = newIdempotencyKey();
+                await askPin((pin) => rpc('respond_store_request', { family_id: familyId, sale_id: s.sale_id, accept: true, pin, idempotency_key: key }),
+                  { subtitle: `Pay ${formatMoney(s.total_cents)} at the store` });
+              })}>
+                Pay
+              </Button>
+            </div>
+          </li>
+        ))}
         {incoming.map((r) => (
           <li key={r.request_id} className="flex flex-wrap items-center gap-3 py-3">
             <Avatar name={r.from.display_name} />

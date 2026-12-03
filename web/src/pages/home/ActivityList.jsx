@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight, ShoppingBag, Undo2 } from 'lucide-react';
 import { Avatar, Button, Card, EmptyState } from '../../components/ui.jsx';
 import { formatMoney } from '../../lib/money.js';
 import { relative } from '../../lib/dates.js';
@@ -11,6 +11,8 @@ const ICONS = {
   chore_payout: BadgeCheck,
   parent_charge: CircleMinus,
   member_removal: UserX,
+  store_purchase: ShoppingBag,
+  store_refund: Undo2,
 };
 
 function title(item, isParent) {
@@ -23,6 +25,8 @@ function title(item, isParent) {
     case 'allowance': return isParent ? `Allowance to ${to}` : 'Allowance';
     case 'chore_payout': return item.memo ?? 'Chore';
     case 'member_removal': return `${from} left`;
+    case 'store_purchase': return isParent ? `${from} at the store` : 'Store';
+    case 'store_refund': return isParent ? `Store refund to ${to}` : 'Store refund';
     default:
       if (item.direction === 'in') return from;
       if (item.direction === 'out') return to;
@@ -39,6 +43,8 @@ function subtitle(item, isParent) {
     parent_charge: item.memo ? `Charge · ${item.memo}` : 'Charge',
     chore_payout: isParent ? `Chore · ${item.to?.display_name ?? ''}` : 'Chore',
     interest: 'Savings',
+    store_purchase: item.memo ?? 'Store',
+    store_refund: item.memo?.replace(/^Refund: /, '') ?? 'Refund',
   }[item.kind];
   return label ? `${label} · ${when}` : when;
 }

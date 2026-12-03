@@ -33,6 +33,22 @@ const MESSAGES = {
   unsupported_image: 'Use a JPEG, PNG or WebP photo.',
   too_large: 'That file is too big.',
   invalid_input: "Something in that form isn't right.",
+  // Store
+  not_kid: 'Only kids can buy from the store.',
+  item_not_found: "That item isn't in the store anymore.",
+  price_changed: 'The price just changed. Take another look.',
+  code_invalid: 'That pay code expired. Ask for a new one.',
+  code_used: 'That pay code was already used.',
+  card_not_found: "This card isn't set up.",
+  card_frozen: 'This card is frozen.',
+  card_in_use: 'That card is already set up.',
+  request_closed: 'This request is closed.',
+  request_expired: 'This request expired.',
+  sale_not_found: "Couldn't find that sale.",
+  sale_not_pending: 'That order was already handled.',
+  sale_not_paid: "That sale wasn't paid.",
+  already_refunded: 'Already refunded.',
+  photo_required: 'Pick a photo.',
 };
 
 export class ApiError extends Error {
@@ -58,6 +74,8 @@ export function errorMessage(err) {
     return n == null ? 'Wrong PIN.' : `Wrong PIN. ${n} ${n === 1 ? 'try' : 'tries'} left.`;
   }
   if (code === 'daily_limit_exceeded') return `That's over the daily sending limit${err.detail ? ` (${err.detail})` : ''}.`;
+  if (code === 'out_of_stock') return `Sold out${err.detail ? ` (${err.detail})` : ''}.`;
+  if (code === 'over_card_limit') return err.detail || "That's over this card's limit.";
   if (code === 'password_rejected') return err.detail || 'Clerk rejected that password.';
   return MESSAGES[code] || err.detail || err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Something went wrong.';
 }
