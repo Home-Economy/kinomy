@@ -427,9 +427,8 @@ private fun InviteScreen(app: AppModel, kind: String, kid: KidUi? = null, back: 
     var link by remember { mutableStateOf<String?>(null) }
     var expiry by remember { mutableStateOf<Instant?>(null) }
     var secondsLeft by remember { mutableLongStateOf(0) }
-    val login = kind == "login" && kid != null
     suspend fun create() {
-        if (login && kid != null) {
+        if (kind == "login" && kid != null) {
             val code = app.api.call<LoginCodeUi>("create_kid_login_code", "family_id" to app.familyId, "kid_id" to kid.id)
             expiry = OffsetDateTime.parse(code.expires).toInstant()
             link = "kinomy://kid-login?code=${code.code}"
