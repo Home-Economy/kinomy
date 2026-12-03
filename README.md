@@ -37,3 +37,7 @@ cp server/.env.example server/.env   # add Clerk keys, or set KINOMY_DEV_AUTH=1 
 ## Error codes
 
 Functions raise a stable snake_case code (`insufficient_funds`, `wallet_frozen`, `daily_limit_exceeded`, `not_a_member`, …), which the API maps to HTTP statuses in `server/src/errors.js`. PIN failures come back as `{ "ok": false, "error": "wrong_pin", "attempts_left": n }` or `pin_locked`.
+
+## iPhone app
+
+SwiftUI app in `ios/`. See [ios/README.md](ios/README.md) for building on a Mac and the Clerk dashboard setup.

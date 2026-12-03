@@ -1,0 +1,66 @@
+# kinomy for iPhone
+
+SwiftUI, iOS 17+. Written on Linux and **not yet compiled**. The first build
+on a Mac will likely surface some type errors. These were checked without
+Xcode:
+
+- every file passes `swiftc -parse`
+- `Models.swift` and the Postgres date parser decode real responses from the API
+
+## Build on a Mac
+
+```sh
+brew install xcodegen
+cd ios
+xcodegen                 # makes Kinomy.xcodeproj from project.yml
+open Kinomy.xcodeproj
+```
+
+1. Set your Team in Signing & Capabilities, or put it in `DEVELOPMENT_TEAM` in `project.yml`.
+2. Run the API on the same Mac: `npm run db:up && npm run db:migrate`, then `cd server && npm run dev`.
+   The Simulator reaches it at `http://localhost:8787` (`Kinomy/Config/Debug.xcconfig`).
+3. Run on an iPhone 15 or newer Simulator.
+
+A real phone can't reach `localhost`. Change `KINOMY_API_URL` in `Debug.xcconfig` to your Mac's LAN address
+(`http:/$()/192.168.x.x:8787`).
+
+## Clerk dashboard setup
+
+The sign-in screens read the instance settings at runtime, so these are dashboard switches, not code:
+
+- **User & authentication → Username**: on, and usable for sign-in. Kids sign up with only a username and password.
+- **Email**: on, but *optional* at sign-up. Parents use it; kids don't need one.
+- **Password**: on.
+- **Apple**: on, with the native app's bundle ID `com.jiayangchen.kinomy` and your Team ID.
+  Sign in with Apple uses the native sheet.
+- **Google**: on.
+- **Native applications**: register the iOS app (Team ID + bundle ID). This makes the
+  `webcredentials:clerk.kinomy.jiayangchen.com` associated domain work.
+- **Webhooks**: add `https://<api>/webhooks/clerk` for `user.created`, `user.updated` and `user.deleted`,
+  then put its signing secret in `server/.env` as `CLERK_WEBHOOK_SIGNING_SECRET`.
+
+## Layout
+
+| Folder | What |
+|---|---|
+| `App/` | Entry point, root routing, push registration, Info.plist, entitlements |
+| `Config/` | xcconfigs (Clerk publishable key, API URL) and `AppConfig` |
+| `Theme/` | Cobalt tokens, fonts, pill buttons, cards, form helpers, money formatting, haptics |
+| `Mascot/` | `Mascot(pose:)`. Drop final art into the asset catalog as `bo-<pose>`; a drawn placeholder shows until then |
+| `Networking/` | API client (Clerk token as Bearer), models, realtime WebSocket |
+| `Security/` | PIN keypad, Face ID keychain vault, the coordinator that asks for a PIN and retries on a wrong one |
+| `State/` | `AppModel`: families, selected family, home data |
+| `Features/Auth` | Custom Clerk sign-in/sign-up, one view per step |
+| `Features/Onboarding` | Create family, join by QR, set PIN |
+| `Features/Home`, `Pay`, `Chores`, `Me`, `Parent`, `Notifications` | The tabs and their screens |
+
+## Rules this app follows
+
+- No money logic here. Every money action is one API call. The server checks the PIN,
+  balances, limits and freezes; the app only shows the result.
+- Every money request carries an idempotency key. A retry of the same intent reuses its key;
+  changing the amount, recipient or note makes a new key.
+- Amounts are integer cents end to end. The keypad parses text into cents without floating point.
+- Face ID stores the PIN in the Keychain (`.biometryCurrentSet`, this device only). The server
+  still verifies it. A saved PIN that the server rejects is deleted.
+- Bo never appears on money-critical screens: the amount keypad, recipient, PIN or receipt.
