@@ -62,9 +62,12 @@ CREATE TABLE public.entries (
 CREATE INDEX entries_account_idx ON public.entries (account_id, created_at);
 
 -- Invariant triggers -----------------------------------------------------------
+-- All SECURITY DEFINER: deferred checks run at COMMIT, when the session is
+-- back to kinomy_user, and must see the whole ledger, not the RLS-filtered
+-- slice of it.
 
 CREATE FUNCTION internal.reject_ledger_change() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   PERFORM internal.fail('ledger_immutable');
   RETURN NULL;
@@ -82,7 +85,7 @@ CREATE TRIGGER transactions_no_truncate BEFORE TRUNCATE ON public.transactions
 -- Before an entry lands: same family as its transaction, account open.
 -- Fills entries.family_id from the transaction.
 CREATE FUNCTION internal.entries_before_insert() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v_txn_family uuid; a public.accounts;
 BEGIN
   SELECT family_id INTO v_txn_family FROM public.transactions WHERE id = NEW.transaction_id;
@@ -102,7 +105,7 @@ CREATE TRIGGER entries_before_insert BEFORE INSERT ON public.entries
 -- After an entry lands: apply it to the cached balance. The accounts CHECK
 -- constraint rejects any kid balance that would go below zero.
 CREATE FUNCTION internal.entries_apply_balance() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   PERFORM set_config('kinomy.posting', 'on', true);
   UPDATE public.accounts SET balance_cents = balance_cents + NEW.amount_cents WHERE id = NEW.account_id;
@@ -114,7 +117,7 @@ CREATE TRIGGER entries_apply_balance AFTER INSERT ON public.entries
 
 -- Balances only change through entries.
 CREATE FUNCTION internal.accounts_guard_balance() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF NEW.balance_cents IS DISTINCT FROM OLD.balance_cents
      AND current_setting('kinomy.posting', true) IS DISTINCT FROM 'on' THEN
@@ -127,7 +130,7 @@ CREATE TRIGGER accounts_guard_balance BEFORE UPDATE ON public.accounts
 
 -- At commit: every transaction has at least two entries that sum to zero.
 CREATE FUNCTION internal.check_transaction_balanced() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE v_txn uuid; v_count integer; v_sum numeric;
 BEGIN
   IF TG_TABLE_NAME = 'transactions' THEN

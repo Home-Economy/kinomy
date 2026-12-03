@@ -29,4 +29,12 @@ const result = spawnSync(
   ['compose', 'exec', '-T', 'db', 'sh', '-c', `pg_prove -U postgres -d kinomy_test --failures ${targets}`],
   { stdio: 'inherit' },
 );
-process.exit(result.status ?? 1);
+let status = result.status ?? 1;
+
+// Concurrency tests need real parallel connections and committed data, so
+// they run after pgTAP (whose files all roll back) with Node's test runner.
+if (!files.length) {
+  const node = spawnSync(process.execPath, ['--test', 'db/tests-node/*.test.js'], { stdio: 'inherit' });
+  status ||= node.status ?? 1;
+}
+process.exit(status);
