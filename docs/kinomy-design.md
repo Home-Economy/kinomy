@@ -65,12 +65,12 @@ All approaches share the same server and ledger design.
 ## 5. Architecture
 
 ```
- iPhone app (Swift/SwiftUI)   Android app (Kotlin/Compose)   Web app (Next.js)
+ iPhone app (Swift/SwiftUI)   Android app (Kotlin/Compose)   Web app (Vite + React)
             \                          |                         /
              \_________________________|________________________/
                                        |
-                           Server: Express API + Clerk auth  
-                 (Node.js + Express API, PostgreSQL, worker process)
+                           Server: Express API + Clerk auth
+            (Node.js + Express API, PostgreSQL + pg_cron, push worker)
                                        |
              ┌─────────────────────────┼──────────────────────────┐
         Ledger (all money)      Scheduled jobs             Price feeds
@@ -79,8 +79,8 @@ All approaches share the same server and ledger design.
 ```
 
 **My calls (builder may revisit with reason):**
-- **Backend (owner's choice):** Node.js + **Express** API, **PostgreSQL**, a separate worker process for scheduled jobs, and **Clerk** for auth. Apps and web talk only to the API. It has official Swift and Kotlin SDKs, and Postgres transactions are a good fit for a ledger.
-- **SwiftUI** on iPhone, **Jetpack Compose** on Android, **Next.js** on the web.
+- **Backend (owner's choice):** Node.js + **Express** API, **PostgreSQL**, and **Clerk** for auth (Clerk has official Swift and Kotlin SDKs for sign-in). Apps and web talk only to the API over plain HTTP plus a realtime WebSocket. Scheduled jobs (chore occurrences, expiry, allowance, interest) run inside Postgres via **pg_cron** every 15 minutes as idempotent SQL functions; a separate Node worker delivers push notifications from an outbox. Postgres transactions are a good fit for a ledger.
+- **SwiftUI** on iPhone, **Jetpack Compose** on Android, and a **Vite + React 19 + React Router 7** SPA (Tailwind CSS 4) on the web, served same-origin by the Express API.
 - **Push:** APNs (iPhone) and FCM (Android).
 
 ### 5.1 The ledger (the most important part)
