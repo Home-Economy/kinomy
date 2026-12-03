@@ -2,9 +2,10 @@
 // these from their phone), and removing a kid. The database decides whether
 // the caller may act (api.kid_login_id / api.remove_member); this layer then
 // calls Clerk's Backend API and storage.
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { clerkClient } from '@clerk/express';
-import { callApi } from '../db.js';
+import { asService, callApi } from '../db.js';
 import { HttpError, sendResult } from '../errors.js';
 import { deleteFile } from '../storage.js';
 
@@ -17,6 +18,51 @@ async function kidLogin(req) {
   });
   return result.user_id;
 }
+
+function clerkMessage(err) {
+  return err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message;
+}
+
+// A parent adds a kid from their own phone. The kid gets a Clerk login with
+// no email and no password (a random, never-shown username), and signs in by
+// scanning the one-time code returned here.
+adminRouter.post('/families/:familyId/kids', async (req, res, next) => {
+  try {
+    const { display_name: displayName, handle } = req.body || {};
+    if (typeof displayName !== 'string' || typeof handle !== 'string') {
+      throw new HttpError(400, 'invalid_input');
+    }
+    // Parent + handle checks first, so we rarely make a login we then delete.
+    const check = await callApi(req.userId, 'check_new_kid', { family_id: req.params.familyId, handle });
+
+    let kidUserId;
+    try {
+      const user = await clerkClient.users.createUser({
+        username: `kid_${randomBytes(9).toString('hex')}`,
+        skipPasswordRequirement: true,
+        skipLegalChecks: true, // the parent accepts the terms for their kid
+        privateMetadata: { kinomy_managed_kid: true },
+      });
+      kidUserId = user.id;
+    } catch (err) {
+      throw new HttpError(502, 'login_create_failed', clerkMessage(err));
+    }
+
+    try {
+      const { rows } = await asService((c) => c.query(
+        'SELECT service.create_kid($1, $2, $3, $4, $5) AS result',
+        [req.userId, req.params.familyId, kidUserId, displayName, check.handle],
+      ));
+      res.json(rows[0].result);
+    } catch (err) {
+      // Don't leave an orphan login behind (e.g. a handle taken in a race).
+      await clerkClient.users.deleteUser(kidUserId).catch((e) => console.error('orphan kid login not deleted', kidUserId, e.message));
+      throw err;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
 
 // A parent sets a new password for their kid and signs them out everywhere.
 adminRouter.post('/families/:familyId/kids/:kidId/password', async (req, res, next) => {

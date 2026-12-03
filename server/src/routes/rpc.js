@@ -20,6 +20,7 @@ export const FUNCTIONS = {
   update_family: ['family_id', 'name', 'timezone', 'savings_rate_bps'],
   create_invite: ['family_id', 'kind'],
   redeem_invite: ['token', 'display_name', 'handle'],
+  create_kid_login_code: ['family_id', 'kid_id'],
   // PIN
   set_pin: ['family_id', 'pin'],
   change_pin: ['family_id', 'old_pin', 'new_pin'],

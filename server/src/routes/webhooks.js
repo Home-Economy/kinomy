@@ -17,7 +17,10 @@ webhooksRouter.post('/webhooks/clerk', express.raw({ type: 'application/json', l
 
   try {
     const user = evt.data;
-    if (evt.type === 'user.created' || evt.type === 'user.updated') {
+    if ((evt.type === 'user.created' || evt.type === 'user.updated') && user.private_metadata?.kinomy_managed_kid) {
+      // Logins the server made for kids: the parent-given name lives in the
+      // database already; the Clerk username is random and never shown.
+    } else if (evt.type === 'user.created' || evt.type === 'user.updated') {
       const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || null;
       await asService((c) => c.query('SELECT service.upsert_user($1, $2)', [user.id, name]));
     } else if (evt.type === 'user.deleted' && user.id) {

@@ -7,6 +7,7 @@ import { rpcRouter } from './routes/rpc.js';
 import { photosRouter } from './routes/photos.js';
 import { adminRouter } from './routes/admin.js';
 import { webhooksRouter } from './routes/webhooks.js';
+import { kidLoginRouter } from './routes/kidLogin.js';
 
 export function createApp() {
   const app = express();
@@ -18,6 +19,8 @@ export function createApp() {
 
   // Before express.json(): needs the raw body for the signature check.
   app.use(webhooksRouter);
+  // Kid QR sign-in: before Clerk auth (the kid has no session yet).
+  app.use(kidLoginRouter);
 
   app.use('/api', express.json({ limit: '32kb' }));
   app.use('/api', authMiddleware(), requireUser);
