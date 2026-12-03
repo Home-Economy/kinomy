@@ -1,5 +1,4 @@
 import express from 'express';
-import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { authMiddleware, requireUser } from './auth.js';
 import { errorHandler } from './errors.js';
@@ -8,12 +7,13 @@ import { photosRouter } from './routes/photos.js';
 import { adminRouter } from './routes/admin.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { kidLoginRouter } from './routes/kidLogin.js';
+import { securityHeaders, webRouter } from './web.js';
 
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 0));
-  app.use(helmet());
+  app.use(securityHeaders());
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
@@ -33,6 +33,9 @@ export function createApp() {
     message: { ok: false, error: 'rate_limited' },
   }));
   app.use('/api', rpcRouter, photosRouter, adminRouter);
+
+  // The web app (when built): static files, and index.html for its routes.
+  app.use(webRouter());
 
   app.use((_req, res) => res.status(404).json({ ok: false, error: 'not_found' }));
   app.use(errorHandler);

@@ -1,5 +1,8 @@
-// Realtime: a WebSocket at /realtime. The app connects with
-// "Authorization: Bearer <Clerk session token>" and receives small events
+// Realtime: a WebSocket at /realtime. The native apps connect with
+// "Authorization: Bearer <Clerk session token>"; browsers can't set headers on
+// a WebSocket, so the web app sends the subprotocols "kinomy, <token>"
+// instead (kept out of the URL so it never lands in access logs). Either way
+// the client receives small events
 // ({ type, id, family_id }) when something changes for it; it then refetches
 // (home, activity, notifications). No balances or names go over the socket.
 //
@@ -28,12 +31,24 @@ function wants(memberships, event) {
   return false;
 }
 
+function bearer(req) {
+  const header = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (header) return header;
+  const protocols = (req.headers['sec-websocket-protocol'] || '').split(',').map((p) => p.trim());
+  return protocols[0] === 'kinomy' ? protocols[1] || '' : '';
+}
+
 export function attachRealtime(server) {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: 1024,
+    // Echo only "kinomy", never the token.
+    handleProtocols: (protocols) => (protocols.has('kinomy') ? 'kinomy' : false),
+  });
 
   server.on('upgrade', async (req, socket, head) => {
     if (new URL(req.url, 'http://x').pathname !== '/realtime') return socket.destroy();
-    const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const token = bearer(req);
     const userId = await userIdFromToken(token);
     if (!userId) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');

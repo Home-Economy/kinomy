@@ -1,0 +1,59 @@
+// Serves the web app (web/dist, built by Vite) from the same origin as the
+// API, with a content security policy that lets Clerk's browser SDK load.
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express, { Router } from 'express';
+import helmet from 'helmet';
+
+const DIST = process.env.KINOMY_WEB_DIST
+  || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
+
+// The publishable key encodes the Frontend API host ("pk_live_<base64 host$>").
+export function clerkFrontendHost(key = process.env.CLERK_PUBLISHABLE_KEY || '') {
+  const encoded = key.split('_')[2];
+  if (!encoded) return null;
+  const host = Buffer.from(encoded, 'base64').toString('utf8').replace(/\$$/, '');
+  return /^[a-z0-9.-]+$/i.test(host) ? host : null;
+}
+
+export function securityHeaders() {
+  const fapi = clerkFrontendHost();
+  const clerk = fapi ? [`https://${fapi}`] : [];
+  return helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", ...clerk, 'https://challenges.cloudflare.com'],
+        connectSrc: ["'self'", ...clerk, 'wss:', 'ws:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://img.clerk.com'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        fontSrc: ["'self'", 'data:'],
+        workerSrc: ["'self'", 'blob:'],
+        frameSrc: ['https://challenges.cloudflare.com'],
+        formAction: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+  });
+}
+
+const NOT_WEB = /^\/(api|auth|webhooks|realtime|health)(\/|$)/;
+
+export function webRouter() {
+  const router = Router();
+  if (!existsSync(path.join(DIST, 'index.html'))) return router;
+  router.use(express.static(DIST, {
+    index: false,
+    setHeaders: (res, file) => {
+      // Vite fingerprints assets; index.html must always be fresh.
+      if (file.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    },
+  }));
+  router.get('*', (req, res, next) => {
+    if (NOT_WEB.test(req.path) || !req.accepts('html')) return next();
+    res.set('Cache-Control', 'no-cache').sendFile(path.join(DIST, 'index.html'));
+  });
+  return router;
+}
