@@ -19,7 +19,8 @@ the "counter", and the parent always knows what they owe a kid and what was sold
 - Parents manage store items (name, emoji or photo, price, optional stock, phone-buyable switch).
 - **Kids buy from their own phone** (owner decision). The money is **charged immediately** and the order goes on
   the parents' **"To hand over"** list (owner decision).
-- A **register** on a parent's phone, tablet or the web: items grid with a cart, or a keypad for any amount.
+- A **register** on a parent's iPhone or the web (a tablet uses the web register in its browser; owner decision):
+  items grid with a cart, or a keypad for any amount.
 - Three ways to pay at the register: **NFC card** (iPhone register only), **QR pay code**, **payment request**.
 - Refunds, a sales history for parents, and receipts in both feeds.
 
@@ -103,7 +104,7 @@ The owner agreed there was one sensible way (approach 1).
 - **Cards** (iPhone only for adding): list NFC cards, per-tap cap, freeze, replace, remove.
 - **Open register** button.
 
-### 5.4 The register (parent's phone, tablet or web)
+### 5.4 The register (parent's iPhone or the web)
 
 ```
  ┌────────────────────────────────────────────┐
@@ -117,6 +118,8 @@ The owner agreed there was one sensible way (approach 1).
  └────────────────────────────────────────────┘
 ```
 
+- **Tablets use the web register** in the browser (owner decision). The iOS app stays iPhone-only; no iPad
+  layouts. The web register's layout must work well on a tablet in landscape and portrait.
 - Two modes: **Items** (grid + cart, any active item including ones not phone-buyable) and **Keypad** (any amount
   with an optional note, one line).
 - Then one of three payments:
@@ -214,6 +217,11 @@ The owner agreed there was one sensible way (approach 1).
 | iPhone | Shop tab, Your orders, Pay at store (QR), store requests in Requests | Store tab (to hand over, items, sales, cards), Register incl. NFC |
 | Web | Shop, Your orders, Pay at store (QR), store requests | Store page, Register (QR via camera, requests) |
 | Android | later | later |
+
+**Android compatibility (my call):** every API change is additive (new functions, new keys in `home` such as
+`store_requests`, never changes to existing keys like `requests_incoming`), so the Android app in progress keeps
+working. Until Android gets Project 2, an Android kid can't see store requests or show a pay code; at the register
+they can only pay with an NFC card.
 
 ## 6. Build order
 
