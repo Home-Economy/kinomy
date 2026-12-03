@@ -1,0 +1,74 @@
+package com.jiayangchen.kinomy
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class AlertsPage(val items: List<AlertItem>)
+
+@Serializable
+private data class AlertItem(
+    val id: String,
+    val seq: Long,
+    val title: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String,
+    val read: Boolean,
+)
+
+@Composable
+fun AlertsScreen(app: AppModel) = key(app.familyId) {
+    val family = app.familyId
+    val action = remember { FeatureAction() }
+    var items by remember { mutableStateOf<List<AlertItem>?>(null) }
+    var hasMore by remember { mutableStateOf(false) }
+    var markedThrough by remember { mutableStateOf<String?>(null) }
+    val pageSize = 40
+
+    suspend fun markRead() {
+        val latest = items?.firstOrNull()?.createdAt
+        if (latest != null && latest != markedThrough) {
+            app.api.run("mark_notifications_read", "family_id" to family, "up_to" to latest)
+            markedThrough = latest
+            app.refresh()
+        }
+    }
+
+    suspend fun fetch(more: Boolean) {
+        val previous = items.orEmpty()
+        val page = app.api.call<AlertsPage>("notifications", "family_id" to family,
+            "before_seq" to previous.lastOrNull()?.seq?.takeIf { more }, "limit" to pageSize)
+        items = if (more) (previous + page.items).distinctBy { it.id } else page.items
+        hasMore = page.items.size == pageSize
+        if (!more) markRead()
+    }
+
+    LaunchedEffect(Unit) { action.run { fetch(false) } }
+    FeaturePage("Notifications", action = action) {
+        if (items == null && action.busy) CircularProgressIndicator()
+        if (items?.isEmpty() == true) Panel { Text("All caught up") }
+        items.orEmpty().forEach { alert ->
+            Panel {
+                FeatureRow(alert.title, "${alert.body}\n${featureDate(alert.createdAt)}") {
+                    if (!alert.read) Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                }
+            }
+        }
+        if (action.error != null) {
+            FeatureButton("Retry", action) {
+                if (items == null) fetch(false) else markRead()
+            }
+        }
+        if (hasMore) FeatureButton("Load more", action) { fetch(true) }
+    }
+}
