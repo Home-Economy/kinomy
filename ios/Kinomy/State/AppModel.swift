@@ -22,19 +22,24 @@ final class AppModel {
   private var lastCash: Int?
 
   private static let familyKey = "kinomy.selectedFamilyId"
-  private(set) var selectedFamilyId: String? = UserDefaults.standard.string(forKey: familyKey) {
-    didSet { UserDefaults.standard.set(selectedFamilyId, forKey: Self.familyKey) }
-  }
+  /// Remembered across launches; change it only through select(_:).
+  private(set) var selectedFamilyId: String?
 
   var memberships: [MembershipSummary] { me?.memberships ?? [] }
   var current: MembershipSummary? { memberships.first { $0.familyId == selectedFamilyId } }
   var isParent: Bool { current?.role == .parent }
 
   init() {
+    selectedFamilyId = UserDefaults.standard.string(forKey: AppModel.familyKey)
     realtime.onEvent = { [weak self] event in
       guard let self, event.familyId == self.selectedFamilyId else { return }
       Task { await self.refresh() }
     }
+  }
+
+  private func select(_ familyId: String?) {
+    selectedFamilyId = familyId
+    UserDefaults.standard.set(familyId, forKey: AppModel.familyKey)
   }
 
   // MARK: Lifecycle
@@ -44,7 +49,7 @@ final class AppModel {
     phase = .loading
     do {
       me = try await api.call("me")
-      if current == nil { selectedFamilyId = memberships.first?.familyId }
+      if current == nil { select(memberships.first?.familyId) }
       realtime.start()
       PushRegistration.shared.requestAuthorization()
       try await enterCurrentFamily()
@@ -68,7 +73,7 @@ final class AppModel {
 
   func switchFamily(to familyId: String) async {
     guard familyId != selectedFamilyId else { return }
-    selectedFamilyId = familyId
+    select(familyId)
     home = nil
     activity = []
     lastCash = nil
@@ -77,7 +82,7 @@ final class AppModel {
 
   /// After creating or joining a family.
   func didJoin(familyId: String) async {
-    selectedFamilyId = familyId
+    select(familyId)
     realtime.refreshMemberships()
     await bootstrap()
   }

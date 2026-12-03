@@ -6,7 +6,6 @@ import SwiftUI
 struct RootView: View {
   @Environment(Clerk.self) private var clerk
   @Environment(AppModel.self) private var model
-  @Environment(PinCoordinator.self) private var pins
 
   var body: some View {
     Group {
@@ -21,9 +20,7 @@ struct RootView: View {
     .task(id: clerk.user?.id) {
       if clerk.user != nil { await model.bootstrap() }
     }
-    .sheet(item: Binding(get: { pins.prompt }, set: { if $0 == nil { pins.cancel() } })) { prompt in
-      PinPromptSheet(prompt: prompt)
-    }
+    .pinHost()
   }
 
   @ViewBuilder private var signedIn: some View {

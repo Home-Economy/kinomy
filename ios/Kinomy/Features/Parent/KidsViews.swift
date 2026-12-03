@@ -199,7 +199,7 @@ struct KidDetailView: View {
     guard let familyId = app.selectedFamilyId, let me = app.current else { return }
     let key = APIClient.newIdempotencyKey()
     do {
-      let done: Bool? = try await pins.withPin(membershipId: me.membershipId, title: "Remove \(kid.displayName)") { pin in
+      let done: Bool? = try await pins.withPin(membershipId: me.membershipId, title: "Remove \(kid.displayName)") { pin -> Bool in
         try await app.api.removeKid(familyId: familyId, kidId: kid.membershipId, pin: pin, idempotencyKey: key)
         return true
       }

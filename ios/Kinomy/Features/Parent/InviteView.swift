@@ -54,7 +54,7 @@ struct InviteView: View {
   private func create() async {
     error = nil
     do {
-      invite = try await app.api.call("create_invite", ["family_id": app.selectedFamilyId, "kind": kind])
+      invite = try await app.api.call("create_invite", ["family_id": app.selectedFamilyId, "kind": kind], as: Invite.self)
       Haptics.success()
     } catch {
       self.error = errorMessage(error)

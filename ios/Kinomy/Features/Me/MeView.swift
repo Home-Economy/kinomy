@@ -92,7 +92,7 @@ struct MeView: View {
       return
     }
     do {
-      let pin: String? = try await pins.withPin(membershipId: me.membershipId, title: "Enter your PIN") { pin in
+      let pin: String? = try await pins.withPin(membershipId: me.membershipId, title: "Enter your PIN") { pin -> String in
         try await app.api.run("change_pin", ["family_id": me.familyId, "old_pin": pin, "new_pin": pin])
         return pin
       }

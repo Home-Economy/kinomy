@@ -70,6 +70,7 @@ struct ReviewChoreView: View {
         }
       }
     }
+    .pinHost()
     .presentationBackground(Theme.background)
     .task { await loadPhoto() }
   }

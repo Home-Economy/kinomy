@@ -1,21 +1,21 @@
 import SwiftUI
 
 struct MainTabView: View {
-  @State private var tab: Tab = .home
-  enum Tab { case home, chores, store, invest, me }
+  @State private var tab: TabID = .home
+  enum TabID { case home, chores, store, invest, me }
 
   var body: some View {
     TabView(selection: $tab) {
       NavigationStack { HomeView() }
-        .tabItem { Label("Home", systemImage: "house.fill") }.tag(Tab.home)
+        .tabItem { Label("Home", systemImage: "house.fill") }.tag(TabID.home)
       NavigationStack { ChoresView() }
-        .tabItem { Label("Chores", systemImage: "checklist") }.tag(Tab.chores)
+        .tabItem { Label("Chores", systemImage: "checklist") }.tag(TabID.chores)
       NavigationStack { ComingSoonView(title: "Store", icon: "bag.fill", text: "Spend at the family store. Coming soon.") }
-        .tabItem { Label("Store", systemImage: "bag.fill") }.tag(Tab.store)
+        .tabItem { Label("Store", systemImage: "bag.fill") }.tag(TabID.store)
       NavigationStack { ComingSoonView(title: "Invest", icon: "chart.line.uptrend.xyaxis", text: "Buy pretend shares of real companies. Coming soon.") }
-        .tabItem { Label("Invest", systemImage: "chart.line.uptrend.xyaxis") }.tag(Tab.invest)
+        .tabItem { Label("Invest", systemImage: "chart.line.uptrend.xyaxis") }.tag(TabID.invest)
       NavigationStack { MeView() }
-        .tabItem { Label("Me", systemImage: "person.crop.circle.fill") }.tag(Tab.me)
+        .tabItem { Label("Me", systemImage: "person.crop.circle.fill") }.tag(TabID.me)
     }
     .tint(Theme.accentText)
     .onChange(of: tab) { _, _ in Haptics.tap() }

@@ -86,6 +86,7 @@ private struct SavingsMoveSheet: View {
       }
       .onChange(of: cents) { _, _ in key = APIClient.newIdempotencyKey() }
     }
+    .pinHost()
     .presentationDetents([.medium, .large])
     .presentationBackground(Theme.background)
   }

@@ -13,6 +13,10 @@ final class PinCoordinator {
   }
 
   var prompt: Prompt?
+  /// Views that can present the keypad, in presentation order. SwiftUI can't
+  /// put a sheet over another sheet from the root, so the top-most host
+  /// (the deepest open sheet) presents it.
+  var hosts: [UUID] = []
   private var continuation: CheckedContinuation<String?, Never>?
 
   /// Runs `action` with a PIN, re-prompting on wrong_pin.
@@ -82,7 +86,29 @@ final class PinCoordinator {
   }
 }
 
-/// The keypad sheet, presented from the root view.
+/// Attach to the root view and to the content of every sheet that asks for a PIN.
+struct PinHost: ViewModifier {
+  @Environment(PinCoordinator.self) private var pins
+  @State private var id = UUID()
+
+  func body(content: Content) -> some View {
+    content
+      .onAppear { pins.hosts.append(id) }
+      .onDisappear { pins.hosts.removeAll { $0 == id } }
+      .sheet(item: Binding(
+        get: { pins.hosts.last == id ? pins.prompt : nil },
+        set: { if $0 == nil, pins.hosts.last == id { pins.cancel() } }
+      )) { prompt in
+        PinPromptSheet(prompt: prompt)
+      }
+  }
+}
+
+extension View {
+  func pinHost() -> some View { modifier(PinHost()) }
+}
+
+/// The keypad sheet.
 struct PinPromptSheet: View {
   @Environment(PinCoordinator.self) private var coordinator
   let prompt: PinCoordinator.Prompt

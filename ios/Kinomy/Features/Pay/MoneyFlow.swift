@@ -46,6 +46,7 @@ struct MoneyFlow: View {
       }
     }
     .tint(Theme.accentText)
+    .pinHost()
     .presentationBackground(Theme.background)
   }
 }
@@ -191,14 +192,14 @@ private struct RecipientStep: View {
         ])
       case .pay, .charge:
         let title = "\(mode == .pay ? "Pay" : "Charge") \(to.displayName) \(Money.format(cents))"
-        let result: MoneyResult? = try await pins.withPin(membershipId: me.membershipId, title: title) { pin in
+        let result: MoneyResult? = try await pins.withPin(membershipId: me.membershipId, title: title) { pin -> MoneyResult in
           if mode == .pay {
-            try await model.api.call("pay", [
+            return try await model.api.call("pay", [
               "family_id": familyId, "to_membership_id": to.membershipId, "amount_cents": cents,
               "memo": note, "pin": pin, "idempotency_key": idempotencyKey,
             ])
           } else {
-            try await model.api.call("charge", [
+            return try await model.api.call("charge", [
               "family_id": familyId, "kid_membership_id": to.membershipId, "amount_cents": cents,
               "memo": note, "pin": pin, "idempotency_key": idempotencyKey,
             ])

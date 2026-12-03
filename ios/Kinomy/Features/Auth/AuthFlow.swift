@@ -173,9 +173,11 @@ final class AuthFlow {
 
   private func sendFirstFactorCode(_ factor: Factor) async throws {
     guard let signIn else { return }
-    self.signIn = factor.strategy == .phoneCode
-      ? try await signIn.sendPhoneCode(phoneNumberId: factor.phoneNumberId)
-      : try await signIn.sendEmailCode(emailAddressId: factor.emailAddressId)
+    if factor.strategy == .phoneCode {
+      self.signIn = try await signIn.sendPhoneCode(phoneNumberId: factor.phoneNumberId)
+    } else {
+      self.signIn = try await signIn.sendEmailCode(emailAddressId: factor.emailAddressId)
+    }
   }
 
   /// Authenticator apps need nothing sent; email/SMS second factors do.
@@ -242,15 +244,21 @@ final class AuthFlow {
 
   func submitVerification(_ field: SignUp.Field, code: String) async throws {
     guard let signUp else { throw AuthFlowError.unsupported }
-    let updated = field == .phoneNumber
-      ? try await signUp.verifyPhoneCode(code)
-      : try await signUp.verifyEmailCode(code)
+    let updated: SignUp = if field == .phoneNumber {
+      try await signUp.verifyPhoneCode(code)
+    } else {
+      try await signUp.verifyEmailCode(code)
+    }
     try await route(signUp: updated)
   }
 
   func resendVerification(_ field: SignUp.Field) async throws {
     guard let signUp else { return }
-    self.signUp = field == .phoneNumber ? try await signUp.sendPhoneCode() : try await signUp.sendEmailCode()
+    if field == .phoneNumber {
+      self.signUp = try await signUp.sendPhoneCode()
+    } else {
+      self.signUp = try await signUp.sendEmailCode()
+    }
   }
 
   var profileNeedsFirstName: Bool { signUp?.missingFields.contains(.firstName) ?? false }
