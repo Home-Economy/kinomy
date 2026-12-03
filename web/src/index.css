@@ -1,0 +1,69 @@
+@import 'tailwindcss';
+
+/* Cobalt: the same tokens as ios/Kinomy/Theme/Theme.swift. */
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Bricolage'; src: url('/fonts/BricolageGrotesque-ExtraBold.ttf') format('truetype'); font-weight: 800; font-display: swap; }
+
+@theme {
+  --color-bg: #0b0d14;
+  --color-surface: #161a26;
+  --color-surface-2: #232a3b;
+  --color-divider: #1f2533;
+  --color-ink: #f4f6fb;
+  --color-muted: #98a0b3;
+  --color-accent: #3366ff;
+  --color-accent-hover: #4a78ff;
+  --color-accent-text: #7b9bff;
+  --color-caramel: #d9833f;
+  --color-gain: #34d399;
+  --color-loss: #f87171;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage', 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 28px;
+  --radius-tile: 22px;
+  --radius-field: 16px;
+
+  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shake: shake 0.4s ease-in-out;
+
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-8px); }
+    40%, 80% { transform: translateX(8px); }
+  }
+}
+
+@layer base {
+  html { color-scheme: dark; -webkit-font-smoothing: antialiased; }
+  body { @apply bg-bg text-ink font-sans min-h-dvh; font-feature-settings: 'tnum' 1, 'cv11' 1; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent-text; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+@utility section-label {
+  @apply text-[13px] font-semibold uppercase tracking-[0.05em] text-muted;
+}
+
+@utility field {
+  @apply w-full rounded-field bg-surface-2 px-4 py-3 text-[16px] text-ink placeholder:text-muted/70 outline-none ring-accent-text transition focus:ring-2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

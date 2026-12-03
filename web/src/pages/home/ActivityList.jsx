@@ -1,0 +1,84 @@
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight } from 'lucide-react';
+import { Avatar, Button, Card, EmptyState } from '../../components/ui.jsx';
+import { formatMoney } from '../../lib/money.js';
+import { relative } from '../../lib/dates.js';
+
+const ICONS = {
+  savings_deposit: Landmark,
+  savings_withdrawal: Landmark,
+  interest: Percent,
+  allowance: CalendarDays,
+  chore_payout: BadgeCheck,
+  parent_charge: CircleMinus,
+  member_removal: UserX,
+};
+
+function title(item, isParent) {
+  const from = item.from?.display_name ?? 'Family bank';
+  const to = item.to?.display_name ?? 'Family bank';
+  switch (item.kind) {
+    case 'savings_deposit': return isParent ? `${from} saved` : 'Moved to Savings';
+    case 'savings_withdrawal': return isParent ? `${to} took from Savings` : 'Moved from Savings';
+    case 'interest': return isParent ? `Interest to ${to}` : 'Interest';
+    case 'allowance': return isParent ? `Allowance to ${to}` : 'Allowance';
+    case 'chore_payout': return item.memo ?? 'Chore';
+    case 'member_removal': return `${from} left`;
+    default:
+      if (item.direction === 'in') return from;
+      if (item.direction === 'out') return to;
+      return `${from} → ${to}`;
+  }
+}
+
+function subtitle(item, isParent) {
+  const when = relative(item.created_at);
+  const label = {
+    payment: item.memo ?? 'Payment',
+    parent_send: item.memo ?? 'Payment',
+    request_payment: item.memo ?? 'Request',
+    parent_charge: item.memo ? `Charge · ${item.memo}` : 'Charge',
+    chore_payout: isParent ? `Chore · ${item.to?.display_name ?? ''}` : 'Chore',
+    interest: 'Savings',
+  }[item.kind];
+  return label ? `${label} · ${when}` : when;
+}
+
+export function ActivityRow({ item, isParent }) {
+  const Icon = ICONS[item.kind]
+    ?? (item.direction === 'in' ? ArrowDownLeft : item.direction === 'out' ? ArrowUpRight : ArrowLeftRight);
+  const person = ['payment', 'request_payment', 'parent_send'].includes(item.kind)
+    ? (item.direction === 'out' ? item.to : item.from) : null;
+  const amount = item.direction === 'in' ? `+${formatMoney(item.amount_cents)}`
+    : item.direction === 'out' ? `-${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
+  return (
+    <li className="flex items-center gap-3 py-3">
+      {person && item.direction !== 'other'
+        ? <Avatar name={person.display_name} size={40} />
+        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-[18px]" /></span>}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[16px] font-semibold">{title(item, isParent)}</p>
+        <p className="truncate text-[14px] text-muted">{subtitle(item, isParent)}</p>
+      </div>
+      <span className={`text-[16px] font-semibold tabular-nums ${item.direction === 'in' ? 'text-gain' : 'text-ink'}`}>{amount}</span>
+    </li>
+  );
+}
+
+export default function ActivityList({ items, isParent, hasMore, onMore }) {
+  return (
+    <Card>
+      <h2 className="section-label mb-1">Activity</h2>
+      {items.length === 0 ? (
+        <EmptyState title="Nothing here yet"
+          body={isParent ? 'Send some money or post a chore to get started.' : 'Do a chore or ask for your allowance.'} />
+      ) : (
+        <>
+          <ul className="divide-y divide-divider">
+            {items.map((item) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} />)}
+          </ul>
+          {hasMore && <div className="pt-3 text-center"><Button variant="ghost" onClick={onMore}>Show more</Button></div>}
+        </>
+      )}
+    </Card>
+  );
+}

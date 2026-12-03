@@ -1,0 +1,63 @@
+// Human messages for the server's stable error codes (same as the iOS app).
+const MESSAGES = {
+  insufficient_funds: 'Not enough money for that.',
+  wallet_frozen: 'Your wallet is frozen. Ask a parent.',
+  pin_locked: 'Too many wrong PINs. Try again in 15 minutes.',
+  pin_not_set: 'Set a PIN first.',
+  handle_taken: 'That handle is taken in this family.',
+  invalid_handle: 'Handles are 3–20 letters, numbers or underscores.',
+  invite_expired: 'That code expired. Ask for a new one.',
+  invite_used: 'That code was already used.',
+  invite_invalid: "That code isn't valid.",
+  already_member: "You're already in this family.",
+  already_claimed: 'Someone already claimed that chore.',
+  not_a_member: "You're not in this family.",
+  parent_only: 'Only parents can do that.',
+  kids_only: 'Only kids can do that.',
+  request_not_pending: 'That request was already handled.',
+  invalid_amount: 'Enter an amount.',
+  memo_too_long: 'Notes can be up to 140 characters.',
+  cannot_pay_self: "You can't pay yourself.",
+  invalid_recipient: "Parents share the family bank, so they can't pay each other.",
+  not_authenticated: 'Please sign in again.',
+  rate_limited: 'Slow down a little and try again.',
+  network: "Can't reach kinomy. Check your connection.",
+  login_code_invalid: "That sign-in code isn't valid. Ask a parent for a new one.",
+  login_code_used: 'That sign-in code was already used. Ask a parent for a new one.',
+  login_code_expired: 'That sign-in code expired. Ask a parent for a new one.',
+  login_create_failed: "Couldn't create your account. Try again in a moment.",
+  parent_invite: "That code is for a parent. Create your account first, then you'll join.",
+  invalid_name: 'Enter your name (up to 40 characters).',
+  login_failed: "Couldn't sign in. Try again.",
+  invalid_password: 'Passwords are 8 to 128 characters.',
+  unsupported_image: 'Use a JPEG, PNG or WebP photo.',
+  too_large: 'That file is too big.',
+  invalid_input: "Something in that form isn't right.",
+};
+
+export class ApiError extends Error {
+  constructor(status, body = {}) {
+    super(body.error || 'server_error');
+    this.status = status;
+    this.code = body.error || 'server_error';
+    this.detail = body.detail;
+    this.attemptsLeft = body.attempts_left;
+  }
+
+  get isPinError() {
+    return ['wrong_pin', 'pin_locked', 'pin_not_set'].includes(this.code);
+  }
+}
+
+export function errorMessage(err) {
+  if (!err) return null;
+  if (typeof err === 'string') return err;
+  const code = err.code;
+  if (code === 'wrong_pin') {
+    const n = err.attemptsLeft;
+    return n == null ? 'Wrong PIN.' : `Wrong PIN. ${n} ${n === 1 ? 'try' : 'tries'} left.`;
+  }
+  if (code === 'daily_limit_exceeded') return `That's over the daily sending limit${err.detail ? ` (${err.detail})` : ''}.`;
+  if (code === 'password_rejected') return err.detail || 'Clerk rejected that password.';
+  return MESSAGES[code] || err.detail || err.errors?.[0]?.longMessage || err.errors?.[0]?.message || 'Something went wrong.';
+}
