@@ -18,7 +18,7 @@ val clerkKey = providers.gradleProperty("CLERK_PUBLISHABLE_KEY").orNull
 android {
     namespace = "com.jiayangchen.kinomy"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
