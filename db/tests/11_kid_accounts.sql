@@ -1,53 +1,78 @@
--- Parent-created kid accounts and QR sign-in codes.
+-- Kids set themselves up by scanning a parent's invite (no account first),
+-- and signed-out kids sign back in with one-time codes.
 BEGIN;
-SELECT plan(36);
+SELECT plan(40);
 SELECT tests.standard_family();
 SELECT tests.standard_family('b_');
 
--- Pre-check, before the server creates the Clerk login ---------------------------------------
 SELECT tests.act_as('u_pat');
-SELECT is(api.check_new_kid(tests.fam('fam'), '$Nia') ->> 'handle', 'nia', 'parent can add a kid; handle normalized');
-SELECT throws_ok($$ SELECT api.check_new_kid(tests.fam('fam'), 'kim') $$, 'P0001', 'handle_taken', 'taken handle refused up front');
-SELECT throws_ok($$ SELECT api.check_new_kid(tests.fam('fam'), 'no') $$, 'P0001', 'invalid_handle', 'bad handle refused up front');
-SELECT tests.act_as('u_kim');
-SELECT throws_ok($$ SELECT api.check_new_kid(tests.fam('fam'), 'other') $$, 'P0001', 'parent_only', 'kids cannot add kids');
-SELECT tests.act_as('b_u_pat');
-SELECT throws_ok($$ SELECT api.check_new_kid(tests.fam('fam'), 'other') $$, 'P0001', 'not_a_member', 'parents of other families cannot either');
+SELECT tests.put('inv', tests.ok(api.create_invite(tests.fam('fam'), 'kid')));
+SELECT tests.put('pinv', tests.ok(api.create_invite(tests.fam('fam'), 'parent')));
+SELECT tests.act_as_admin();
 
--- Creating, as trusted server code after Clerk made the login --------------------------------
+-- Preview: what the kid's phone shows after scanning ---------------------------------------
+SET LOCAL ROLE kinomy_service;
+SELECT is(service.preview_invite(tests.get('inv') ->> 'token') ->> 'family_name', 'Rivera', 'preview names the family');
+SELECT is(service.preview_invite(tests.get('inv') ->> 'token') ->> 'kind', 'kid', 'and the invite kind');
+SELECT throws_ok($$ SELECT service.preview_invite('not-a-real-invite-token') $$, 'P0001', 'invite_invalid', 'unknown invites refused');
+
+-- Check before the server creates a Clerk login ----------------------------------------------
+SELECT is(service.check_kid_signup(tests.get('inv') ->> 'token', 'Nia', '$Nia') ->> 'handle', 'nia', 'free handle ok, normalized');
+SELECT throws_ok(format('SELECT service.check_kid_signup(%L, %L, %L)', tests.get('inv') ->> 'token', 'Nia', 'kim'),
+  'P0001', 'handle_taken', 'taken handle refused up front');
+SELECT throws_ok(format('SELECT service.check_kid_signup(%L, %L, %L)', tests.get('inv') ->> 'token', 'Nia', 'no'),
+  'P0001', 'invalid_handle', 'bad handle refused up front');
+SELECT throws_ok(format('SELECT service.check_kid_signup(%L, %L, %L)', tests.get('inv') ->> 'token', '  ', 'nia'),
+  'P0001', 'invalid_name', 'empty name refused up front');
+SELECT throws_ok(format('SELECT service.check_kid_signup(%L, %L, %L)', tests.get('pinv') ->> 'token', 'Dee', 'dee'),
+  'P0001', 'parent_invite', 'parent invites cannot make kid logins');
+
+-- Creating the kid, after Clerk made the login -------------------------------------------------
+SELECT tests.put('nia', service.redeem_invite_as_new_kid(tests.get('inv') ->> 'token', 'u_nia', 'Nia', 'nia'));
+SELECT is((tests.get('nia') ->> 'ok')::boolean, true, 'the kid joins');
+SELECT is(tests.get('nia') ->> 'family_id', tests.fam('fam')::text, 'the inviting family');
+SELECT throws_ok(format('SELECT service.redeem_invite_as_new_kid(%L, %L, %L, %L)', tests.get('inv') ->> 'token', 'u_x', 'X', 'xkid'),
+  'P0001', 'invite_used', 'the invite works once');
+SELECT throws_ok(format('SELECT service.check_kid_signup(%L, %L, %L)', tests.get('inv') ->> 'token', 'X', 'xkid'),
+  'P0001', 'invite_used', 'and the check says so too');
+SELECT throws_ok(format('SELECT service.redeem_invite_as_new_kid(%L, %L, %L, %L)', tests.get('pinv') ->> 'token', 'u_x', 'X', 'xkid'),
+  'P0001', 'parent_invite', 'parent invites refused here too');
+RESET ROLE;
+SELECT is((SELECT role::text || '/' || status::text || '/' || display_name || '/' || handle FROM memberships WHERE id = tests.id('nia')),
+  'kid/active/Nia/nia', 'Nia is an active kid with the name and handle she chose');
+SELECT is((SELECT count(*)::int FROM accounts WHERE membership_id = tests.id('nia')), 2, 'with cash and savings');
+SELECT is((SELECT count(*)::int FROM users WHERE id = 'u_nia'), 1, 'her login has a users row');
+SELECT is((SELECT count(*)::int FROM member_pins WHERE membership_id = tests.id('nia')), 0, 'she picks her PIN next');
+SELECT is((SELECT count(*)::int FROM notifications WHERE kind = 'member_joined'
+  AND data ->> 'membership_id' = tests.id('nia')::text), 2, 'both parents are told');
+
+SELECT tests.act_as('u_pat');
+SELECT tests.put('inv2', tests.ok(api.create_invite(tests.fam('fam'), 'kid')));
+SELECT tests.act_as_admin();
+UPDATE invites SET expires_at = now() - interval '1 second' WHERE id = tests.id('inv2', 'invite_id');
+SET LOCAL ROLE kinomy_service;
+SELECT throws_ok(format('SELECT service.check_kid_signup(%L, %L, %L)', tests.get('inv2') ->> 'token', 'Z', 'zkid'),
+  'P0001', 'invite_expired', 'expired invites refused');
+RESET ROLE;
+
+SET LOCAL ROLE kinomy_user;
+SELECT throws_ok($$ SELECT service.preview_invite('x') $$, '42501', NULL, 'apps cannot preview directly');
+SELECT throws_ok($$ SELECT service.redeem_invite_as_new_kid('x', 'u_z', 'Z', 'zkid') $$, '42501', NULL, 'or create kids');
+RESET ROLE;
+
+-- Sign-in codes for kids who are signed out or on a new phone --------------------------------
+SELECT tests.act_as('u_pat');
+SELECT tests.put('c0', tests.ok(api.create_kid_login_code(tests.fam('fam'), tests.id('nia'))));
+SELECT ok((tests.get('c0') ->> 'expires_at')::timestamptz BETWEEN now() + interval '9 minutes' AND now() + interval '10 minutes',
+  'codes last 10 minutes');
 SELECT tests.act_as_admin();
 SET LOCAL ROLE kinomy_service;
-SELECT tests.put('nia', service.create_kid('u_pat', tests.fam('fam'), 'u_nia', 'Nia', 'nia'));
-SELECT is((tests.get('nia') ->> 'ok')::boolean, true, 'service creates the kid');
-SELECT ok(length(tests.get('nia') ->> 'code') >= 30, 'and returns a sign-in code');
-SELECT ok((tests.get('nia') ->> 'expires_at')::timestamptz BETWEEN now() + interval '9 minutes' AND now() + interval '10 minutes',
-  'that lasts 10 minutes');
-SELECT throws_ok($$ SELECT service.create_kid('u_kim', tests.fam('fam'), 'u_x', 'X', 'xkid') $$, 'P0001', 'parent_only', 'only parents create kids');
-SELECT throws_ok($$ SELECT service.create_kid('b_u_pat', tests.fam('fam'), 'u_x', 'X', 'xkid') $$, 'P0001', 'not_a_member', 'only parents of this family');
-SELECT throws_ok($$ SELECT service.create_kid('u_pat', tests.fam('fam'), 'u_y', 'Y', 'kim') $$, 'P0001', 'handle_taken', 'a handle race is still caught');
-SELECT throws_ok($$ SELECT service.create_kid('u_pat', tests.fam('fam'), 'u_kai', 'Kai', 'kai2') $$, 'P0001', 'already_member', 'an existing member login is refused');
-RESET ROLE;
-SELECT is((SELECT role::text || '/' || status::text FROM memberships WHERE id = tests.id('nia')), 'kid/active', 'Nia is an active kid');
-SELECT is((SELECT display_name || ' $' || handle FROM memberships WHERE id = tests.id('nia')), 'Nia $nia', 'with her name and handle');
-SELECT is((SELECT count(*)::int FROM accounts WHERE membership_id = tests.id('nia')), 2, 'and cash + savings accounts');
-SELECT is((SELECT count(*)::int FROM users WHERE id = 'u_nia'), 1, 'her login has a users row');
-SELECT is((SELECT count(*)::int FROM notifications WHERE recipient_id = tests.id('sam') AND kind = 'member_joined'
-  AND data ->> 'membership_id' = tests.id('nia')::text), 1, 'the other parent is told');
-SELECT is((SELECT count(*)::int FROM notifications WHERE recipient_id = tests.id('pat') AND kind = 'member_joined'
-  AND data ->> 'membership_id' = tests.id('nia')::text), 0, 'the parent who added her is not');
-SET LOCAL ROLE kinomy_user;
-SELECT throws_ok($$ SELECT service.create_kid('u_pat', tests.fam('fam'), 'u_z', 'Z', 'zkid') $$, '42501', NULL, 'app users cannot call it');
-RESET ROLE;
-
--- Redeeming ------------------------------------------------------------------------------------
-SET LOCAL ROLE kinomy_service;
-SELECT is(service.redeem_kid_login_code(tests.get('nia') ->> 'code') ->> 'user_id', 'u_nia', 'the code signs in as the kid');
-SELECT throws_ok(format('SELECT service.redeem_kid_login_code(%L)', tests.get('nia') ->> 'code'), 'P0001', 'login_code_used', 'codes work once');
+SELECT is(service.redeem_kid_login_code(tests.get('c0') ->> 'code') ->> 'user_id', 'u_nia', 'the code signs in as the kid');
+SELECT throws_ok(format('SELECT service.redeem_kid_login_code(%L)', tests.get('c0') ->> 'code'), 'P0001', 'login_code_used', 'codes work once');
 SELECT throws_ok($$ SELECT service.redeem_kid_login_code('not-a-real-code-at-all') $$, 'P0001', 'login_code_invalid', 'unknown codes refused');
 SELECT throws_ok($$ SELECT service.redeem_kid_login_code(NULL) $$, 'P0001', 'login_code_invalid', 'missing codes refused');
 RESET ROLE;
 
--- New codes from the kid's page ----------------------------------------------------------------
 SELECT tests.act_as('u_pat');
 SELECT tests.put('c1', tests.ok(api.create_kid_login_code(tests.fam('fam'), tests.id('kim'))));
 SELECT tests.put('c2', tests.ok(api.create_kid_login_code(tests.fam('fam'), tests.id('kim'))));
@@ -75,7 +100,6 @@ SELECT throws_ok($$ SELECT api.create_kid_login_code(tests.fam('fam'), tests.id(
   'or for kids of other families');
 
 -- A login that is a parent anywhere never gets a code (it would hand out a parent session) ----
-SELECT tests.act_as('u_pat');
 SELECT tests.put('c4', tests.ok(api.create_kid_login_code(tests.fam('fam'), tests.id('kai'))));
 SELECT tests.act_as('b_u_pat');
 SELECT tests.put('_pinv', tests.ok(api.create_invite(tests.fam('b_fam'), 'parent')));
@@ -106,6 +130,7 @@ SELECT throws_ok($$ SELECT count(*) FROM kid_login_codes $$, '42501', NULL, 'app
 SELECT tests.act_as_admin();
 SELECT ok(NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'kid_login_codes' AND column_name IN ('code', 'token')),
   'codes are stored only as hashes');
+SELECT ok(NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname IN ('create_kid', 'check_new_kid')), 'parent-entered kid setup is gone');
 UPDATE kid_login_codes SET expires_at = now() - interval '2 days';
 SELECT lives_ok($$ SELECT internal.run_jobs() $$, 'jobs run');
 SELECT is((SELECT count(*)::int FROM kid_login_codes), 0, 'old codes are cleaned up');
