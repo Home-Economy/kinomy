@@ -5,6 +5,9 @@ import android.app.TimePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -15,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,7 +29,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -298,33 +305,41 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var uploadedPath by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
+    val captureDirectory = remember { File(context.cacheDir, "chore-camera") }
+    val authority = context.packageName + ".chore-photos"
+    var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
+    suspend fun loadPhoto(uri: Uri) {
+        bitmap = withContext(Dispatchers.IO) { readChorePhoto(context, uri) }
+        uploadedPath = null
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
-            action.run {
-                bitmap = withContext(Dispatchers.IO) {
-                    if (Build.VERSION.SDK_INT >= 28) {
-                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                            val longest = maxOf(info.size.width, info.size.height)
-                            decoder.setTargetSampleSize(((longest - 1) / 2000 + 1).coerceAtLeast(1))
-                        }
-                    } else {
-                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-                        options.inSampleSize = ((maxOf(options.outWidth, options.outHeight) - 1) / 2000 + 1).coerceAtLeast(1)
-                        options.inJustDecodeBounds = false
-                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-                    }
-                } ?: error("Couldn’t open this photo.")
-                uploadedPath = null
+        if (uri != null) scope.launch { action.run { loadPhoto(uri) } }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = pendingCapture?.let { File(captureDirectory, it) }
+        pendingCapture = null
+        if (file != null) scope.launch {
+            try {
+                if (saved) action.run { loadPhoto(FileProvider.getUriForFile(context, authority, file)) }
+            } finally {
+                file.delete()
             }
         }
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) {
-        if (it != null) {
-            bitmap = it
-            uploadedPath = null
+    fun openCamera() {
+        runCatching {
+            captureDirectory.mkdirs()
+            val file = File.createTempFile("photo-", ".jpg", captureDirectory)
+            pendingCapture = file.name
+            camera.launch(FileProvider.getUriForFile(context, authority, file))
+        }.onFailure {
+            pendingCapture?.let { File(captureDirectory, it).delete() }
+            pendingCapture = null
+            action.error = "Couldn’t open the camera."
         }
+    }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) openCamera() else action.error = "Allow camera access to take a photo."
     }
     FeaturePage(chore.title, back, action) {
         Text("Earn ${money(chore.price)} when a parent approves.")
@@ -335,9 +350,14 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
             TextButton(enabled = !action.busy, onClick = { bitmap = null; uploadedPath = null }) { Text("Remove photo") }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_CAMERA_ANY)) {
+                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
                     OutlinedButton(enabled = !action.busy, onClick = {
-                        runCatching { camera.launch(null) }.onFailure { action.error = "Couldn’t open the camera." }
+                        val permission = android.Manifest.permission.CAMERA
+                        if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
+                            openCamera()
+                        } else {
+                            cameraPermission.launch(permission)
+                        }
                     }) { Text("Camera") }
                 }
                 OutlinedButton(enabled = !action.busy, onClick = {
@@ -363,6 +383,23 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
             back()
         }
     }
+}
+
+private fun readChorePhoto(context: Context, uri: Uri): Bitmap {
+    val resolver = context.contentResolver
+    if (Build.VERSION.SDK_INT >= 28) {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            decoder.setTargetSampleSize(((longest - 1) / 2000 + 1).coerceAtLeast(1))
+        }
+    }
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    options.inSampleSize = ((maxOf(options.outWidth, options.outHeight) - 1) / 2000 + 1).coerceAtLeast(1)
+    options.inJustDecodeBounds = false
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: error("Couldn’t open this photo.")
 }
 
 @Composable

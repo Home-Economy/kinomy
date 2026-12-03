@@ -34,6 +34,14 @@
                 <data android:scheme="https" android:host="api.kinomy.jiayangchen.com" android:path="/kid-login" />
             </intent-filter>
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.chore-photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/chore_photo_paths" />
+        </provider>
         <service android:name=".KinomyMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>
