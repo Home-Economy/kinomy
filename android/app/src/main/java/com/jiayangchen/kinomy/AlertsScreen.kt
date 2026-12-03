@@ -27,7 +27,7 @@ private data class AlertItem(
 )
 
 @Composable
-fun AlertsScreen(app: AppModel) = key(app.familyId) {
+fun AlertsScreen(app: AppModel, back: (() -> Unit)? = null) = key(app.familyId) {
     val family = app.familyId
     val action = remember { FeatureAction() }
     var items by remember { mutableStateOf<List<AlertItem>?>(null) }
@@ -55,7 +55,7 @@ fun AlertsScreen(app: AppModel) = key(app.familyId) {
     }
 
     LaunchedEffect(Unit) { action.run { fetch(false) } }
-    FeaturePage("Notifications", action = action) {
+    FeaturePage("Notifications", back = back, action = action) {
         if (items == null && action.busy) CircularProgressIndicator()
         if (items?.isEmpty() == true) Panel { Text("All caught up") }
         items.orEmpty().forEach { alert ->

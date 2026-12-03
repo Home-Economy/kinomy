@@ -38,11 +38,12 @@ Kotlin sources live in `app/src/main/java/com/jiayangchen/kinomy/`.
 
 | Feature | Source |
 | --- | --- |
-| App entry, tabs and onboarding | `MainActivity.kt` |
+| App entry, tabs and onboarding | `MainActivity.kt`, `Onboarding.kt` |
 | Custom sign-in, sign-up, Google and kid sign-in | `AuthScreen.kt`, `AuthFlow.kt` |
 | QR scanner, QR display and code parsing | `QrCodes.kt` |
 | Family selection, pending invites and activity paging | `AppModel.kt` |
 | Home, payments, requests, receipts and savings | `WalletScreen.kt` |
+| Clerk account details and password change | `AccountScreen.kt` |
 | PIN keypad and biometric vault | `PinCoordinator.kt` |
 | Chore lists, creation, submissions, review and archive | `ChoresScreen.kt` |
 | Profile, family settings, PIN changes, kids, allowances and QR codes | `MeScreen.kt` |
