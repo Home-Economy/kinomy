@@ -4,7 +4,7 @@ kinomy is a dark-mode Jetpack Compose app for the Project 1 family economy. It u
 
 ## Build and run
 
-Install Android Studio, Android SDK Platform 37 and JDK 21. Open `android/` in Android Studio or run:
+Install Android Studio, Android SDK Platform 37.1 and JDK 21. Open `android/` in Android Studio or run:
 
 ```sh
 cd android
