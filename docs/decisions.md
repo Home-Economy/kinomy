@@ -1,0 +1,31 @@
+# Decisions log
+
+Changes to, and calls made under, [kinomy-design.md](kinomy-design.md).
+
+## 2026-12-03: No Supabase. Postgres + Express instead
+
+The owner chose to build without Supabase. Mapping:
+
+| Was (Supabase) | Now |
+|---|---|
+| Supabase Postgres + migrations in `supabase/migrations` | Postgres 17 in Docker (`db/`), SQL migrations in `db/migrations`, a small Node runner |
+| Clerk third-party auth (`auth.jwt()->>'sub'`) | Express verifies the Clerk session token, then, per request transaction, sets `request.jwt.claims` and `SET LOCAL ROLE kinomy_user`. SQL reads the caller with `app.current_sub()` |
+| Row-level security | Unchanged: RLS on every table, enforced for the `kinomy_user` role |
+| `supabase test db` (pgTAP) | pgTAP run with `pg_prove` (`npm run test:db`) against a freshly migrated `kinomy_test` database |
+| Realtime | WebSocket from Express, fed by Postgres `LISTEN/NOTIFY` |
+| Edge Functions (Clerk webhook, password reset, sign-out-all, push) | Express routes and a worker |
+| pg_cron | pg_cron (unchanged), calling plain SQL job functions that tests can call directly |
+| Storage (chore photos) | BunnyCDN |
+| supabase-swift / supabase-kt | Plain HTTP clients (URLSession / Ktor) talking to the Express API |
+
+## 2026-12-03: Defaults confirmed with the owner
+
+- Parents need their PIN to send to or charge a kid, like everyone else.
+- The daily send limit covers a kid's payments to family members and requests they accept. It doesn't cover Cash ↔ Savings.
+- A frozen wallet blocks everything outgoing except moving money into Savings. Incoming still works.
+- Removing a kid: sweep the kid's balances back to the treasury, delete personal data (handle, name, photos, PIN, and the user row/Clerk user if they have no other family), and keep the ledger rows attached to an anonymized "removed member" membership so treasury totals stay correct.
+
+## Builder's calls
+
+- Interest: accrues daily in fractional cents (`numeric`), paid monthly rounded down to whole cents; the leftover fraction carries over to the next month.
+- Chore repetition and allowance schedules use the family's time zone (`families.timezone`).

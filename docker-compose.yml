@@ -1,0 +1,29 @@
+services:
+  db:
+    build: ./db/docker
+    image: kinomy-db:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kinomy
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_cron
+      - -c
+      - cron.database_name=kinomy
+      - -c
+      - cron.timezone=UTC
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - kinomy-db:/var/lib/postgresql/data
+      - ./db/tests:/tests:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kinomy"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  kinomy-db:
