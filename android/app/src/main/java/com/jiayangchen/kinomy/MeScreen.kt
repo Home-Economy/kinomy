@@ -167,23 +167,45 @@ private fun FamilySettings(app: AppModel, back: () -> Unit) {
 private fun ChangePin(app: AppModel, back: () -> Unit) {
     val me = app.current ?: return
     val action = remember { FeatureAction() }
-    var newPin by remember { mutableStateOf("") }
-    var confirmation by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf<String?>(null) }
+    var confirmation by remember { mutableStateOf<String?>(null) }
+    var mismatch by remember { mutableStateOf<String?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
     FeaturePage("Change PIN", back, action) {
-        FeatureInput(newPin, { newPin = it.filter { digit -> digit in '0'..'9' }.take(4) },
-            "New PIN", KeyboardType.NumberPassword, secure = true)
-        FeatureInput(confirmation, { confirmation = it.filter { digit -> digit in '0'..'9' }.take(4) },
-            "Type it again", KeyboardType.NumberPassword, secure = true)
-        if (confirmation.length == 4 && newPin != confirmation) Text("Those didn't match.", color = MaterialTheme.colorScheme.error)
-        FeatureButton("Change PIN", action, newPin.length == 4 && newPin == confirmation) {
-            val changed = app.pins.withPin(me.membershipId, "Current PIN") { old ->
-                app.api.run("change_pin", "family_id" to me.familyId, "old_pin" to old, "new_pin" to newPin)
-                true
+        val candidate = confirmation
+        if (candidate == null) {
+            PinPad(if (newPin == null) "New PIN" else "Type it again", mismatch, revision, !action.busy) { entered ->
+                when {
+                    newPin == null -> {
+                        newPin = entered
+                        mismatch = null
+                    }
+                    newPin == entered -> confirmation = entered
+                    else -> {
+                        newPin = null
+                        mismatch = "Those didn't match."
+                    }
+                }
+                revision++
             }
-            if (changed == true) {
-                if (app.pins.hasBiometrics(me.membershipId)) app.pins.clearBiometrics(me.membershipId)
-                back()
+        } else {
+            Text("Enter your current PIN to save the new one.")
+            FeatureButton("Change PIN", action) {
+                val biometrics = app.pins.hasBiometrics(me.membershipId)
+                val changed = app.pins.withPin(me.membershipId, "Current PIN") { old ->
+                    app.api.run("change_pin", "family_id" to me.familyId, "old_pin" to old, "new_pin" to candidate)
+                    true
+                }
+                if (changed == true) {
+                    if (biometrics) app.pins.saveBiometrics(me.membershipId, candidate)
+                    back()
+                }
             }
+            TextButton(enabled = !action.busy, onClick = {
+                newPin = null
+                confirmation = null
+                revision++
+            }) { Text("Start over") }
         }
     }
 }
