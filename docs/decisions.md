@@ -29,3 +29,10 @@ The owner chose to build without Supabase. Mapping:
 
 - Interest: accrues daily in fractional cents (`numeric`), paid monthly rounded down to whole cents; the leftover fraction carries over to the next month.
 - Chore repetition and allowance schedules use the family's time zone (`families.timezone`).
+- Parent invites (sent by text) last 7 days; kid QR invites last 10 minutes.
+- PIN is per membership (a kid in two families has two PINs), so a parent resetting it in one family never touches the other.
+- Parents also need their PIN to approve a chore (it pays out) and to remove a kid.
+- Parents can only reset the password of, or sign out, a login that isn't a parent anywhere: an adult's account can't be taken over by another family.
+- Chore photos are re-encoded to JPEG (max 1600px, EXIF/location stripped), stored privately, and only served through the API after a visibility check.
+- Money errors come back as stable codes (`insufficient_funds`, `daily_limit_exceeded`, …). PIN failures are returned (`{ok:false, error:'wrong_pin'}`) rather than raised, so the failed attempt is committed.
+- Activity and notifications page by a sequence number, not a timestamp (several rows can share one timestamp).
