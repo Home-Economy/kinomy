@@ -34,6 +34,23 @@ const STATUS = {
   daily_limit_exceeded: 422,
   wallet_frozen: 422,
   idempotency_key_reused: 422,
+  // Store
+  not_kid: 403,
+  item_not_found: 404,
+  sale_not_found: 404,
+  card_not_found: 404,
+  code_invalid: 404,
+  code_used: 410,
+  request_expired: 410,
+  request_closed: 409,
+  sale_not_pending: 409,
+  sale_not_paid: 409,
+  already_refunded: 409,
+  card_in_use: 409,
+  out_of_stock: 409,
+  price_changed: 409,
+  card_frozen: 422,
+  over_card_limit: 422,
 };
 
 export class HttpError extends Error {

@@ -4,6 +4,7 @@ import { authMiddleware, requireUser } from './auth.js';
 import { errorHandler } from './errors.js';
 import { rpcRouter } from './routes/rpc.js';
 import { photosRouter } from './routes/photos.js';
+import { storePhotosRouter } from './routes/storePhotos.js';
 import { adminRouter } from './routes/admin.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { kidLoginRouter } from './routes/kidLogin.js';
@@ -32,7 +33,7 @@ export function createApp() {
     keyGenerator: (req) => req.userId,
     message: { ok: false, error: 'rate_limited' },
   }));
-  app.use('/api', rpcRouter, photosRouter, adminRouter);
+  app.use('/api', rpcRouter, photosRouter, storePhotosRouter, adminRouter);
 
   // The web app (when built): static files, and index.html for its routes.
   app.use(webRouter());

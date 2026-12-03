@@ -50,9 +50,36 @@ export const FUNCTIONS = {
   register_device: ['platform', 'push_token'],
   unregister_device: ['push_token'],
   mark_notifications_read: ['family_id', 'up_to'],
+  // Store
+  store: ['family_id'],
+  store_sale: ['family_id', 'sale_id'],
+  sales: ['family_id', 'kid_id', 'before_seq', 'limit'],
+  save_store_item: ['family_id', 'item_id', 'name', 'emoji', 'photo_path', 'price_cents', 'stock', 'kid_can_buy'],
+  reorder_store_items: ['family_id', 'item_ids'],
+  archive_store_item: ['family_id', 'item_id'],
+  buy_item: ['family_id', 'item_id', 'quantity', 'expected_price_cents', 'pin', 'idempotency_key'],
+  mark_handed_over: ['family_id', 'sale_id'],
+  refund_sale: ['family_id', 'sale_id', 'pin', 'idempotency_key'],
+  create_pay_code: ['family_id', 'pin'],
+  pay_code: ['family_id', 'pay_code_id'],
+  register_charge_code: ['family_id', 'code', 'item_ids', 'quantities', 'amount_cents', 'note', 'idempotency_key'],
+  register_charge_card: ['family_id', 'card_uid', 'item_ids', 'quantities', 'amount_cents', 'note', 'idempotency_key'],
+  register_request: ['family_id', 'kid_id', 'item_ids', 'quantities', 'amount_cents', 'note', 'idempotency_key'],
+  respond_store_request: ['family_id', 'sale_id', 'accept', 'pin', 'idempotency_key'],
+  cancel_store_request: ['family_id', 'sale_id'],
+  add_store_card: ['family_id', 'kid_id', 'card_uid', 'per_tap_cap_cents'],
+  update_store_card: ['family_id', 'card_id', 'per_tap_cap_cents', 'frozen'],
+  remove_store_card: ['family_id', 'card_id'],
+  verify_pin: ['family_id', 'pin'],
 };
 
 const SCALAR = new Set(['string', 'number', 'boolean']);
+
+// Arrays: at most 50 elements, all numbers or all strings (e.g. item ids).
+function isFlatArray(value) {
+  if (!Array.isArray(value) || value.length > 50) return false;
+  return value.every((v) => typeof v === 'number') || value.every((v) => typeof v === 'string' && v.length <= 64);
+}
 
 export const rpcRouter = Router();
 
@@ -66,8 +93,7 @@ rpcRouter.post('/rpc/:fn', async (req, res, next) => {
     const args = Object.fromEntries(allowed.map((k) => [k, null]));
     for (const [key, value] of Object.entries(body)) {
       if (!allowed.includes(key)) throw new HttpError(400, 'unknown_argument', key);
-      const ok = value === null || SCALAR.has(typeof value)
-        || (Array.isArray(value) && value.every((v) => typeof v === 'number'));
+      const ok = value === null || SCALAR.has(typeof value) || isFlatArray(value);
       if (!ok) throw new HttpError(400, 'invalid_input', key);
       args[key] = value;
     }
