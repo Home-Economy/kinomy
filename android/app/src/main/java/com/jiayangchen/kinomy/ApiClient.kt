@@ -1,0 +1,206 @@
+package com.jiayangchen.kinomy
+
+import com.clerk.api.Clerk
+import com.clerk.api.network.serialization.ClerkResult
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNamingStrategy
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+@OptIn(ExperimentalSerializationApi::class)
+val wireJson = Json {
+    namingStrategy = JsonNamingStrategy.SnakeCase
+    ignoreUnknownKeys = true
+}
+
+class ApiClient {
+    private val base = BuildConfig.API_BASE_URL.toHttpUrl()
+    private val jsonMediaType = "application/json".toMediaType()
+    internal val http = OkHttpClient.Builder()
+        .callTimeout(20, TimeUnit.SECONDS)
+        .pingInterval(25, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .build()
+
+    suspend inline fun <reified T> call(fn: String, vararg args: Pair<String, Any?>): T =
+        post("/api/rpc/$fn", true, *args)
+
+    suspend fun run(fn: String, vararg args: Pair<String, Any?>) {
+        call<JsonObject>(fn, *args)
+    }
+
+    suspend inline fun <reified T> post(
+        path: String,
+        authenticated: Boolean = true,
+        vararg args: Pair<String, Any?>,
+    ): T = wireJson.decodeFromString(requestJson(path, "POST", authenticated, args).decodeToString())
+
+    suspend fun requestJson(
+        path: String,
+        method: String,
+        authenticated: Boolean,
+        args: Array<out Pair<String, Any?>>,
+    ): ByteArray {
+        val data = JsonObject(args.associate { (key, value) -> key to value.asJson() })
+        return request(path, method, data.toString().toRequestBody(jsonMediaType), authenticated)
+    }
+
+    suspend fun removeKid(familyId: String, kidId: String, pin: String, idempotencyKey: String) {
+        requestJson("/api/families/$familyId/kids/$kidId", "DELETE", true,
+            arrayOf("pin" to pin, "idempotency_key" to idempotencyKey))
+    }
+
+    suspend fun uploadPhoto(familyId: String, occurrenceId: String, bytes: ByteArray, mime: String): String {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("photo", "chore", bytes.toRequestBody(mime.toMediaType()))
+            .build()
+        val data = request(photoPath(familyId, occurrenceId), "POST", body)
+        return wireJson.decodeFromString<PhotoUploaded>(data.decodeToString()).photoPath
+    }
+
+    suspend fun photo(familyId: String, occurrenceId: String): ByteArray =
+        request(photoPath(familyId, occurrenceId), "GET")
+
+    private fun photoPath(familyId: String, occurrenceId: String) =
+        "/api/families/$familyId/chore-occurrences/$occurrenceId/photo"
+
+    internal suspend fun realtimeRequest(): Request =
+        authorized("/realtime", true).build()
+
+    private suspend fun authorized(path: String, authenticated: Boolean): Request.Builder {
+        val url = base.newBuilder().encodedPath(path).build()
+        return Request.Builder().url(url).apply {
+            if (authenticated) {
+                val token = (Clerk.auth.getToken() as? ClerkResult.Success)?.value
+                    ?: throw ApiError(401, "not_authenticated")
+                header("Authorization", "Bearer $token")
+            }
+        }
+    }
+
+    private suspend fun request(
+        path: String,
+        method: String,
+        body: RequestBody? = null,
+        authenticated: Boolean = true,
+    ): ByteArray {
+        val request = authorized(path, authenticated).method(method, body).build()
+        val (status, bytes) = try {
+            http.newCall(request).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
+            throw ApiError(0, "network")
+        }
+        val error = runCatching { wireJson.decodeFromString<ErrorBody>(bytes.decodeToString()) }.getOrNull()
+        if (status !in 200..299 || error?.ok == false) {
+            throw ApiError(status, error?.error ?: "server_error", error?.detail, error?.attemptsLeft,
+                error?.lockedUntil)
+        }
+        return bytes
+    }
+
+    private fun Any?.asJson(): JsonElement = when (this) {
+        null -> JsonNull
+        is String -> JsonPrimitive(this)
+        is Boolean -> JsonPrimitive(this)
+        is Int -> JsonPrimitive(this)
+        is Long -> JsonPrimitive(this)
+        is Iterable<*> -> JsonArray(map { it.asJson() })
+        is JsonElement -> this
+        else -> error("Unsupported RPC argument type")
+    }
+}
+
+private suspend fun Call.await(): Pair<Int, ByteArray> = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                try {
+                    continuation.resume(it.code to (it.body?.bytes() ?: byteArrayOf()))
+                } catch (e: IOException) {
+                    continuation.resumeWithException(e)
+                }
+            }
+        }
+    })
+}
+
+@Serializable
+private data class ErrorBody(
+    val ok: Boolean? = null,
+    val error: String? = null,
+    val detail: String? = null,
+    val attemptsLeft: Int? = null,
+    val lockedUntil: String? = null,
+)
+
+class ApiError(
+    val status: Int,
+    val code: String,
+    val detail: String? = null,
+    val attemptsLeft: Int? = null,
+    val lockedUntil: String? = null,
+) : Exception() {
+    override val message: String
+        get() = when (code) {
+            "insufficient_funds" -> "Not enough money for that."
+            "daily_limit_exceeded" -> "That's over your daily sending limit" + (detail?.let { " ($it)." } ?: ".")
+            "wallet_frozen" -> "Your wallet is frozen. Ask a parent."
+            "wrong_pin" -> attemptsLeft?.let { "Wrong PIN. $it ${if (it == 1) "try" else "tries"} left." } ?: "Wrong PIN."
+            "pin_locked" -> "Too many wrong PINs. Try again in 15 minutes."
+            "pin_not_set" -> "Set a PIN first."
+            "handle_taken" -> "That handle is taken in this family."
+            "invalid_handle" -> "Handles are 3–20 letters, numbers or underscores."
+            "invite_expired" -> "That code expired. Ask for a new one."
+            "invite_used" -> "That code was already used."
+            "invite_invalid" -> "That code isn't valid."
+            "already_member" -> "You're already in this family."
+            "already_claimed" -> "Someone already claimed that chore."
+            "not_a_member" -> "You're not in this family."
+            "parent_only" -> "Only parents can do that."
+            "request_not_pending" -> "That request was already handled."
+            "invalid_amount" -> "Enter an amount."
+            "memo_too_long" -> "Notes can be up to 140 characters."
+            "cannot_pay_self" -> "You can't pay yourself."
+            "invalid_recipient" -> "Parents share the family bank, so they can't pay each other."
+            "password_rejected" -> detail ?: "Clerk rejected that password."
+            "not_authenticated" -> "Please sign in again."
+            "rate_limited" -> "Slow down a little and try again."
+            "network" -> "Can't reach kinomy. Check your connection."
+            "login_code_invalid" -> "That sign-in code isn't valid. Ask a parent for a new one."
+            "login_code_used" -> "That sign-in code was already used. Ask a parent for a new one."
+            "login_code_expired" -> "That sign-in code expired. Ask a parent for a new one."
+            "login_create_failed" -> "Couldn't create your account. Try again in a moment."
+            "parent_invite" -> "That code is for a parent. Create your account first, then you'll join."
+            "invalid_name" -> "Enter your name (up to 40 characters)."
+            "login_failed" -> "Couldn't sign in. Try again."
+            else -> detail ?: "Something went wrong."
+        }
+}
