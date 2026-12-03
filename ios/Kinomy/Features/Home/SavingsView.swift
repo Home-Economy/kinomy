@@ -84,6 +84,7 @@ private struct SavingsMoveSheet: View {
           Button { dismiss() } label: { Image(systemName: "xmark") }.foregroundStyle(Theme.text)
         }
       }
+      .onChange(of: cents) { _, _ in key = APIClient.newIdempotencyKey() }
     }
     .presentationDetents([.medium, .large])
     .presentationBackground(Theme.background)

@@ -14,8 +14,6 @@ struct MoneyFlow: View {
   @State private var amountText = "0"
   @State private var path: [Step] = []
   @State private var receipt: Receipt?
-  /// One key per intent: retries after a network error can't pay twice.
-  @State private var idempotencyKey = APIClient.newIdempotencyKey()
 
   enum Step: Hashable { case recipient }
   struct Receipt { let amount: Int; let who: String }
@@ -32,7 +30,7 @@ struct MoneyFlow: View {
         }
       }
       .navigationDestination(for: Step.self) { _ in
-        RecipientStep(mode: mode, cents: cents, idempotencyKey: idempotencyKey) { who in
+        RecipientStep(mode: mode, cents: cents) { who in
           receipt = Receipt(amount: cents, who: who)
           path = []
           Task { await model.refresh() }
@@ -108,7 +106,6 @@ private struct AmountEntry: View {
 private struct RecipientStep: View {
   let mode: MoneyFlow.Mode
   let cents: Int
-  let idempotencyKey: String
   let done: (String) -> Void
 
   @Environment(AppModel.self) private var model
@@ -116,6 +113,10 @@ private struct RecipientStep: View {
   @State private var selected: MemberCard?
   @State private var memo = ""
   @State private var error: String?
+  /// One key per intent: a retry after a network error can't pay twice.
+  /// Changing who or the note makes it a new intent. (A new amount pushes a
+  /// fresh step, so it gets a fresh key too.)
+  @State private var idempotencyKey = APIClient.newIdempotencyKey()
 
   /// Parents share the bank, so they only pay or charge kids.
   private var candidates: [MemberCard] {
@@ -164,6 +165,8 @@ private struct RecipientStep: View {
     }
     .screenBackground()
     .navigationBarTitleDisplayMode(.inline)
+    .onChange(of: selected) { _, _ in idempotencyKey = APIClient.newIdempotencyKey() }
+    .onChange(of: memo) { _, _ in idempotencyKey = APIClient.newIdempotencyKey() }
   }
 
   private var actionTitle: String {
