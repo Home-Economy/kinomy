@@ -30,6 +30,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     private val homeLock = Mutex()
     private val transitionLock = Mutex()
     private var sessionGeneration = 0L
+    var boundSessionId by mutableStateOf<String?>(null)
+        private set
 
     var phase by mutableStateOf(Phase.LOADING)
         private set
@@ -83,6 +85,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         return prefs.getString("invite", null)?.takeIf { age in 0 until 7 * 24 * 60 * 60 * 1000L }
     }
 
+    suspend fun bindSession(sessionId: String) {
+        if (boundSessionId == sessionId) return
+        onSignedOut()
+        boundSessionId = sessionId
+        bootstrap()
+    }
+
     suspend fun bootstrap() = transition { loadMemberships() }
 
     private suspend fun transition(block: suspend () -> Unit) {
@@ -110,8 +119,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            failure = e.message
-            phase = Phase.FAILED
+            if (sessionGeneration == generation) {
+                failure = e.message
+                phase = Phase.FAILED
+            }
         }
     }
 
@@ -152,7 +163,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun enterFamily() {
-        phase = when (current?.hasPin) {
+        val generation = sessionGeneration
+        val nextPhase = when (current?.hasPin) {
             null -> Phase.NEEDS_FAMILY
             false -> Phase.NEEDS_PIN
             true -> {
@@ -160,13 +172,16 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 if (home?.me?.hasPin == false) Phase.NEEDS_PIN else Phase.READY
             }
         }
+        if (sessionGeneration == generation) phase = nextPhase
     }
 
     suspend fun refresh() {
-        if (familyId.isEmpty()) return
+        val id = familyId
+        val generation = sessionGeneration
+        if (id.isEmpty()) return
         try {
-            loadHome(familyId)
-            if (home?.me?.hasPin == false) {
+            loadHome(id)
+            if (id == familyId && generation == sessionGeneration && home?.me?.hasPin == false) {
                 current?.let { pins.clearBiometrics(it.membershipId) }
                 phase = Phase.NEEDS_PIN
             }
@@ -196,8 +211,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val before = activity.lastOrNull()?.seq ?: return@withLock
         if (!activityHasMore) return@withLock
         val id = familyId
+        val generation = sessionGeneration
         val page = api.call<ActivityPage>("activity", "family_id" to id, "before_seq" to before, "limit" to 30)
-        if (familyId == id) {
+        if (familyId == id && sessionGeneration == generation) {
             activity = (activity + page.items).distinctBy { it.seq }
             activityHasMore = page.items.size == 30
         }
@@ -232,6 +248,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun onSignedOut() {
         sessionGeneration++
+        boundSessionId = null
         socketJob?.cancel()
         socketJob = null
         pins.cancel()
@@ -240,6 +257,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         activity = emptyList()
         activityHasMore = false
         phase = Phase.LOADING
+        showJoin = pendingInvite != null
         showAccount = false
     }
 }

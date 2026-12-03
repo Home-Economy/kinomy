@@ -86,7 +86,7 @@ private fun KinomyRoot(app: AppModel) {
         if (sessionId == null) {
             app.onSignedOut()
         } else {
-            app.bootstrap()
+            app.bindSession(sessionId)
             if (PushRegistration.configured(context)) {
                 if (Build.VERSION.SDK_INT >= 33 && !requestedPush &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -99,8 +99,9 @@ private fun KinomyRoot(app: AppModel) {
         }
     }
 
-    val ready = initialized && sessionId != null && app.phase == AppModel.Phase.READY
-    val join = initialized && sessionId != null && app.showJoin &&
+    val bound = initialized && sessionId != null && app.boundSessionId == sessionId
+    val ready = bound && app.phase == AppModel.Phase.READY
+    val join = bound && app.showJoin &&
         app.phase in setOf(AppModel.Phase.NEEDS_FAMILY, AppModel.Phase.READY, AppModel.Phase.NEEDS_PIN)
     var tab by rememberSaveable(sessionId) { mutableStateOf(Tab.HOME) }
     var alerts by rememberSaveable(sessionId, app.familyId) { mutableStateOf(false) }
@@ -141,6 +142,7 @@ private fun KinomyRoot(app: AppModel) {
                 }
                 !initialized -> CenterLoading()
                 sessionId == null -> AuthScreen(app)
+                !bound -> CenterLoading()
                 join -> JoinFamily(app)
                 app.phase == AppModel.Phase.LOADING -> CenterLoading()
                 app.phase == AppModel.Phase.FAILED -> Screen("Can't load your family") {
