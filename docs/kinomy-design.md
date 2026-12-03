@@ -137,6 +137,8 @@ All approaches share the same server and ledger design.
 ## 7. Later projects (decided, to be detailed in their own designs)
 
 ### 7.1 Project 2: Store, register, NFC
+Detailed design: [superpowers/specs/2026-12-03-store-register-design.md](superpowers/specs/2026-12-03-store-register-design.md).
+
 - **Only parents run the store.** Items have a name, emoji/photo, price, and optional stock count that goes down on each sale (∞ if unset).
 - **Register app mode** on a parent's phone or tablet, Square/Stripe style, with two modes: an **items grid with a cart**, and a **keypad** to charge any amount.
 - **Payment methods** (each family chooses whether to use NFC cards):

@@ -78,3 +78,28 @@ The parent-entered setup (`service.create_kid`, migration 0012) was replaced by 
 - The web app does everything the phone app does in Project 1, including kid setup from an invite link and kid
   sign-in with a code (pasted or opened as a link). QR codes keep the `kinomy://` scheme; the web links are https.
 - Removing a kid on the web also asks the parent to type the kid's handle, on top of the PIN.
+
+## Store and register (Project 2, 2026-12-03)
+
+Design: [superpowers/specs/2026-12-03-store-register-design.md](superpowers/specs/2026-12-03-store-register-design.md).
+
+**Owner decisions**
+- Kids can buy from their own phone, not only at a parent-run register.
+- A phone purchase is charged at once and goes on the parents' "To hand over" list.
+- Tablets use the web register in the browser; the iOS app stays iPhone-only.
+
+**Designer's calls**
+- Items: the "Kids can buy from their phone" switch defaults on; parents can reorder; photos go through the
+  chore-photo pipeline and every family member can see them.
+- Phone: one item at a time, quantity 1–10; the request carries the price the kid saw (`price_changed` otherwise).
+  Sold-out items stay visible but disabled. Parents can't buy.
+- Register: opening it locks the screen; leaving needs the parent's PIN (`verify_pin`). Register sales count as
+  handed over. Store requests expire after 5 minutes and take stock only when paid; they are `store_sales` rows,
+  not `money_requests`, so they don't count toward the daily send limit.
+- QR pay codes: 60 seconds, once, hashed; a new code voids the old one; a frozen kid can't make one.
+- NFC cards: the UID is stored as `sha256(family_id:UID)` plus its last 4 hex digits; default cap $5 a tap;
+  several cards per kid; NFC shows on the iPhone register only when the family has a card.
+- Refunds: full only, parent PIN, restock, and they reach a frozen wallet.
+- API changes are additive (new `home` keys `to_hand_over_count` and `store_requests`), so the Android app keeps working.
+- Web register: `qr-scanner` (its worker runs from a `blob:` URL, already allowed by the CSP). The back button is
+  trapped with a history entry because the app uses `<BrowserRouter>` (no `useBlocker`).

@@ -130,3 +130,32 @@ npm run db:up && npm run db:migrate
 cp server/.env.example server/.env   # Clerk keys go here
 (cd server && npm run dev)           # API on :8787 (the emulator reaches it at 10.0.2.2:8787)
 ```
+
+---
+
+## Project 2 addendum: store, register, NFC
+
+Do this after Core works. Read `docs/superpowers/specs/2026-12-03-store-register-design.md` and the "Store and
+register" section of `docs/decisions.md`. Mirror `ios/Kinomy/Features/Store/` (and `web/src/pages/store/`,
+`web/src/pages/register/`).
+
+- **API** (all in `server/src/routes/rpc.js`, under `// Store`): `store`, `store_sale`, `sales`, `save_store_item`,
+  `reorder_store_items`, `archive_store_item`, `buy_item`, `mark_handed_over`, `refund_sale`, `create_pay_code`,
+  `pay_code`, `register_charge_code`, `register_charge_card`, `register_request`, `respond_store_request`,
+  `cancel_store_request`, `add_store_card`, `update_store_card`, `remove_store_card`, `verify_pin`. Item photos:
+  `POST /api/families/:familyId/store-items/photo` (multipart `photo`) and `GET …/store-items/:itemId/photo`.
+- `home` now also has `to_hand_over_count` (parents) and `store_requests` (kids): show the Store tab badge, and
+  store requests in the Requests section (Pay with PIN, or Decline).
+- Realtime sends `{type: "store_sale", …}` events; refetch the store screen, a pay-code screen and the register's
+  waiting screen on any event for the family (iOS uses `AppModel.version`).
+- **Kids:** shop (one item, quantity 1–10, PIN, `expected_price_cents`), "Your orders", and Home → "Pay at the
+  store": PIN → `create_pay_code` → full-screen QR of `kinomy://pay?code=<code>` with a 60 s countdown, screen
+  brightness up, switching to a receipt when `pay_code` says `used`.
+- **Parents:** Store tab with To hand over / Items / Sales / Cards, and a full-screen register (Items grid + cart,
+  or keypad) that pays by NFC card, scanned pay code, or request. Leaving the register needs `verify_pin`; keep the
+  screen on while it's open.
+- **NFC:** Android can read NFC, so the Android register should offer "Tap a card" too. Use
+  `NfcAdapter.enableReaderMode` (flags `FLAG_READER_NFC_A | FLAG_READER_NFC_B | FLAG_READER_NFC_F | FLAG_READER_NFC_V`),
+  read `tag.id` as uppercase hex, and send it as `card_uid`. Add cards the same way (Store → Cards → Add).
+  Hide NFC when the device has no reader or `store.has_cards` is false.
+- Idempotency: a new key per scan, tap or request; reuse it only for a retry of the same attempt.
