@@ -1,0 +1,66 @@
+// Maps the database's stable error codes to HTTP responses.
+// Money functions raise P0001 with a snake_case code as the message, or
+// return { ok: false, error } for PIN failures (so the attempt is counted).
+
+const STATUS = {
+  not_authenticated: 401,
+  wrong_pin: 403,
+  not_a_member: 403,
+  parent_only: 403,
+  kids_only: 403,
+  not_payer: 403,
+  not_requester: 403,
+  not_your_chore: 403,
+  not_allowed: 403,
+  member_not_found: 404,
+  request_not_found: 404,
+  chore_not_found: 404,
+  account_not_found: 404,
+  invite_invalid: 404,
+  pin_not_set: 409,
+  pin_already_set: 409,
+  already_member: 409,
+  handle_taken: 409,
+  invite_used: 410,
+  invite_expired: 410,
+  pin_locked: 423,
+  insufficient_funds: 422,
+  daily_limit_exceeded: 422,
+  wallet_frozen: 422,
+  idempotency_key_reused: 422,
+};
+
+export class HttpError extends Error {
+  constructor(status, code, detail) {
+    super(code);
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+// Sends an api.* result: ok -> 200, { ok: false } -> mapped status.
+export function sendResult(res, result) {
+  if (result && result.ok === false) {
+    return res.status(STATUS[result.error] || 422).json(result);
+  }
+  return res.json(result);
+}
+
+export function errorHandler(err, req, res, _next) {
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ ok: false, error: err.code, detail: err.detail || undefined });
+  }
+  if (err.code === 'P0001') {
+    return res.status(STATUS[err.message] || 422).json({ ok: false, error: err.message, detail: err.detail || undefined });
+  }
+  // Bad input the database rejected (invalid uuid, wrong type, constraint).
+  if (/^(22|23)/.test(err.code || '')) {
+    return res.status(400).json({ ok: false, error: 'invalid_input' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ ok: false, error: 'too_large' });
+  }
+  console.error(err);
+  return res.status(500).json({ ok: false, error: 'server_error' });
+}

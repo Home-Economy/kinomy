@@ -1,0 +1,37 @@
+import express from 'express';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { authMiddleware, requireUser } from './auth.js';
+import { errorHandler } from './errors.js';
+import { rpcRouter } from './routes/rpc.js';
+import { photosRouter } from './routes/photos.js';
+import { adminRouter } from './routes/admin.js';
+import { webhooksRouter } from './routes/webhooks.js';
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS || 0));
+  app.use(helmet());
+
+  app.get('/health', (_req, res) => res.json({ ok: true }));
+
+  // Before express.json(): needs the raw body for the signature check.
+  app.use(webhooksRouter);
+
+  app.use('/api', express.json({ limit: '32kb' }));
+  app.use('/api', authMiddleware(), requireUser);
+  app.use('/api', rateLimit({
+    windowMs: 60_000,
+    limit: 300,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => req.userId,
+    message: { ok: false, error: 'rate_limited' },
+  }));
+  app.use('/api', rpcRouter, photosRouter, adminRouter);
+
+  app.use((_req, res) => res.status(404).json({ ok: false, error: 'not_found' }));
+  app.use(errorHandler);
+  return app;
+}
