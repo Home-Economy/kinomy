@@ -9,11 +9,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
-import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
@@ -33,7 +31,7 @@ internal fun centsInput(value: Long?) = value?.let {
 
 internal fun featureDate(value: String): String = runCatching {
     DateTimeFormatter.ofPattern("MMM d, h:mm a").withZone(ZoneId.systemDefault())
-        .format(Instant.parse(value))
+        .format(OffsetDateTime.parse(value))
 }.getOrDefault(value)
 
 internal class FeatureAction {
@@ -71,7 +69,7 @@ internal fun FeaturePage(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (back != null) TextButton(onClick = back) { Text("‹ Back") }
-        Text(title, style = MaterialTheme.typography.headlineLarge)
+        if (title.isNotEmpty()) Display(title)
         content()
         action?.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
@@ -91,12 +89,7 @@ internal fun FeatureInput(
     keyboard: KeyboardType = KeyboardType.Text,
     secure: Boolean = false,
 ) {
-    OutlinedTextField(
-        value, change, Modifier.fillMaxWidth(),
-        label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        visualTransformation = if (secure) PasswordVisualTransformation() else VisualTransformation.None,
-    )
+    Field(value, change, label, KeyboardOptions(keyboardType = keyboard), password = secure)
 }
 
 @Composable

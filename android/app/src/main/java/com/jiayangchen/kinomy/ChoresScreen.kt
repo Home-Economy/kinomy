@@ -198,7 +198,7 @@ private fun CreateChore(app: AppModel, back: () -> Unit) {
     var dueTime by remember { mutableStateOf(LocalTime.now(zone).withSecond(0).withNano(0)) }
     val cents = decimalCents(price)
     val people: List<Pair<String?, String>> = listOf(null to "Anyone can claim") +
-        app.home?.members.orEmpty().filter { it.role.toString().equals("kid", ignoreCase = true) }
+        app.home?.members.orEmpty().filter { it.role == Role.KID }
             .map { it.membershipId to it.displayName }
     FeaturePage("New chore", back, action) {
         FeatureInput(title, { title = it }, "What")

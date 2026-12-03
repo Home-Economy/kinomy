@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -408,11 +409,11 @@ private fun InviteScreen(app: AppModel, kind: String, kid: KidUi? = null, back: 
     suspend fun create() {
         if (login && kid != null) {
             val code = app.api.call<LoginCodeUi>("create_kid_login_code", "family_id" to app.familyId, "kid_id" to kid.id)
-            expiry = Instant.parse(code.expires)
+            expiry = OffsetDateTime.parse(code.expires).toInstant()
             link = "kinomy://kid-login?code=${code.code}"
         } else {
             val invite = app.api.call<InviteUi>("create_invite", "family_id" to app.familyId, "kind" to kind)
-            expiry = Instant.parse(invite.expires)
+            expiry = OffsetDateTime.parse(invite.expires).toInstant()
             link = "kinomy://join?token=${invite.token}"
         }
         secondsLeft = (expiry?.epochSecond ?: 0) - Instant.now().epochSecond
@@ -447,7 +448,7 @@ private fun InviteScreen(app: AppModel, kind: String, kid: KidUi? = null, back: 
                 else -> "Send this to the other parent. It works once."
             })
             if (secondsLeft > 0) Pill("Share link", {
-                val target = "https://api.kinomy.jiayangchen.com/" + value.removePrefix("kinomy://")
+                val target = BuildConfig.API_BASE_URL.trimEnd('/') + "/" + value.removePrefix("kinomy://")
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, target)

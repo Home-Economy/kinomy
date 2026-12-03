@@ -1,0 +1,401 @@
+package com.jiayangchen.kinomy
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role as SemanticRole
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import java.math.RoundingMode
+import kotlinx.coroutines.launch
+
+private enum class MoneyMode(val label: String, val recipientLabel: String, val receiptLabel: String) {
+    PAY("Pay", "Pay", "Paid to"),
+    SEND("Send", "Send to", "Paid to"),
+    REQUEST("Request", "Request from", "Requested from"),
+    CHARGE("Charge", "Charge", "Charged to"),
+}
+
+private data class WalletReceipt(val title: String, val amount: Long, val memo: String?)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
+    val action = remember { FeatureAction() }
+    val scope = rememberCoroutineScope()
+    var menu by remember { mutableStateOf(false) }
+    var mode by remember { mutableStateOf<MoneyMode?>(null) }
+    var savings by remember { mutableStateOf(false) }
+    var receipt by remember { mutableStateOf<WalletReceipt?>(null) }
+    var transaction by remember { mutableStateOf<ActivityItem?>(null) }
+    val requestKeys = remember { mutableMapOf<Pair<String, Boolean>, String>() }
+    val home = app.home
+    when {
+        receipt != null -> ReceiptPage(requireNotNull(receipt)) { receipt = null }
+        transaction != null -> {
+            val item = requireNotNull(transaction)
+            FeaturePage(activityTitle(item, app.isParent), { transaction = null }) {
+                Display(activityAmount(item), 48, activityColor(item))
+                Text(featureDate(item.createdAt), color = Cobalt.Muted)
+                item.memo?.let { Panel { FeatureRow("Note", it) } }
+                item.from?.let { FeatureRow("From", it.displayName + " · $" + it.handle) }
+                item.to?.let { FeatureRow("To", it.displayName + " · $" + it.handle) }
+            }
+        }
+        mode != null -> MoneyEntry(app, requireNotNull(mode), { mode = null }) { next ->
+            mode = null
+            receipt = next
+        }
+        savings -> SavingsScreen(app) { savings = false }
+        else -> FeaturePage("", action = action) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Image(painterResource(R.drawable.bo), null, Modifier.size(38.dp))
+                Box(Modifier.weight(1f)) {
+                    TextButton(onClick = { menu = true }) {
+                        Text((app.current?.familyName ?: "kinomy") + " family ▾", maxLines = 1)
+                    }
+                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        app.memberships.forEach { member ->
+                            DropdownMenuItem(
+                                text = { Text(member.familyName + " family" + if (member.familyId == app.familyId) " ✓" else "") },
+                                onClick = {
+                                    menu = false
+                                    scope.launch { action.run { app.switchFamily(member.familyId) } }
+                                },
+                            )
+                        }
+                    }
+                }
+                BadgedBox(badge = {
+                    val unread = home?.unreadNotifications ?: 0
+                    if (unread > 0) Badge { Text(if (unread > 99) "99+" else unread.toString()) }
+                }) {
+                    TextButton(onClick = openAlerts) { Text("Alerts") }
+                }
+            }
+            if (home == null) {
+                CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+            } else {
+                Panel {
+                    Text(if (app.isParent) "Family bank" else "Cash balance", color = Cobalt.Muted)
+                    Display(if (app.isParent) "∞" else money(home.balances.cashCents ?: 0), 54)
+                    if (app.isParent) {
+                        val treasury = home.balances.treasuryCents ?: 0
+                        val printed = if (treasury < 0) money(treasury).removePrefix("-") else money(0)
+                        Text("$printed printed so far", color = Cobalt.Muted)
+                    } else {
+                        val change = home.balances.weekChangeCents ?: 0
+                        Text((if (change > 0) "+" else "") + money(change) + " this week",
+                            color = when {
+                                change > 0 -> Cobalt.Gain
+                                change < 0 -> Cobalt.Loss
+                                else -> Cobalt.Muted
+                            })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Pill(if (app.isParent) "Send" else "Pay",
+                            { mode = if (app.isParent) MoneyMode.SEND else MoneyMode.PAY }, Modifier.weight(1f))
+                        Pill(if (app.isParent) "Charge" else "Request",
+                            { mode = if (app.isParent) MoneyMode.CHARGE else MoneyMode.REQUEST },
+                            Modifier.weight(1f), secondary = true)
+                    }
+                }
+                if (!app.isParent) Panel(Modifier.fillMaxWidth().clickable(role = SemanticRole.Button) { savings = true }) {
+                    FeatureRow("Savings", "${rate(home.family.savingsRateBps)} a year") {
+                        Text(money(home.balances.savingsCents ?: 0) + " ›")
+                    }
+                }
+                if (home.requestsIncoming.isNotEmpty()) SectionLabel("Incoming requests")
+                home.requestsIncoming.forEach { request ->
+                    Panel {
+                        FeatureRow(request.from.displayName, request.memo ?: "Requested money") {
+                            Text(money(request.amountCents))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Pill("Pay", {
+                                val me = app.current
+                                if (me != null) scope.launch {
+                                    action.run {
+                                        val intent = requestKeys.getOrPut(request.requestId to true, ::newIdempotencyKey)
+                                        val done = app.pins.withPin(me.membershipId,
+                                            "Pay ${request.from.displayName} ${money(request.amountCents)}") { pin ->
+                                            app.api.run("respond_request", "family_id" to me.familyId,
+                                                "request_id" to request.requestId, "accept" to true, "pin" to pin,
+                                                "idempotency_key" to intent)
+                                            true
+                                        }
+                                        if (done == true) {
+                                            requestKeys.remove(request.requestId to true)
+                                            receipt = WalletReceipt("Paid to ${request.from.displayName}", request.amountCents, request.memo)
+                                            app.refresh()
+                                        }
+                                    }
+                                }
+                            }, Modifier.weight(1f), enabled = !action.busy)
+                            Pill("Decline", {
+                                scope.launch {
+                                    action.run {
+                                        val intent = requestKeys.getOrPut(request.requestId to false, ::newIdempotencyKey)
+                                        app.api.run("respond_request", "family_id" to app.familyId,
+                                            "request_id" to request.requestId, "accept" to false, "idempotency_key" to intent)
+                                        requestKeys.remove(request.requestId to false)
+                                        app.refresh()
+                                    }
+                                }
+                            }, Modifier.weight(1f), secondary = true, enabled = !action.busy)
+                        }
+                    }
+                }
+                if (home.requestsOutgoing.isNotEmpty()) SectionLabel("Outgoing requests")
+                home.requestsOutgoing.forEach { request ->
+                    Panel {
+                        FeatureRow("To ${request.to.displayName}", request.memo ?: "Pending") {
+                            Text(money(request.amountCents))
+                        }
+                        TextButton(enabled = !action.busy, onClick = {
+                            scope.launch {
+                                action.run {
+                                    app.api.run("cancel_request", "family_id" to app.familyId, "request_id" to request.requestId)
+                                    app.refresh()
+                                }
+                            }
+                        }) { Text("Cancel request") }
+                    }
+                }
+                SectionLabel("Activity")
+                if (app.activity.isEmpty()) Panel { Text("No activity yet") }
+                if (app.activity.isNotEmpty()) Panel {
+                    app.activity.forEachIndexed { index, item ->
+                        if (index > 0) HorizontalDivider(color = Cobalt.Divider)
+                        Box(Modifier.fillMaxWidth().clickable(role = SemanticRole.Button) { transaction = item }.padding(vertical = 6.dp)) {
+                            FeatureRow(activityTitle(item, app.isParent), item.memo ?: featureDate(item.createdAt)) {
+                                Text(activityAmount(item), color = activityColor(item))
+                            }
+                        }
+                    }
+                }
+                if (app.activityHasMore) FeatureButton("Load more", action) { app.loadMoreActivity() }
+                TextButton(enabled = !action.busy, onClick = { scope.launch { action.run { app.refresh() } } }) { Text("Refresh") }
+            }
+        }
+    }
+}
+
+private fun activityTitle(item: ActivityItem, parent: Boolean): String {
+    val from = item.from?.displayName ?: "Family bank"
+    val to = item.to?.displayName ?: "Family bank"
+    return when (item.kind) {
+        "savings_deposit" -> "Moved to Savings"
+        "savings_withdrawal" -> "Moved from Savings"
+        "interest" -> "Interest"
+        "allowance" -> if (parent) "Allowance to $to" else "Allowance"
+        "chore_payout" -> item.memo ?: "Chore"
+        "member_removal" -> "$from left"
+        else -> when (item.direction) {
+            "in" -> from
+            "out" -> to
+            else -> "$from → $to"
+        }
+    }
+}
+
+private fun activityAmount(item: ActivityItem): String = when (item.direction) {
+    "in" -> "+" + money(item.amountCents)
+    "out" -> "−" + money(item.amountCents)
+    else -> money(item.amountCents)
+}
+
+private fun activityColor(item: ActivityItem) = when (item.direction) {
+    "in" -> Cobalt.Gain
+    "out" -> Cobalt.Loss
+    else -> Cobalt.Text
+}
+
+@Composable
+private fun MoneyEntry(app: AppModel, mode: MoneyMode, close: () -> Unit, complete: (WalletReceipt) -> Unit) {
+    val action = remember { FeatureAction() }
+    var editingRecipient by remember { mutableStateOf(false) }
+    var amount by remember { mutableStateOf("0") }
+    var recipient by remember { mutableStateOf<MemberCard?>(null) }
+    var memo by remember { mutableStateOf("") }
+    var intent by remember { mutableStateOf(newIdempotencyKey()) }
+    val cents = decimalCents(amount) ?: 0
+    val choices = app.home?.members.orEmpty().filter {
+        it.membershipId != app.current?.membershipId && (!app.isParent || it.role == Role.KID)
+    }
+
+    if (!editingRecipient) FeaturePage(mode.label, close) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Display(money(cents), 56)
+            if (mode == MoneyMode.PAY) Text("${money(app.home?.balances?.cashCents ?: 0)} available", color = Cobalt.Muted)
+        }
+        AmountPad(amount) { next ->
+            if (amount != next) {
+                amount = next
+                intent = newIdempotencyKey()
+            }
+        }
+        Pill("Continue", { editingRecipient = true }, enabled = cents > 0)
+    } else FeaturePage(money(cents), { editingRecipient = false }, action) {
+        SectionLabel(mode.recipientLabel)
+        if (choices.isEmpty()) Panel { Text("No family members available yet.") }
+        if (choices.isNotEmpty()) Panel {
+            choices.forEach { person ->
+                Box(Modifier.fillMaxWidth().clickable(enabled = !action.busy, role = SemanticRole.RadioButton) {
+                    if (recipient != person) {
+                        recipient = person
+                        intent = newIdempotencyKey()
+                    }
+                }.padding(vertical = 4.dp)) {
+                    FeatureRow(person.displayName, "$" + person.handle) {
+                        RadioButton(selected = person == recipient, onClick = null)
+                    }
+                }
+            }
+        }
+        Field(memo, { note ->
+            if (!action.busy && memo != note) {
+                memo = note
+                intent = newIdempotencyKey()
+            }
+        }, "Note", singleLine = false)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("👍", "🎉", "💙", "🍕", "✨").forEach { emoji ->
+                SuggestionChip(onClick = {
+                    if (!action.busy) {
+                        memo = "$memo $emoji".trim()
+                        intent = newIdempotencyKey()
+                    }
+                }, label = { Text(emoji) })
+            }
+        }
+        FeatureButton(mode.recipientLabel + (recipient?.let { " ${it.displayName}" } ?: ""), action,
+            recipient != null && cents > 0) {
+            val person = recipient ?: return@FeatureButton
+            val me = app.current ?: return@FeatureButton
+            val note = memo.trim().ifEmpty { null }
+            val key = intent
+            val args = arrayOf("family_id" to me.familyId, "amount_cents" to cents, "memo" to note, "idempotency_key" to key)
+            val result = if (mode == MoneyMode.REQUEST) {
+                app.api.run("request_money", *args, "from_membership_id" to person.membershipId)
+                MoneyResult()
+            } else app.pins.withPin(me.membershipId, "${mode.label} ${person.displayName} ${money(cents)}") { pin ->
+                if (mode == MoneyMode.CHARGE) app.api.call<MoneyResult>(
+                    "charge", *args, "kid_membership_id" to person.membershipId, "pin" to pin,
+                ) else app.api.call<MoneyResult>("pay", *args, "to_membership_id" to person.membershipId, "pin" to pin)
+            }
+            if (result != null) {
+                complete(WalletReceipt("${mode.receiptLabel} ${person.displayName}", result.amountCents ?: cents, note))
+                app.refresh()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmountPad(amount: String, change: (String) -> Unit) {
+    listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫")).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { digit ->
+                TextButton(onClick = {
+                    val candidate = when (digit) {
+                        "⌫" -> amount.dropLast(1).ifEmpty { "0" }
+                        "." -> if ('.' in amount) amount else "$amount."
+                        else -> if (amount == "0") digit else amount + digit
+                    }
+                    if (candidate.length <= 16 && decimalCents(candidate) != null) change(candidate)
+                }, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
+                    Text(digit, style = MaterialTheme.typography.headlineSmall, color = Cobalt.Text)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptPage(receipt: WalletReceipt, close: () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    FeaturePage("Receipt", close) {
+        Spacer(Modifier.height(24.dp))
+        AnimatedVisibility(visible, Modifier.align(Alignment.CenterHorizontally)) {
+            Box(Modifier.size(68.dp).background(Cobalt.Gain.copy(alpha = .15f), CircleShape),
+                contentAlignment = Alignment.Center) {
+                Text("✓", color = Cobalt.Gain, style = MaterialTheme.typography.headlineLarge)
+            }
+        }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Display(money(receipt.amount), 52)
+            Text(receipt.title, color = Cobalt.Muted)
+            receipt.memo?.let { Text(it) }
+        }
+        Spacer(Modifier.height(24.dp))
+        Pill("Done", close)
+    }
+}
+
+@Composable
+private fun SavingsScreen(app: AppModel, close: () -> Unit) {
+    var direction by remember { mutableStateOf<String?>(null) }
+    val home = app.home
+    val balances = home?.balances
+    val rate = home?.family?.savingsRateBps ?: 0
+    val cash = balances?.cashCents ?: 0
+    val savings = balances?.savingsCents ?: 0
+    val accrued = balances?.interestAccruedThisMonth?.content?.toBigDecimalOrNull()
+        ?.setScale(0, RoundingMode.FLOOR)?.toLong() ?: 0L
+    if (direction == null) FeaturePage("Savings", close) {
+        Panel {
+            Display(money(savings), 52)
+            Text(if (rate > 0) "Earning ${rate(rate)} a year, paid monthly" else "Your parents haven't set an interest rate yet",
+                color = if (rate > 0) Cobalt.Gain else Cobalt.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Pill("Add", { direction = "in" }, Modifier.weight(1f))
+                Pill("Move out", { direction = "out" }, Modifier.weight(1f), secondary = true)
+            }
+        }
+        Panel { FeatureRow("This month", "Interest so far") { Text(money(accrued)) } }
+        Panel { FeatureRow("Cash", "Ready to spend") { Text(money(cash)) } }
+        Text("Interest grows every day and lands in Savings at the start of each month.", color = Cobalt.Muted)
+    } else key(direction) {
+        val inbound = direction == "in"
+        val action = remember { FeatureAction() }
+        var amount by remember { mutableStateOf("") }
+        var intent by remember { mutableStateOf(newIdempotencyKey()) }
+        val cents = decimalCents(amount) ?: 0
+        FeaturePage(if (inbound) "Add to Savings" else "Move to Cash", { direction = null }, action) {
+            Text(if (inbound) "From your ${money(cash)} cash." else "From your ${money(savings)} savings.")
+            FeatureInput(amount, { next ->
+                if (!action.busy && amount != next) {
+                    amount = next
+                    intent = newIdempotencyKey()
+                }
+            }, "Amount", KeyboardType.Decimal)
+            FeatureButton("Move ${money(cents)}", action, cents > 0) {
+                val me = app.current ?: return@FeatureButton
+                val args = arrayOf("family_id" to me.familyId, "amount_cents" to cents, "idempotency_key" to intent)
+                val done = if (inbound) {
+                    app.api.run("move_to_savings", *args)
+                    true
+                } else app.pins.withPin(me.membershipId, "Move ${money(cents)} to Cash") { pin ->
+                    app.api.run("move_from_savings", *args, "pin" to pin)
+                    true
+                }
+                if (done == true) {
+                    direction = null
+                    app.refresh()
+                }
+            }
+        }
+    }
+}
