@@ -1,0 +1,114 @@
+import SwiftUI
+
+struct ActivitySection: View {
+  @Environment(AppModel.self) private var model
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+      Text("Activity").sectionLabel().padding(.leading, Theme.Spacing.s)
+      if model.activity.isEmpty {
+        Card {
+          VStack(spacing: Theme.Spacing.m) {
+            Mascot(pose: .sleeping, size: 80)
+            Text("Nothing here yet").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
+            Text(model.isParent ? "Send some money or post a chore to get started." : "Do a chore or ask for your allowance.")
+              .font(Theme.body(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+          }
+          .frame(maxWidth: .infinity)
+        }
+      } else {
+        LazyVStack(spacing: 0) {
+          ForEach(model.activity) { item in
+            ActivityRow(item: item, isParent: model.isParent)
+              .padding(.horizontal, Theme.Spacing.l)
+              .padding(.vertical, Theme.Spacing.m)
+              .onAppear {
+                if item.id == model.activity.last?.id { Task { await model.loadMoreActivity() } }
+              }
+            if item.id != model.activity.last?.id {
+              Rectangle().fill(Theme.divider).frame(height: 1).padding(.leading, 68)
+            }
+          }
+        }
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+      }
+    }
+  }
+}
+
+struct ActivityRow: View {
+  let item: ActivityItem
+  let isParent: Bool
+
+  var body: some View {
+    HStack(spacing: Theme.Spacing.m) {
+      IconCircle(systemName: icon, tint: iconTint, background: iconTint.opacity(0.16))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
+        Text(subtitle).font(Theme.body(13)).foregroundStyle(Theme.muted).lineLimit(1)
+      }
+      Spacer(minLength: Theme.Spacing.s)
+      Text(amountText)
+        .font(Theme.body(16, weight: .semibold))
+        .monospacedDigit()
+        .foregroundStyle(item.direction == .incoming ? Theme.gain : Theme.text)
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private var amountText: String {
+    switch item.direction {
+    case .incoming: "+" + Money.format(item.amountCents)
+    case .outgoing: "-" + Money.format(item.amountCents)
+    default: Money.format(item.amountCents)
+    }
+  }
+
+  private var title: String {
+    let from = item.from?.displayName ?? "Family bank"
+    let to = item.to?.displayName ?? "Family bank"
+    switch item.kind {
+    case "savings_deposit": return "Moved to Savings"
+    case "savings_withdrawal": return "Moved from Savings"
+    case "interest": return "Interest"
+    case "allowance": return isParent ? "Allowance to \(to)" : "Allowance"
+    case "chore_payout": return item.memo ?? "Chore"
+    case "member_removal": return "\(from) left"
+    default:
+      switch item.direction {
+      case .incoming: return from
+      case .outgoing: return to
+      default: return "\(from) → \(to)"
+      }
+    }
+  }
+
+  private var subtitle: String {
+    let when = item.createdAt.formatted(.relative(presentation: .named))
+    let label: String = switch item.kind {
+    case "payment", "parent_send": item.memo ?? "Payment"
+    case "request_payment": item.memo ?? "Request"
+    case "parent_charge": item.memo.map { "Charge · \($0)" } ?? "Charge"
+    case "chore_payout": isParent ? "Chore · \(item.to?.displayName ?? "")" : "Chore"
+    case "interest": "Savings"
+    default: ""
+    }
+    return label.isEmpty ? when : "\(label) · \(when)"
+  }
+
+  private var icon: String {
+    switch item.kind {
+    case "savings_deposit", "savings_withdrawal": "building.columns.fill"
+    case "interest": "percent"
+    case "allowance": "calendar"
+    case "chore_payout": "checkmark.seal.fill"
+    case "parent_charge": "minus.circle.fill"
+    case "member_removal": "person.fill.xmark"
+    default: item.direction == .incoming ? "arrow.down.left" : "arrow.up.right"
+    }
+  }
+
+  private var iconTint: Color {
+    item.direction == .incoming ? Theme.gain : Theme.accentText
+  }
+}
