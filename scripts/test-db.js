@@ -1,6 +1,7 @@
 // Rebuilds the kinomy_test database from scratch, applies every migration,
 // then runs the pgTAP files in db/tests with pg_prove inside the db container.
 import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { migrate } from './migrate.js';
 
@@ -18,6 +19,7 @@ await migrate(TEST_URL, { log: () => {} });
 const test = new pg.Client({ connectionString: TEST_URL });
 await test.connect();
 await test.query('CREATE EXTENSION IF NOT EXISTS pgtap');
+await test.query(await readFile(new URL('../db/test-support/helpers.sql', import.meta.url), 'utf8'));
 await test.end();
 
 const files = process.argv.slice(2);
