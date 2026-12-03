@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role as SemanticRole
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,7 +58,9 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
             receipt = next
         }
         savings -> SavingsScreen(app) { savings = false }
-        else -> FeaturePage("", action = action) {
+        else -> FeaturePage("", action = action, onRefresh = {
+            scope.launch { action.run { app.refresh() } }
+        }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Image(painterResource(R.drawable.bo), null, Modifier.size(38.dp))
@@ -185,7 +189,6 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                     }
                 }
                 if (app.activityHasMore) FeatureButton("Load more", action) { app.loadMoreActivity() }
-                TextButton(enabled = !action.busy, onClick = { scope.launch { action.run { app.refresh() } } }) { Text("Refresh") }
             }
         }
     }
@@ -306,6 +309,7 @@ private fun MoneyEntry(app: AppModel, mode: MoneyMode, close: () -> Unit, comple
 
 @Composable
 private fun AmountPad(amount: String, change: (String) -> Unit) {
+    val haptics = LocalHapticFeedback.current
     listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫")).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { digit ->
@@ -315,7 +319,10 @@ private fun AmountPad(amount: String, change: (String) -> Unit) {
                         "." -> if ('.' in amount) amount else "$amount."
                         else -> if (amount == "0") digit else amount + digit
                     }
-                    if (candidate.length <= 16 && decimalCents(candidate) != null) change(candidate)
+                    if (candidate != amount && candidate.length <= 16 && decimalCents(candidate) != null) {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        change(candidate)
+                    }
                 }, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
                     Text(digit, style = MaterialTheme.typography.headlineSmall, color = Cobalt.Text)
                 }
