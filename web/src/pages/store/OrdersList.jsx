@@ -29,7 +29,7 @@ export function SaleIcon({ sale }) {
 }
 
 export function SaleRow({ sale, sub, right, onClick }) {
-  const body = (
+  const main = (
     <>
       <SaleIcon sale={sale} />
       <span className="min-w-0 flex-1">
@@ -38,18 +38,21 @@ export function SaleRow({ sale, sub, right, onClick }) {
           {sub ?? <><span className={STATUS_COLOR[sale.status] ?? ''}>{statusLabel(sale)}</span> · {relative(sale.paid_at ?? sale.created_at)}</>}
         </span>
       </span>
+    </>
+  );
+  return (
+    <li className="flex items-center gap-3">
+      {onClick ? (
+        <button type="button" onClick={onClick}
+          className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-field px-2 py-3 text-left transition hover:bg-surface-2">
+          {main}
+        </button>
+      ) : <div className="flex min-w-0 flex-1 items-center gap-3 py-3">{main}</div>}
       {right ?? (
         <span className={`text-[16px] font-semibold tabular-nums ${sale.status === 'refunded' ? 'text-muted line-through' : ''}`}>
           {formatMoney(sale.total_cents)}
         </span>
       )}
-    </>
-  );
-  return onClick ? (
-    <li>
-      <button type="button" onClick={onClick} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-field px-2 py-3 text-left transition hover:bg-surface-2">
-        {body}
-      </button>
     </li>
-  ) : <li className="flex items-center gap-3 py-3">{body}</li>;
+  );
 }

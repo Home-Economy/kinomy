@@ -1,0 +1,108 @@
+import { useRef, useState } from 'react';
+import { ImagePlus } from 'lucide-react';
+import { AmountInput, Button, ErrorText, Field, Modal, Segmented, TextInput, Toggle } from '../../components/ui.jsx';
+import { api, rpc } from '../../lib/api.js';
+import { centsToInput, parseCents } from '../../lib/money.js';
+import { useAction } from '../../lib/useAction.js';
+import { useFamily } from '../../state/FamilyProvider.jsx';
+import ItemArt from './ItemArt.jsx';
+
+const EMOJI = ['🍫', '🍬', '🍦', '🍕', '📺', '🎮', '📱', '🛌', '🍽️', '🚗', '🎬', '⭐'];
+
+/** Add or edit a store item (parents). */
+export default function ItemEditorModal({ item, onClose, onSaved }) {
+  const { familyId } = useFamily();
+  const [name, setName] = useState(item?.name ?? '');
+  const [art, setArt] = useState(item?.photo_path ? 'photo' : 'emoji');
+  const [emoji, setEmoji] = useState(item?.emoji ?? '');
+  const [photoPath, setPhotoPath] = useState(item?.photo_path ?? null);
+  const [preview, setPreview] = useState(null);
+  const [price, setPrice] = useState(centsToInput(item?.price_cents));
+  const [stock, setStock] = useState(item?.stock == null ? '' : String(item.stock));
+  const [kidCanBuy, setKidCanBuy] = useState(item?.kid_can_buy ?? true);
+  const { run, busy, error, setError } = useAction();
+  const [uploading, setUploading] = useState(false);
+  const file = useRef(null);
+  const cents = parseCents(price);
+
+  async function pickPhoto(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const r = await api.uploadItemPhoto(familyId, f);
+      setPhotoPath(r.photo_path);
+      setPreview(URL.createObjectURL(f));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const save = (e) => {
+    e.preventDefault();
+    run(async () => {
+      await rpc('save_store_item', {
+        family_id: familyId, item_id: item?.item_id ?? null, name,
+        emoji: art === 'emoji' ? emoji : null, photo_path: art === 'photo' ? photoPath : null,
+        price_cents: cents, stock: stock === '' ? null : Number(stock), kid_can_buy: kidCanBuy,
+      });
+      onSaved();
+    });
+  };
+  const archive = () => run(async () => {
+    await rpc('archive_store_item', { family_id: familyId, item_id: item.item_id });
+    onSaved();
+  });
+
+  return (
+    <Modal open onClose={onClose} title={item ? 'Edit item' : 'New item'}>
+      <form onSubmit={save} className="flex flex-col gap-5">
+        <TextInput label="Name" value={name} maxLength={40} autoFocus={!item} placeholder="Candy bar"
+          onChange={(e) => setName(e.target.value)} />
+        <Segmented label="Picture" value={art} onChange={setArt} options={[['emoji', 'Emoji'], ['photo', 'Photo']]} />
+        {art === 'emoji' ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2">
+              {EMOJI.map((e) => (
+                <button key={e} type="button" onClick={() => setEmoji(e)} aria-pressed={emoji === e}
+                  className={`grid size-11 place-items-center rounded-full text-[22px] transition ${emoji === e ? 'bg-accent' : 'bg-surface-2 hover:bg-[#2c3449]'}`}>
+                  {e}
+                </button>
+              ))}
+            </div>
+            <input className="field" value={emoji} maxLength={8} placeholder="Or type any emoji" aria-label="Emoji"
+              onChange={(e) => setEmoji(e.target.value)} />
+          </div>
+        ) : (
+          <button type="button" onClick={() => file.current?.click()} disabled={uploading}
+            className="relative overflow-hidden rounded-tile bg-surface-2 transition hover:bg-[#2c3449]">
+            {preview ? <img src={preview} alt="" className="aspect-[4/3] w-full object-cover" />
+              : photoPath && item ? <ItemArt familyId={familyId} item={item} className="aspect-[4/3] w-full" />
+                : <span className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-muted">
+                  <ImagePlus className="size-8" /> {uploading ? 'Uploading…' : 'Add a photo'}
+                </span>}
+            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pickPhoto} />
+          </button>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <AmountInput label="Price" value={price} onChange={setPrice} />
+          <Field label="Stock" hint="Blank = unlimited">
+            <input className="field tabular-nums" inputMode="numeric" value={stock} placeholder="∞"
+              onChange={(e) => setStock(e.target.value.replace(/\D/g, '').slice(0, 5))} />
+          </Field>
+        </div>
+        <Toggle label="Kids can buy from their phone" checked={kidCanBuy} onChange={setKidCanBuy} />
+        <ErrorText error={error} />
+        <Button type="submit" busy={busy || uploading}
+          disabled={!name.trim() || !(cents > 0) || (art === 'photo' && !photoPath)}>
+          {item ? 'Save' : 'Add to store'}
+        </Button>
+        {item && <Button variant="danger" busy={busy} onClick={archive}>Remove from store</Button>}
+      </form>
+    </Modal>
+  );
+}

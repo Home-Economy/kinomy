@@ -1,4 +1,5 @@
 import { useFamily } from '../../state/FamilyProvider.jsx';
+import ParentStoreView from './ParentStoreView.jsx';
 import ShopView from './ShopView.jsx';
 import { useStore } from './useStore.js';
 
@@ -6,5 +7,5 @@ import { useStore } from './useStore.js';
 export default function StorePage() {
   const { isParent } = useFamily();
   const store = useStore();
-  return isParent ? null : <ShopView store={store} />;
+  return isParent ? <ParentStoreView store={store} /> : <ShopView store={store} />;
 }
