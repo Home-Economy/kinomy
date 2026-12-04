@@ -4,11 +4,8 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,7 +28,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
@@ -313,7 +309,7 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
     val authority = context.packageName + ".chore-photos"
     var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
     suspend fun loadPhoto(uri: Uri) {
-        bitmap = withContext(Dispatchers.IO) { readChorePhoto(context, uri) }
+        bitmap = withContext(Dispatchers.IO) { readPhoto(context, uri) }
         uploadedPath = null
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -374,12 +370,7 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
         FeatureButton("Send for approval", action) {
             if (selected != null && uploadedPath == null) {
-                val jpeg = withContext(Dispatchers.Default) {
-                    ByteArrayOutputStream().use {
-                        check(selected.compress(Bitmap.CompressFormat.JPEG, 80, it)) { "Couldn’t prepare this photo." }
-                        it.toByteArray()
-                    }
-                }
+                val jpeg = withContext(Dispatchers.Default) { selected.uploadJpeg(maxSide = 2000) }
                 uploadedPath = app.api.uploadPhoto(app.familyId, chore.id, jpeg, "image/jpeg")
             }
             app.api.run("submit_chore", "family_id" to app.familyId, "occurrence_id" to chore.id,
@@ -387,23 +378,6 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
             back()
         }
     }
-}
-
-private fun readChorePhoto(context: Context, uri: Uri): Bitmap {
-    val resolver = context.contentResolver
-    if (Build.VERSION.SDK_INT >= 28) {
-        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val longest = maxOf(info.size.width, info.size.height)
-            decoder.setTargetSampleSize(((longest - 1) / 2000 + 1).coerceAtLeast(1))
-        }
-    }
-    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-    options.inSampleSize = ((maxOf(options.outWidth, options.outHeight) - 1) / 2000 + 1).coerceAtLeast(1)
-    options.inJustDecodeBounds = false
-    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        ?: error("Couldn’t open this photo.")
 }
 
 @Composable

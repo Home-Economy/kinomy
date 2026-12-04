@@ -1,5 +1,11 @@
 package com.jiayangchen.kinomy
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -126,5 +133,37 @@ internal fun FeatureRow(title: String, subtitle: String? = null, trailing: @Comp
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         trailing?.invoke()
+    }
+}
+
+/** Decodes a picked or captured photo, sampled down so its longest side is about 2000px. */
+internal fun readPhoto(context: Context, uri: Uri): Bitmap {
+    val resolver = context.contentResolver
+    if (Build.VERSION.SDK_INT >= 28) {
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val longest = maxOf(info.size.width, info.size.height)
+            decoder.setTargetSampleSize(((longest - 1) / 2000 + 1).coerceAtLeast(1))
+        }
+    }
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    options.inSampleSize = ((maxOf(options.outWidth, options.outHeight) - 1) / 2000 + 1).coerceAtLeast(1)
+    options.inJustDecodeBounds = false
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        ?: error("Couldn’t open this photo.")
+}
+
+/** JPEG (quality 80) for upload, scaled so the longest side is at most [maxSide]. */
+internal fun Bitmap.uploadJpeg(maxSide: Int = 1200): ByteArray {
+    val longest = maxOf(width, height)
+    val scaled = if (longest > maxSide) {
+        val ratio = maxSide.toFloat() / longest
+        Bitmap.createScaledBitmap(this, (width * ratio).toInt().coerceAtLeast(1),
+            (height * ratio).toInt().coerceAtLeast(1), true)
+    } else this
+    return ByteArrayOutputStream().use {
+        check(scaled.compress(Bitmap.CompressFormat.JPEG, 80, it)) { "Couldn’t prepare this photo." }
+        it.toByteArray()
     }
 }

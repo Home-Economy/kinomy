@@ -85,6 +85,17 @@ class ApiClient {
     private fun photoPath(familyId: String, occurrenceId: String) =
         "/api/families/$familyId/chore-occurrences/$occurrenceId/photo"
 
+    suspend fun uploadItemPhoto(familyId: String, jpeg: ByteArray): String {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("photo", "item", jpeg.toRequestBody("image/jpeg".toMediaType()))
+            .build()
+        val data = request("/api/families/$familyId/store-items/photo", "POST", body)
+        return wireJson.decodeFromString<PhotoUploaded>(data.decodeToString()).photoPath
+    }
+
+    suspend fun itemPhoto(familyId: String, itemId: String): ByteArray =
+        request("/api/families/$familyId/store-items/$itemId/photo", "GET")
+
     internal suspend fun realtimeRequest(): Request =
         authorized("/realtime", true).build()
 
@@ -201,6 +212,24 @@ class ApiError(
             "parent_invite" -> "That code is for a parent. Create your account first, then you'll join."
             "invalid_name" -> "Enter your name (up to 40 characters)."
             "login_failed" -> "Couldn't sign in. Try again."
+            "not_kid" -> "Only kids can buy from the store."
+            "item_not_found" -> "That item isn't in the store anymore."
+            "out_of_stock" -> "Sold out" + (detail?.let { " ($it)." } ?: ".")
+            "price_changed" -> "The price just changed. Take another look."
+            "code_invalid" -> "That pay code expired. Ask for a new one."
+            "code_used" -> "That pay code was already used."
+            "card_not_found" -> "This card isn't set up."
+            "card_frozen" -> "This card is frozen."
+            "card_in_use" -> "That card is already set up."
+            "over_card_limit" -> detail ?: "That's over this card's limit."
+            "request_closed" -> "This request is closed."
+            "request_expired" -> "This request expired."
+            "sale_not_found" -> "Couldn't find that sale."
+            "sale_not_pending" -> "That order was already handled."
+            "sale_not_paid" -> "That sale wasn't paid."
+            "already_refunded" -> "Already refunded."
+            "kids_only" -> "Only kids can do that."
+            "unsupported_image" -> "Use a JPEG, PNG or WebP photo."
             else -> detail ?: "Something went wrong."
         }
 }

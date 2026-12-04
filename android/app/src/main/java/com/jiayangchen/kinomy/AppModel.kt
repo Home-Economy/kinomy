@@ -56,6 +56,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         private set
     var pendingKidLogin by mutableStateOf<String?>(null)
         private set
+    /** Bumped after every realtime event for this family, so open store screens refetch. */
+    var version by mutableStateOf(0)
+        private set
 
     fun receiveLink(link: KinomyLink) {
         when (link) {
@@ -227,7 +230,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 try {
                     realtime.events().collect { event ->
                         retry = 1_000L
-                        if (event.familyId == familyId) refresh()
+                        if (event.familyId == familyId) {
+                            refresh()
+                            version++
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
