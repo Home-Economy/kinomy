@@ -126,24 +126,48 @@ LANGUAGE sql SECURITY DEFINER AS $$
   ON CONFLICT (feed) DO UPDATE SET through = excluded.through
 $$;
 
--- Runs a service function as kinomy_service, restoring the caller after.
-CREATE OR REPLACE FUNCTION tests.as_service(p_sql text) RETURNS jsonb
+-- Runs a statement as kinomy_service (the market service's role), then
+-- restores the caller's role and claims.
+CREATE OR REPLACE FUNCTION tests.as_service(p_sql text) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_role text := current_user;
   v_claims text := current_setting('request.jwt.claims', true);
-  r jsonb;
 BEGIN
   EXECUTE 'RESET ROLE';
   EXECUTE 'SET LOCAL ROLE kinomy_service';
-  EXECUTE p_sql INTO r;
+  EXECUTE p_sql;
   EXECUTE 'RESET ROLE';
   IF v_role IN ('kinomy_user', 'kinomy_service') THEN
     PERFORM set_config('request.jwt.claims', coalesce(v_claims, ''), true);
     EXECUTE format('SET LOCAL ROLE %I', v_role);
   END IF;
-  RETURN r;
 END $$;
+
+-- Places an order as the current user (a kid with PIN 1234) and keeps the
+-- result under p_key.
+CREATE OR REPLACE FUNCTION tests.place(
+  p_key text, p_family_key text, p_symbol text, p_side text, p_type text, p_amount bigint,
+  p_qty text, p_limit text DEFAULT NULL, p_stop text DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE sql AS $$
+  SELECT tests.put(p_key, tests.ok(api.place_order(tests.fam(p_family_key), p_symbol, p_side, p_type, p_amount,
+    p_qty, p_limit, p_stop, '1234', tests.key())))
+$$;
+
+-- The order row behind a fixture placed with tests.place.
+CREATE OR REPLACE FUNCTION tests.ord(p_key text) RETURNS public.orders
+LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT * FROM public.orders WHERE id = (SELECT (v -> 'order' ->> 'id')::uuid FROM tests.fx WHERE k = p_key)
+$$;
+
+-- The net amount an order's fill transaction moved on one account type.
+CREATE OR REPLACE FUNCTION tests.leg(p_key text, p_type public.account_type) RETURNS bigint
+LANGUAGE sql SECURITY DEFINER AS $$
+  SELECT coalesce(sum(e.amount_cents), 0)::bigint
+  FROM public.entries e JOIN public.accounts a ON a.id = e.account_id
+  WHERE e.transaction_id = (tests.ord(p_key)).transaction_id AND a.type = p_type
+$$;
 
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tests TO kinomy_user, kinomy_service;
 
