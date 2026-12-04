@@ -159,7 +159,7 @@ private fun KinomyRoot(app: AppModel) {
                 else -> when (tab) {
                     Tab.HOME -> WalletScreen(app, openAlerts = { alerts = true })
                     Tab.CHORES -> ChoresScreen(app)
-                    Tab.STORE -> ComingSoon("Store", "Spend at the family store. Coming soon.")
+                    Tab.STORE -> if (app.isParent) ComingSoon("Store", "Spend at the family store. Coming soon.") else ShopScreen(app)
                     Tab.INVEST -> ComingSoon("Invest", "Buy pretend shares of real companies. Coming soon.")
                     Tab.ME -> MeScreen(app)
                 }
