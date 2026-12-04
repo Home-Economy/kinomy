@@ -159,3 +159,33 @@ register" section of `docs/decisions.md`. Mirror `ios/Kinomy/Features/Store/` (a
   read `tag.id` as uppercase hex, and send it as `card_uid`. Add cards the same way (Store → Cards → Add).
   Hide NFC when the device has no reader or `store.has_cards` is false.
 - Idempotency: a new key per scan, tap or request; reuse it only for a retry of the same attempt.
+
+---
+
+## Project 3 addendum: investing
+
+Read the [trading design](superpowers/specs/2026-12-03-trading-design.md) and the trading section of
+[decisions.md](decisions.md). Mirror the kid screens in `ios/Kinomy/Features/Invest/` and the parent controls
+in `ios/Kinomy/Features/Parent/KidInvestingView.swift`.
+
+- **Kid Invest tab.** Show portfolio value and history with scrubbing, buying power, holdings, watchlist,
+  symbol search and details, the order ticket, open and finished orders, and the family leaderboard.
+  Show the investing summary on Home and trade, margin-call and close-out labels in Activity.
+- **Order ticket.** Support dollars or quantity where the instrument and side allow it. Review the order,
+  ask for the PIN, and show “Filling…” while the order is open. Keep one idempotency key per order attempt
+  and reuse it for retries. Allow canceling an open order without a PIN.
+- **Parent flow.** Show the family leaderboard and a per-kid view with portfolio, orders, trading and shorting
+  switches, and the investing-cap slider.
+- **RPCs.** Use `market_status`, `market_search`, `instrument`, `portfolio`, `kid_portfolio`,
+  `portfolio_history`, `watchlist`, `set_watchlist`, `place_order`, `cancel_order`, `orders`,
+  `leaderboard` and `set_trading_controls`. Read the parameter lists in
+  [rpc.js](../server/src/routes/rpc.js) and the Swift API client. Pass integer cents for money and decimal
+  strings for quantities and limit/stop prices. Decode decimal price and quantity fields without binary
+  floating-point conversion for order submission. Chart values can convert at the rendering boundary.
+- **Charts.** Use Vico or Compose Canvas for the scrub charts. Request `GET /api/market/bars` with
+  `family_id`, `symbol` and `range` (1D, 1W, 1M, 3M, 1Y, 5Y or ALL). Bars use Unix seconds in `t`
+  and decimal OHLCV fields. Use `GET /api/market/quote` with `family_id` and `symbol` for stock quote refresh.
+- **Realtime.** Send `{"type":"subscribe","family_id":"<uuid>","symbols":["BTC-USD"]}` on the existing
+  authenticated socket. Handle price messages with `symbol`, `price`, `time` and `prev_close`. Send
+  `unsubscribe` when a symbol is no longer shown and restore active subscriptions on reconnect. The socket
+  accepts up to 50 symbols. Refetch affected order and portfolio views on family order or transaction events.

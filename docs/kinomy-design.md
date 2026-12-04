@@ -149,29 +149,25 @@ Detailed design: [superpowers/specs/2026-12-03-store-register-design.md](superpo
 - The web register supports QR codes and requests only, because browsers mostly can't read NFC.
 
 ### 7.2 Project 3: Trading (stocks + crypto)
-- **Stocks:** real companies and real prices (15-min delayed), fractional shares, and market / limit / stop orders. Market orders placed while the market is closed fill at the next open.
-- **Fair fills with delayed data (my call):** a teen could watch real-time prices elsewhere and trade against our 15-minute-old price. To prevent that, an order is **filled at the market price as of the moment it was placed**, settled once the delayed feed reaches that moment (about 15 minutes later). The UI shows the order as "Filling…" until then.
-- **Long and short.** There's no borrowing for longs (cash only). A short requires **collateral of 150%** of the position's value. If losses push collateral below a maintenance level (e.g., 120%), the position is **automatically bought back** (a margin call) so the kid never goes negative. There are no borrow fees in v1.
-- Corporate actions: **stock splits must be applied** to positions. Dividends are not in v1.
-- **Crypto:** real coins (e.g., BTC, ETH, SOL) with live prices, trading 24/7, fractional amounts, **long only, hold only** (no send/receive).
-- **Parent controls per kid:** trading on/off, shorting on/off, a cap on how much of the kid's money can be invested.
-- **Family leaderboard:** siblings ranked by portfolio return.
-- **Mobile UI:** Robinhood-style, with a big animated price chart (1D/1W/1M/1Y/All), green/red theme, a portfolio value chart, holdings, a watchlist, and a clean buy/sell flow.
 
-### 7.3 Project 4: Web
-- **Parent dashboard:** manage family members, chores, allowance, interest, the store, cards, and controls, and view all activity.
-- **Teen trading desk, Robinhood Legend style:** multi-chart layouts, indicators (moving averages, RSI, MACD, volume), drawing tools, watchlists, an order entry panel, positions and orders tables, and a dark pro look.
-- Charting: TradingView's **Advanced Charts** library has indicators and drawing tools built in but requires applying to TradingView for access. The fallback is their free **Lightweight Charts** plus indicators we compute ourselves. The builder should apply early.
+The [Project 3 trading design](superpowers/specs/2026-12-03-trading-design.md) supersedes the original
+trading outline. It covers Alpaca IEX stocks and ETFs, Coinbase crypto, fair fills, short margin, parent
+controls and the family leaderboard. For the native Android implementation, see the
+[Project 3 Android handoff](android-handoff.md#project-3-addendum-investing).
+
+### 7.3 Web
+
+The web app provides the parent dashboard and the Project 3 trading desk at `/invest`. The desk uses
+TradingView Lightweight Charts for candles and adds kinomy's indicators, drawing tools and multi-chart
+layouts. See the [trading screens in the Project 3 design](superpowers/specs/2026-12-03-trading-design.md#59-where-it-shows-up).
 
 ## 8. Left to the builder
 
-- Market data vendor (must allow displaying delayed quotes to app users) and crypto feed.
 - Database schema details, service boundaries, and the job runner.
-- Exact chart libraries on iPhone/Android.
-- The maintenance margin level, interest rounding, and how chore repetition handles time zones.
+- Exact chart library on Android.
 - Automated tests, especially around the ledger, which must have thorough tests (balances, concurrency, idempotency).
 
 ## 9. Open (not blocking Project 1)
 
 - ~~App name~~ (decided: kinomy)
-- **Business model** (free vs. a family subscription). This affects how much market-data cost is OK and whether in-app purchases are needed. It needs deciding before Project 3.
+- Business model after the initial free rollout to the owner’s family.

@@ -103,3 +103,64 @@ Design: [superpowers/specs/2026-12-03-store-register-design.md](superpowers/spec
 - API changes are additive (new `home` keys `to_hand_over_count` and `store_requests`), so the Android app keeps working.
 - Web register: `qr-scanner` (its worker runs from a `blob:` URL, already allowed by the CSP). The back button is
   trapped with a history entry because the app uses `<BrowserRouter>` (no `useBlocker`).
+
+## Trading (Project 3, 2026-12-03)
+
+See the [trading design](superpowers/specs/2026-12-03-trading-design.md) for order and ledger rules.
+
+**Owner decisions**
+
+- Keep kinomy free for now. Start with the owner's family, with the owner accepting the use of Alpaca's free
+  feed for that family. Stocks require an operator to enable them per family.
+- Make US-listed stocks and ETFs searchable, including leveraged and inverse ETFs. Allocate the limited stock
+  stream slots to open orders, shorts, longs and watchlists, then fill unused slots with popular symbols.
+- Use TradingView Lightweight Charts on the web with kinomy's own indicators and drawing tools.
+- Hold short-sale proceeds and require 50% cash margin for 150% initial coverage. Buy back below 120% coverage.
+  The treasury absorbs any loss beyond the kid's margin.
+- Keep trading rules and money movement in Postgres. Use pgTAP ledger tests and native Node concurrency tests.
+
+**Design decisions**
+
+- Use Alpaca IEX and Coinbase Exchange, with a separate single-instance market service. Crypto is long-only
+  and trades around the clock. Stocks trade during the regular session. The stock catalog excludes OTC.
+  Coinbase streams held, watched, ordered and popular products. Stock quotes can refresh by REST when viewed.
+- Keep long cost basis and short margin in the Investing ledger account and quantities in positions. Trade
+  directly from Cash. Round buy costs up and sale proceeds down. Reserve buying power in open orders.
+- Support market, limit and stop orders with a PIN and idempotency key on placement. Cancellation needs no PIN.
+  Dollar orders start at $1 and shorts use whole shares. Limit and stop orders expire after 30 days.
+  Orders fill in full. Market fills wait for the feed to reach placement time and use the last trade within
+  15 seconds, or the first trade afterward. Closed-session stock market orders wait for the open.
+- Default trading on, shorting off and the investing cap to 50%. Price movement alone does not trigger cap
+  enforcement. Trading or stock access can be switched to sell-only. A frozen wallet blocks new orders.
+  Process splits, delistings and kid removals in the database. Dividends and borrow fees are outside v1.
+- Rank siblings by time-weighted return. Portfolio snapshots support the iPhone chart. Use Swift Charts,
+  Cobalt gain/loss colors and trade activity labels. The web desk saves drawings by user and symbol and layouts
+  by user. The realtime socket relays prices at about one update per second per symbol.
+
+**Implementation decisions**
+
+- Clamp the equity of each short at zero for portfolio values, consistent with the treasury absorbing excess
+  losses. Check wallet freeze at placement and subtract shares promised by open sell/cover orders. With stocks
+  disabled, a kid with a holding can still see its detail and watchlist row and exit the position.
+- Roll previous close on a new trading day's first observed trade, using New York dates for stocks and UTC
+  for crypto. This uses the previous day's last observed trade. Dispatch fills by side so the shorts migration
+  replaces only short, cover and margin functions. Keep ticks for two days, so an unprocessed crossing older
+  than the retention window may be missed. Splits also rescale pre-split quote values.
+- Use decimal strings for prices and change percentages. Include integer return basis points and an investing
+  indicator in the leaderboard, plus trading status in the kid's Home summary.
+- Keep orders and holdings in stream allocation after stock access is turned off. Read popularity ranks from
+  the database. Preserve vendor number text with the Node 22 JSON reviver. Infer the ETF display label by name.
+- Add a quote refresh route and order realtime events. Allow 96 KB request bodies for drawings capped at 64 KB.
+  Carry instrument kind on the internal price relay for stock access checks.
+- Reuse the web theme colors, FamilyProvider's socket and the Positions and Orders tables. Reference-count price
+  subscriptions and restore them on reconnect. Draw all shapes in one chart primitive. Store drawing times in
+  Unix seconds and interpolate across logical bar indexes, extrapolating beyond the last bar.
+- Show Invest in both roles. Parents land on the leaderboard and open a kid's investing view from there.
+  Web History shows finished orders. The portfolio value chart is on iPhone. Refresh a placed order on realtime
+  events so the result can move past “Filling…” after it leaves Open Orders. Keep four panel settings in the
+  saved layout even when fewer are shown and validate the layout when loading it.
+- Keep cents in Swift Int to match Money.format. Use the iOS decimal keypad for order sizes. Accept decimal
+  strings and JSON numbers in the Swift decoder and keep quote timestamps as strings.
+- In the written ledger coverage, use an affordable fractional quantity for order expiry, separate symbols
+  and crossing orders for fills within a fixed pgTAP transaction timestamp, and assert per-scenario short
+  ledger deltas because those scenarios share one kid.
