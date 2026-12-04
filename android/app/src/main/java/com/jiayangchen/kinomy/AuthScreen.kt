@@ -47,6 +47,7 @@ fun AuthScreen(app: AppModel) {
                         setupToken = link.value
                     }
                     is KinomyLink.KidLogin -> flow.signInKid(link.value)
+                    is KinomyLink.PayCode -> scanError = "That's not a kinomy code."
                     null -> {
                         if (!KinomyLink.isCode(raw)) {
                             scanError = "That's not a kinomy code."

@@ -107,7 +107,7 @@ private fun KinomyRoot(app: AppModel) {
         app.phase in setOf(AppModel.Phase.NEEDS_FAMILY, AppModel.Phase.READY, AppModel.Phase.NEEDS_PIN)
     var tab by rememberSaveable(sessionId) { mutableStateOf(Tab.HOME) }
     var alerts by rememberSaveable(sessionId, app.familyId) { mutableStateOf(false) }
-    val showTabs = ready && !join && !alerts && !app.showAccount && app.payCode == null
+    val showTabs = ready && !join && !alerts && !app.showAccount && app.payCode == null && app.register == null
 
     Scaffold(
         containerColor = Cobalt.Background,
@@ -161,13 +161,14 @@ private fun KinomyRoot(app: AppModel) {
                 }
                 app.phase == AppModel.Phase.NEEDS_FAMILY -> FamilyStart(app)
                 app.phase == AppModel.Phase.NEEDS_PIN -> key(app.familyId) { SetPinScreen(app) }
+                app.register != null -> RegisterScreen(app)
                 app.payCode != null -> PayCodeScreen(app)
                 alerts -> AlertsScreen(app, back = { alerts = false })
                 app.showAccount -> AccountScreen(app)
                 else -> when (tab) {
                     Tab.HOME -> WalletScreen(app, openAlerts = { alerts = true })
                     Tab.CHORES -> ChoresScreen(app)
-                    Tab.STORE -> if (app.isParent) ParentStoreScreen(app, openRegister = {}) else ShopScreen(app)
+                    Tab.STORE -> if (app.isParent) ParentStoreScreen(app, openRegister = app::openRegister) else ShopScreen(app)
                     Tab.INVEST -> ComingSoon("Invest", "Buy pretend shares of real companies. Coming soon.")
                     Tab.ME -> MeScreen(app)
                 }

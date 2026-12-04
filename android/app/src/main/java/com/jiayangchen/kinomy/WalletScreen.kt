@@ -378,7 +378,7 @@ private fun MoneyEntry(app: AppModel, mode: MoneyMode, close: () -> Unit, comple
 }
 
 @Composable
-private fun AmountPad(amount: String, change: (String) -> Unit) {
+internal fun AmountPad(amount: String, change: (String) -> Unit) {
     val haptics = LocalHapticFeedback.current
     listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf(".", "0", "⌫")).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -52,6 +52,8 @@ sealed interface KinomyLink {
 
     data class Invite(override val value: String) : KinomyLink
     data class KidLogin(override val value: String) : KinomyLink
+    /** A kid's register pay code. Only the register reads it; it isn't an app link. */
+    data class PayCode(override val value: String) : KinomyLink
 
     companion object {
         private val code = Regex("[A-Za-z0-9_-]{16,64}")
@@ -68,6 +70,7 @@ sealed interface KinomyLink {
             return when (endpoint) {
                 "join" -> uri.getQueryParameter("token")?.takeIf(::isCode)?.let(::Invite)
                 "kid-login" -> uri.getQueryParameter("code")?.takeIf(::isCode)?.let(::KidLogin)
+                "pay" -> uri.getQueryParameter("code")?.takeIf(::isCode)?.let(::PayCode)
                 else -> null
             }
         }

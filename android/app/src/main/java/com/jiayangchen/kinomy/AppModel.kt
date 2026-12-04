@@ -79,6 +79,18 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         payCode = null
     }
 
+    /** The open register. Lives here so rotation keeps it locked, with its cart and checkout. */
+    var register by mutableStateOf<RegisterSession?>(null)
+        private set
+
+    fun openRegister() {
+        if (register == null) register = RegisterSession()
+    }
+
+    fun closeRegister() {
+        register = null
+    }
+
     fun receiveLink(link: KinomyLink) {
         when (link) {
             is KinomyLink.Invite -> {
@@ -90,6 +102,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             is KinomyLink.KidLogin -> {
                 if (Clerk.session == null) pendingKidLogin = link.value
             }
+            // Pay codes are only scanned at the register.
+            is KinomyLink.PayCode -> Unit
         }
     }
 
@@ -180,6 +194,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             activity = emptyList()
             activityHasMore = false
             payCode = null
+            register = null
         }
         familyId = id
         prefs.edit().putString("family", id).apply()
@@ -283,6 +298,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         activity = emptyList()
         activityHasMore = false
         payCode = null
+        register = null
         phase = Phase.LOADING
         showJoin = pendingInvite != null
         showAccount = false
