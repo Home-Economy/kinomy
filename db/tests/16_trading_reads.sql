@@ -1,6 +1,6 @@
 -- Trading reads: search, portfolio, leaderboard, home, drawings, market service helpers.
 BEGIN;
-SELECT plan(18);
+SELECT plan(21);
 SELECT tests.standard_family();
 UPDATE memberships SET investing_cap_pct = 100 WHERE id IN (tests.id('kim'), tests.id('kai'));
 SELECT tests.instrument(s) FROM unnest(ARRAY['AAPL','APLE','PV','LB1','LB2']) s;
@@ -74,6 +74,16 @@ SELECT tests.act_as('u_kai');
 SELECT is(jsonb_array_length(api.drawings('PV') -> 'drawings'), 0, 'drawings are per user');
 SELECT throws_ok($$ SELECT api.save_drawings('PV', jsonb_build_array(repeat('x', 70000))) $$, 'P0001', 'invalid_input',
   'drawings are size-capped');
+
+-- Market service: stream slots ------------------------------------------------------------------------------
+SELECT tests.standard_family('b_');
+SELECT tests.act_as_admin();
+INSERT INTO watchlists (membership_id, instrument_id, sort_order)
+SELECT tests.id('b_kim'), id, 1 FROM instruments WHERE symbol IN ('AAPL', 'BTC-USD');
+SELECT is((SELECT priority FROM service.stream_wanted() WHERE symbol = 'PV'), 1, 'open orders come first');
+SELECT is((SELECT priority FROM service.stream_wanted() WHERE symbol = 'BTC-USD'), 4, 'watched crypto streams');
+SELECT is((SELECT count(*)::int FROM service.stream_wanted() WHERE symbol = 'AAPL'), 0,
+  'stocks watched in a family without stocks do not');
 
 SELECT * FROM finish();
 ROLLBACK;
