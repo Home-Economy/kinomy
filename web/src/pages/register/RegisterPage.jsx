@@ -18,7 +18,7 @@ import Keypad from './Keypad.jsx';
  */
 export default function RegisterPage() {
   const { familyId, home } = useFamily();
-  const { data, error } = useStore();
+  const { data, error, reload } = useStore();
   const askPin = usePin();
   const navigate = useNavigate();
   const [mode, setMode] = useState('items');
@@ -48,7 +48,7 @@ export default function RegisterPage() {
   }
 
   const panel = checkout ? (
-    <Checkout args={args} onBack={() => setCheckout(false)} onPaid={reset} />
+    <Checkout args={args} onBack={() => setCheckout(false)} onPaid={reset} onStale={reload} />
   ) : (
     <CartPanel cart={cart} dispatch={dispatch} mode={mode} total={total} onCharge={() => { setCheckout(true); setCartOpen(true); }} />
   );
@@ -61,7 +61,7 @@ export default function RegisterPage() {
           <span className="truncate text-[15px] text-muted">{home.family.name}</span>
         </div>
         <div className="flex items-center gap-3">
-          <div className="w-52"><Segmented label="Mode" value={mode} onChange={(m) => { setMode(m); setCheckout(false); }} options={[['items', 'Items'], ['keypad', 'Keypad']]} /></div>
+          <div className="w-52"><Segmented label="Mode" value={mode} onChange={(m) => { if (!checkout) setMode(m); }} options={[['items', 'Items'], ['keypad', 'Keypad']]} /></div>
           <IconButton label="Close register" onClick={close}><Lock className="size-5" /></IconButton>
         </div>
       </header>
@@ -80,7 +80,7 @@ export default function RegisterPage() {
                     return (
                       <li key={item.item_id}>
                         <ItemTile familyId={familyId} item={{ ...item, stock: left }} badge={inCart}
-                          onClick={() => { dispatch({ type: 'add', item }); setCheckout(false); }} />
+                          onClick={() => { if (!checkout) dispatch({ type: 'add', item }); }} />
                       </li>
                     );
                   })}

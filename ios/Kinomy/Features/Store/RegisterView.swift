@@ -34,7 +34,8 @@ struct RegisterView: View {
     .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     .interactiveDismissDisabled()
     .sheet(item: $checkout) { c in
-      CheckoutView(args: c.args, total: c.total, canTap: NFCReader.isAvailable && (store.data?.hasCards ?? false)) {
+      CheckoutView(args: c.args, total: c.total, canTap: NFCReader.isAvailable && (store.data?.hasCards ?? false),
+                   onStale: { Task { await store.load(app) } }) {
         checkout = nil
         cart.clear()
         amountText = "0"
@@ -171,6 +172,7 @@ private struct CheckoutView: View {
   let args: [String: Any?]
   let total: Int
   let canTap: Bool
+  let onStale: () -> Void
   let onPaid: () -> Void
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
@@ -178,6 +180,9 @@ private struct CheckoutView: View {
   @State private var sale: StoreSale?
   @State private var error: String?
   @State private var scanning = false
+  /// One key for this whole checkout: a retry after a lost response (another
+  /// tap, scan or request) replays the first charge instead of charging twice.
+  /// A failed attempt rolls back on the server, so the key stays usable.
   @State private var key = APIClient.newIdempotencyKey()
   @State private var reader = NFCReader()
 
@@ -221,6 +226,12 @@ private struct CheckoutView: View {
       } onCancel: { scanning = false }
     }
     .task(id: app.version) { await checkRequest() }
+    .task(id: sale?.expiresAt) {
+      // Check again just after a request expires (the server marks it on read).
+      guard step == .waiting, let expires = sale?.expiresAt else { return }
+      try? await Task.sleep(for: .seconds(max(1, expires.timeIntervalSinceNow + 1)))
+      if !Task.isCancelled { await checkRequest() }
+    }
     .task(id: step) {
       // Paid: show the receipt, then start the next sale.
       guard step == .paid else { return }
@@ -236,11 +247,11 @@ private struct CheckoutView: View {
       if canTap {
         AsyncPillButton(title: "Tap a card") { await tapCard() }
       }
-      Button { error = nil; key = APIClient.newIdempotencyKey(); scanning = true } label: {
+      Button { error = nil; scanning = true } label: {
         Label("Scan pay code", systemImage: "qrcode.viewfinder")
       }
       .buttonStyle(canTap ? .pillSecondary : .pill)
-      Button { error = nil; key = APIClient.newIdempotencyKey(); step = .pick } label: {
+      Button { error = nil; step = .pick } label: {
         Label("Send a request", systemImage: "paperplane.fill")
       }
       .buttonStyle(.pillSecondary)
@@ -291,6 +302,12 @@ private struct CheckoutView: View {
     return a
   }
 
+  private func failed(_ error: Error) {
+    self.error = errorMessage(error)
+    Haptics.error()
+    if let code = (error as? APIError)?.code, ["price_changed", "item_not_found", "out_of_stock"].contains(code) { onStale() }
+  }
+
   private func paid(_ s: StoreSale) {
     withAnimation(.snappy) { sale = s; step = .paid }
   }
@@ -298,7 +315,6 @@ private struct CheckoutView: View {
   private func tapCard() async {
     guard let familyId = app.selectedFamilyId else { return }
     error = nil
-    key = APIClient.newIdempotencyKey()
     do {
       let uid = try await reader.readUID(prompt: "Hold the card near the top of the iPhone. \(Money.format(total))")
       var a = cartArgs(familyId)
@@ -308,8 +324,7 @@ private struct CheckoutView: View {
     } catch let e where e.isNFCCancel {
       return
     } catch {
-      self.error = errorMessage(error)
-      Haptics.error()
+      failed(error)
     }
   }
 
@@ -321,8 +336,7 @@ private struct CheckoutView: View {
       let r: SaleResult = try await app.api.call("register_charge_code", a)
       paid(r.sale)
     } catch {
-      self.error = errorMessage(error)
-      Haptics.error()
+      failed(error)
     }
   }
 
@@ -335,8 +349,7 @@ private struct CheckoutView: View {
       let r: SaleResult = try await app.api.call("register_request", a)
       withAnimation(.snappy) { sale = r.sale; step = .waiting }
     } catch {
-      self.error = errorMessage(error)
-      Haptics.error()
+      failed(error)
     }
   }
 
@@ -360,8 +373,17 @@ private struct CheckoutView: View {
     case .choose: dismiss()
     case .pick: step = .choose
     case .waiting:
+      // Cancel can lose a race with the kid paying: then show the receipt.
       if let s = sale, let familyId = app.selectedFamilyId {
-        try? await app.api.run("cancel_store_request", ["family_id": familyId, "sale_id": s.saleId])
+        do {
+          try await app.api.run("cancel_store_request", ["family_id": familyId, "sale_id": s.saleId])
+        } catch {
+          if let r: SaleResult = try? await app.api.call("store_sale", ["family_id": familyId, "sale_id": s.saleId]),
+             r.sale.status == .handedOver {
+            paid(r.sale)
+            return
+          }
+        }
       }
       sale = nil
       step = .choose

@@ -49,6 +49,8 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
         family_id: familyId, item_id: item?.item_id ?? null, name,
         emoji: art === 'emoji' ? emoji : null, photo_path: art === 'photo' ? photoPath : null,
         price_cents: cents, stock: stock === '' ? null : Number(stock), kid_can_buy: kidCanBuy,
+        // What the editor showed: stock only changes if the parent changed it.
+        expected_stock: item ? item.stock : null,
       });
       onSaved();
     });

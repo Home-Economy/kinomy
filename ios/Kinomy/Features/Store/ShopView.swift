@@ -62,7 +62,7 @@ struct ShopView: View {
 
 /// Buy one item: charged now, a parent hands it over.
 struct BuySheet: View {
-  let item: StoreItem
+  @State var item: StoreItem
   @Environment(AppModel.self) private var app
   @Environment(PinCoordinator.self) private var pins
   @Environment(\.dismiss) private var dismiss
@@ -154,6 +154,13 @@ struct BuySheet: View {
     } catch {
       self.error = errorMessage(error)
       Haptics.error()
+      // The item changed since the sheet opened: show it as it is now.
+      if let code = (error as? APIError)?.code, ["price_changed", "out_of_stock"].contains(code),
+         let snapshot: StoreSnapshot = try? await app.api.call("store", ["family_id": familyId]),
+         let fresh = snapshot.items.first(where: { $0.itemId == item.itemId }) {
+        item = fresh
+        quantity = min(quantity, max(1, min(10, fresh.stock ?? 10)))
+      }
     }
   }
 }

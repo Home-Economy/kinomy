@@ -124,6 +124,8 @@ struct ItemEditorView: View {
       "emoji": useEmoji ? (emoji.trimmed.isEmpty ? nil : emoji.trimmed) : nil,
       "photo_path": useEmoji ? nil : photoPath,
       "price_cents": priceCents, "stock": Int(stockText), "kid_can_buy": kidCanBuy,
+      // What the editor showed: stock only changes if the parent changed it.
+      "expected_stock": item?.stock,
     ])
     Haptics.success()
     dismiss()

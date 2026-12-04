@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Send, ScanLine } from 'lucide-react';
 import { Avatar, Button, ErrorText, Spinner } from '../../components/ui.jsx';
 import { newIdempotencyKey, rpc } from '../../lib/api.js';
@@ -9,19 +9,32 @@ import QrScanner from './QrScanner.jsx';
 
 /**
  * Taking payment for a cart: scan the kid's pay code, or send them a request
- * and wait. `args` are the register_* cart arguments. onPaid clears the cart.
+ * and wait. `args` are the register_* cart arguments. onPaid clears the cart;
+ * onStale reloads the store after a price or stock change.
  */
-export default function Checkout({ args, onBack, onPaid }) {
+export default function Checkout({ args, onBack, onPaid, onStale }) {
   const { familyId, home } = useFamily();
   const [step, setStep] = useState('choose'); // choose | scan | pick | waiting | paid
-  const [attempt, setAttempt] = useState(0); // a new idempotency key per scan or request
   const [sale, setSale] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const key = useMemo(() => newIdempotencyKey(), [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One key for this whole checkout: a retry after a lost response (another
+  // scan, tap or request) replays the first charge instead of charging twice.
+  // A failed attempt rolls back on the server, so the key stays usable.
+  const [key] = useState(newIdempotencyKey);
+  const pending = useRef(null); // a request still waiting for the kid
   const kids = home.members.filter((m) => m.role === 'kid');
 
-  const start = (next) => { setError(null); setAttempt((a) => a + 1); setStep(next); };
+  const start = (next) => { setError(null); setStep(next); };
+  const fail = (err) => {
+    setError(err);
+    if (['price_changed', 'item_not_found', 'out_of_stock'].includes(err?.code)) onStale?.();
+  };
+
+  // Leaving checkout (or the register) never leaves a request open behind it.
+  useEffect(() => () => {
+    if (pending.current) rpc('cancel_store_request', { family_id: familyId, sale_id: pending.current }).catch(() => {});
+  }, [familyId]);
 
   async function charge(code) {
     setBusy(true);
@@ -30,7 +43,7 @@ export default function Checkout({ args, onBack, onPaid }) {
       setSale(r.sale);
       setStep('paid');
     } catch (err) {
-      setError(err);
+      fail(err);
       setStep('choose');
     } finally {
       setBusy(false);
@@ -43,17 +56,41 @@ export default function Checkout({ args, onBack, onPaid }) {
     try {
       const r = await rpc('register_request', { family_id: familyId, kid_id: kid.membership_id, ...args, idempotency_key: key });
       setSale(r.sale);
+      pending.current = r.sale.sale_id;
       setStep('waiting');
     } catch (err) {
-      setError(err);
+      fail(err);
     } finally {
       setBusy(false);
     }
   }
 
+  // Cancel can lose a race with the kid paying: then show what happened.
   async function cancel() {
-    try { await rpc('cancel_store_request', { family_id: familyId, sale_id: sale.sale_id }); } catch { /* already resolved */ }
+    const id = sale.sale_id;
+    pending.current = null;
+    try {
+      await rpc('cancel_store_request', { family_id: familyId, sale_id: id });
+      setSale(null);
+      setStep('choose');
+    } catch {
+      const { sale: s } = await rpc('store_sale', { family_id: familyId, sale_id: id }).catch(() => ({ sale: null }));
+      if (s?.status === 'handed_over') return paidRequest(s);
+      setSale(null);
+      setStep('choose');
+    }
+  }
+
+  function paidRequest(s) {
+    pending.current = null;
+    setSale(s);
+    setStep('paid');
+  }
+
+  function closedRequest(s) {
+    pending.current = null;
     setSale(null);
+    setError({ code: `request_${s.status}`, detail: `${s.kid.display_name}'s request was ${s.status}.` });
     setStep('choose');
   }
 
@@ -109,9 +146,7 @@ export default function Checkout({ args, onBack, onPaid }) {
       )}
 
       {step === 'waiting' && sale && (
-        <RequestWait sale={sale} onPaid={(s) => { setSale(s); setStep('paid'); }}
-          onClosed={(s) => { setSale(null); setError({ code: `request_${s.status}`, detail: `${s.kid.display_name} ${s.status} the request.` }); setStep('choose'); }}
-          onCancel={cancel} />
+        <RequestWait sale={sale} onPaid={paidRequest} onClosed={closedRequest} onCancel={cancel} />
       )}
 
       {step === 'paid' && sale && (
@@ -126,6 +161,13 @@ export default function Checkout({ args, onBack, onPaid }) {
 /** "Waiting for Kim…" until the kid pays, declines, or the request expires. */
 function RequestWait({ sale, onPaid, onClosed, onCancel }) {
   const { familyId, version } = useFamily();
+  const [tick, setTick] = useState(0);
+  // Check again just after it expires (the server marks it expired on read).
+  useEffect(() => {
+    const ms = new Date(sale.expires_at).getTime() - Date.now() + 1000;
+    const t = setTimeout(() => setTick((n) => n + 1), Math.max(ms, 1000));
+    return () => clearTimeout(t);
+  }, [sale.expires_at]);
   useEffect(() => {
     let live = true;
     rpc('store_sale', { family_id: familyId, sale_id: sale.sale_id }).then(({ sale: s }) => {
@@ -134,7 +176,7 @@ function RequestWait({ sale, onPaid, onClosed, onCancel }) {
       else onClosed(s);
     }, () => {});
     return () => { live = false; };
-  }, [familyId, sale.sale_id, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [familyId, sale.sale_id, version, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex flex-col items-center gap-4 rounded-tile bg-surface p-8 text-center">

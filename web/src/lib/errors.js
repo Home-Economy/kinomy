@@ -49,6 +49,7 @@ const MESSAGES = {
   sale_not_paid: "That sale wasn't paid.",
   already_refunded: 'Already refunded.',
   photo_required: 'Pick a photo.',
+  idempotency_key_reused: 'That may have already gone through. Check before trying again.',
 };
 
 export class ApiError extends Error {

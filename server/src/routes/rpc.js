@@ -54,7 +54,7 @@ export const FUNCTIONS = {
   store: ['family_id'],
   store_sale: ['family_id', 'sale_id'],
   sales: ['family_id', 'kid_id', 'before_seq', 'limit'],
-  save_store_item: ['family_id', 'item_id', 'name', 'emoji', 'photo_path', 'price_cents', 'stock', 'kid_can_buy'],
+  save_store_item: ['family_id', 'item_id', 'name', 'emoji', 'photo_path', 'price_cents', 'stock', 'kid_can_buy', 'expected_stock'],
   reorder_store_items: ['family_id', 'item_ids'],
   archive_store_item: ['family_id', 'item_id'],
   buy_item: ['family_id', 'item_id', 'quantity', 'expected_price_cents', 'pin', 'idempotency_key'],

@@ -24,7 +24,10 @@ function wants(memberships, event) {
   if (event.type === 'notification') {
     return memberships.some((m) => m.membership_id === event.membership_id);
   }
-  if (event.type === 'transaction') {
+  if (event.type === 'store_item') {
+    return memberships.some((m) => m.family_id === event.family_id);
+  }
+  if (event.type === 'transaction' || event.type === 'store_sale') {
     return memberships.some((m) =>
       (m.role === 'parent' && m.family_id === event.family_id) || event.membership_ids?.includes(m.membership_id));
   }
