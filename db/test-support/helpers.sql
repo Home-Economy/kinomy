@@ -83,6 +83,68 @@ END $$;
 CREATE OR REPLACE FUNCTION tests.key() RETURNS text
 LANGUAGE sql AS $$ SELECT gen_random_uuid()::text $$;
 
+-- Trading -------------------------------------------------------------------------------
+
+-- A tradable instrument (created or reset), returning its id.
+CREATE OR REPLACE FUNCTION tests.instrument(
+  p_symbol text, p_kind public.instrument_kind DEFAULT 'stock', p_fractionable boolean DEFAULT true
+) RETURNS uuid
+LANGUAGE sql SECURITY DEFINER AS $$
+  INSERT INTO public.instruments (symbol, name, kind, exchange, fractionable, shortable, tradable, feed, vendor_symbol)
+  VALUES (p_symbol, p_symbol || ' Inc', p_kind, CASE WHEN p_kind = 'crypto' THEN 'COINBASE' ELSE 'NASDAQ' END,
+          p_fractionable, p_kind <> 'crypto', true, CASE WHEN p_kind = 'crypto' THEN 'coinbase' ELSE 'alpaca' END,
+          p_symbol)
+  ON CONFLICT (symbol) DO UPDATE SET kind = excluded.kind, fractionable = excluded.fractionable,
+    shortable = excluded.shortable, tradable = true, feed = excluded.feed
+  RETURNING id
+$$;
+
+-- One trade, ingested the way the market service does it (as kinomy_service).
+-- Restores the caller's role and claims afterwards.
+CREATE OR REPLACE FUNCTION tests.tick(p_symbol text, p_price numeric, p_at timestamptz) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_role text := current_user;
+  v_claims text := current_setting('request.jwt.claims', true);
+  r jsonb;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  EXECUTE 'SET LOCAL ROLE kinomy_service';
+  r := service.ingest_trades(p_symbol, ARRAY[p_price], ARRAY[p_at], ARRAY[1::numeric], 'stream');
+  EXECUTE 'RESET ROLE';
+  IF v_role IN ('kinomy_user', 'kinomy_service') THEN
+    PERFORM set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+    EXECUTE format('SET LOCAL ROLE %I', v_role);
+  END IF;
+  RETURN r;
+END $$;
+
+-- Sets a feed's watermark directly (without processing orders).
+CREATE OR REPLACE FUNCTION tests.feed_through(p_feed text, p_at timestamptz) RETURNS void
+LANGUAGE sql SECURITY DEFINER AS $$
+  INSERT INTO public.feed_watermarks (feed, through) VALUES (p_feed, p_at)
+  ON CONFLICT (feed) DO UPDATE SET through = excluded.through
+$$;
+
+-- Runs a service function as kinomy_service, restoring the caller after.
+CREATE OR REPLACE FUNCTION tests.as_service(p_sql text) RETURNS jsonb
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_role text := current_user;
+  v_claims text := current_setting('request.jwt.claims', true);
+  r jsonb;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  EXECUTE 'SET LOCAL ROLE kinomy_service';
+  EXECUTE p_sql INTO r;
+  EXECUTE 'RESET ROLE';
+  IF v_role IN ('kinomy_user', 'kinomy_service') THEN
+    PERFORM set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+    EXECUTE format('SET LOCAL ROLE %I', v_role);
+  END IF;
+  RETURN r;
+END $$;
+
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tests TO kinomy_user, kinomy_service;
 
 -- pgTAP's own functions must be callable while acting as kinomy_user.
