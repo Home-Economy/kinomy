@@ -8,6 +8,7 @@ import { storePhotosRouter } from './routes/storePhotos.js';
 import { adminRouter } from './routes/admin.js';
 import { webhooksRouter } from './routes/webhooks.js';
 import { kidLoginRouter } from './routes/kidLogin.js';
+import { marketRouter } from './routes/market.js';
 import { securityHeaders, webRouter } from './web.js';
 
 export function createApp() {
@@ -23,7 +24,8 @@ export function createApp() {
   // Kid QR sign-in: before Clerk auth (the kid has no session yet).
   app.use(kidLoginRouter);
 
-  app.use('/api', express.json({ limit: '32kb' }));
+  // 96kb: chart drawings may be up to 64 KB of JSON.
+  app.use('/api', express.json({ limit: '96kb' }));
   app.use('/api', authMiddleware(), requireUser);
   app.use('/api', rateLimit({
     windowMs: 60_000,
@@ -33,7 +35,7 @@ export function createApp() {
     keyGenerator: (req) => req.userId,
     message: { ok: false, error: 'rate_limited' },
   }));
-  app.use('/api', rpcRouter, photosRouter, storePhotosRouter, adminRouter);
+  app.use('/api', rpcRouter, marketRouter, photosRouter, storePhotosRouter, adminRouter);
 
   // The web app (when built): static files, and index.html for its routes.
   app.use(webRouter());

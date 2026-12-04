@@ -8,12 +8,32 @@
 //
 // Routing: a notification goes to its recipient's sockets; a transaction goes
 // to the members whose accounts it touched and to the family's parents.
+//
+// Prices: a client sends {"type":"subscribe","family_id":…,"symbols":[…]}
+// (or "unsubscribe"), at most 50 symbols per socket, and then receives
+// {type:"price", symbol, price, time, prev_close} (prices as decimal strings,
+// about once a second per symbol). Stock prices go only to members of a
+// family with stocks switched on.
 import { WebSocketServer } from 'ws';
-import { asService } from './db.js';
+import { asService, callApi } from './db.js';
 import { userIdFromToken } from './auth.js';
 import { events } from './events.js';
 
 const MEMBERSHIP_REFRESH_MS = 60_000;
+const MAX_SYMBOLS = 50;
+const SYMBOL = /^[A-Z0-9.\-]{1,20}$/;
+
+// family_id -> { stocks, expires }, so subscribing doesn't hit the database each time.
+const stocksCache = new Map();
+async function stocksEnabled(userId, familyId) {
+  const hit = stocksCache.get(familyId);
+  if (hit && hit.expires > Date.now()) return hit.stocks;
+  const status = await callApi(userId, 'market_status', { family_id: familyId });
+  const stocks = Boolean(status?.stocks_enabled);
+  stocksCache.set(familyId, { stocks, expires: Date.now() + 60_000 });
+  if (stocksCache.size > 10_000) stocksCache.clear();
+  return stocks;
+}
 
 async function loadMemberships(userId) {
   const { rows } = await asService((c) => c.query('SELECT * FROM service.membership_ids_for($1)', [userId]));
@@ -27,7 +47,7 @@ function wants(memberships, event) {
   if (event.type === 'store_item') {
     return memberships.some((m) => m.family_id === event.family_id);
   }
-  if (event.type === 'transaction' || event.type === 'store_sale') {
+  if (event.type === 'transaction' || event.type === 'store_sale' || event.type === 'order') {
     return memberships.some((m) =>
       (m.role === 'parent' && m.family_id === event.family_id) || event.membership_ids?.includes(m.membership_id));
   }
@@ -44,7 +64,7 @@ function bearer(req) {
 export function attachRealtime(server) {
   const wss = new WebSocketServer({
     noServer: true,
-    maxPayload: 1024,
+    maxPayload: 4096,
     // Echo only "kinomy", never the token.
     handleProtocols: (protocols) => (protocols.has('kinomy') ? 'kinomy' : false),
   });
@@ -67,10 +87,42 @@ export function attachRealtime(server) {
     };
     const timer = setInterval(refresh, MEMBERSHIP_REFRESH_MS);
 
+    // symbol -> whether this socket may get it if it's a stock.
+    const subs = new Map();
+
+    async function onSubscribe(msg) {
+      const symbols = Array.isArray(msg.symbols) ? msg.symbols.filter((s) => typeof s === 'string' && SYMBOL.test(s)) : [];
+      if (msg.type === 'unsubscribe') {
+        for (const s of symbols) subs.delete(s);
+        return;
+      }
+      if (!memberships.some((m) => m.family_id === msg.family_id)) return;
+      const stocks = await stocksEnabled(userId, msg.family_id).catch(() => false);
+      for (const s of symbols) {
+        if (subs.size >= MAX_SYMBOLS && !subs.has(s)) break;
+        subs.set(s, stocks || subs.get(s) === true);
+      }
+    }
+
     // After joining a family, the app sends "refresh" to start getting its events.
     ws.on('message', (data) => {
-      if (data.toString() === 'refresh') refresh();
+      const text = data.toString();
+      if (text === 'refresh') return refresh();
+      let msg;
+      try {
+        msg = JSON.parse(text);
+      } catch {
+        return;
+      }
+      if (msg?.type === 'subscribe' || msg?.type === 'unsubscribe') onSubscribe(msg).catch(() => {});
     });
+
+    const onPrice = (p) => {
+      if (ws.readyState !== ws.OPEN || !subs.has(p.s)) return;
+      if (p.k !== 'crypto' && !subs.get(p.s)) return;
+      ws.send(JSON.stringify({ type: 'price', symbol: p.s, price: p.p, time: p.t, prev_close: p.pc }));
+    };
+    events.on('price', onPrice);
 
     const onEvent = (event) => {
       if (ws.readyState === ws.OPEN && wants(memberships, event)) {
@@ -92,6 +144,7 @@ export function attachRealtime(server) {
       clearInterval(timer);
       clearInterval(ping);
       events.off('event', onEvent);
+      events.off('price', onPrice);
     });
   });
 

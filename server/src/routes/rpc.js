@@ -71,7 +71,34 @@ export const FUNCTIONS = {
   update_store_card: ['family_id', 'card_id', 'per_tap_cap_cents', 'frozen'],
   remove_store_card: ['family_id', 'card_id'],
   verify_pin: ['family_id', 'pin'],
+  // Trading (prices and quantities are decimal strings, money is cents)
+  market_status: ['family_id'],
+  market_search: ['family_id', 'query'],
+  instrument: ['family_id', 'symbol'],
+  place_order: ['family_id', 'symbol', 'side', 'type', 'amount_cents', 'quantity', 'limit_price', 'stop_price', 'pin', 'idempotency_key'],
+  cancel_order: ['family_id', 'order_id'],
+  orders: ['family_id', 'kid_id', 'status', 'before_seq', 'limit'],
+  portfolio: ['family_id'],
+  kid_portfolio: ['family_id', 'kid_id'],
+  portfolio_history: ['family_id', 'kid_id', 'range'],
+  watchlist: ['family_id'],
+  set_watchlist: ['family_id', 'symbols'],
+  leaderboard: ['family_id', 'period'],
+  set_trading_controls: ['family_id', 'kid_id', 'trading_enabled', 'shorting_enabled', 'investing_cap_pct'],
+  drawings: ['symbol'],
+  save_drawings: ['symbol', 'drawings'],
+  desk_layout: [],
+  save_desk_layout: ['layout'],
 };
+
+// Arguments that carry a JSON document (chart drawings, desk layout), passed
+// to Postgres as jsonb and size-checked there too.
+const OBJECT_ARGS = new Set(['drawings', 'layout']);
+const MAX_OBJECT_BYTES = 64 * 1024;
+
+function isJsonDocument(value) {
+  return value !== null && typeof value === 'object' && JSON.stringify(value).length <= MAX_OBJECT_BYTES;
+}
 
 const SCALAR = new Set(['string', 'number', 'boolean']);
 
@@ -93,6 +120,11 @@ rpcRouter.post('/rpc/:fn', async (req, res, next) => {
     const args = Object.fromEntries(allowed.map((k) => [k, null]));
     for (const [key, value] of Object.entries(body)) {
       if (!allowed.includes(key)) throw new HttpError(400, 'unknown_argument', key);
+      if (OBJECT_ARGS.has(key)) {
+        if (value !== null && !isJsonDocument(value)) throw new HttpError(400, 'invalid_input', key);
+        args[key] = value === null ? null : JSON.stringify(value);
+        continue;
+      }
       const ok = value === null || SCALAR.has(typeof value) || isFlatArray(value);
       if (!ok) throw new HttpError(400, 'invalid_input', key);
       args[key] = value;

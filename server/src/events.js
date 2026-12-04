@@ -1,6 +1,7 @@
 // One Postgres LISTEN connection for the whole process. The database emits
 // on channel kinomy_events (only after commit) for every transaction and
-// notification; realtime sockets and the push worker subscribe here.
+// notification; realtime sockets and the push worker subscribe here. The
+// market service relays prices on kinomy_prices (emitted here as 'price').
 import { EventEmitter } from 'node:events';
 import pg from 'pg';
 
@@ -16,6 +17,10 @@ async function connect() {
   });
   client.on('notification', (msg) => {
     try {
+      if (msg.channel === 'kinomy_prices') {
+        events.emit('price', JSON.parse(msg.payload));
+        return;
+      }
       events.emit('event', JSON.parse(msg.payload));
     } catch (err) {
       console.error('bad event payload', err.message);
@@ -27,6 +32,7 @@ async function connect() {
   });
   await client.connect();
   await client.query('LISTEN kinomy_events');
+  await client.query('LISTEN kinomy_prices');
   events.emit('connected');
 }
 

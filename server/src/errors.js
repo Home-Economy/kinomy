@@ -51,6 +51,25 @@ const STATUS = {
   price_changed: 409,
   card_frozen: 422,
   over_card_limit: 422,
+  // Trading
+  kid_only: 403,
+  kid_required: 400,
+  instrument_not_found: 404,
+  order_not_found: 404,
+  order_not_open: 409,
+  stocks_disabled: 403,
+  trading_disabled: 403,
+  shorting_disabled: 403,
+  not_tradable: 409,
+  not_fractionable: 400,
+  crypto_long_only: 400,
+  invalid_order: 400,
+  below_minimum: 400,
+  whole_shares_only: 400,
+  insufficient_position: 422,
+  has_long_position: 409,
+  has_short_position: 409,
+  over_investing_cap: 422,
 };
 
 export class HttpError extends Error {
