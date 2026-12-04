@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { NavLink } from 'react-router';
-import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, ShoppingBag, Users } from 'lucide-react';
+import { NavLink, useLocation } from 'react-router';
+import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, ShoppingBag, TrendingUp, Users } from 'lucide-react';
 import { useFamily } from '../state/FamilyProvider.jsx';
 import { Avatar } from './ui.jsx';
 import { Wordmark } from '../pages/auth/AuthLayout.jsx';
@@ -11,6 +11,8 @@ export default function Shell({ children }) {
   const { isParent, home } = useFamily();
   const [adding, setAdding] = useState(false);
   const unread = home?.unread_notifications ?? 0;
+  // The trading desk uses the whole width on wide screens.
+  const wide = useLocation().pathname === '/invest';
 
   if (adding) return <FamilyStart onCancel={() => setAdding(false)} />;
 
@@ -18,6 +20,7 @@ export default function Shell({ children }) {
     { to: '/', label: 'Home', icon: House, end: true },
     { to: '/chores', label: 'Chores', icon: ClipboardCheck },
     { to: '/store', label: 'Store', icon: ShoppingBag, badge: isParent ? home?.to_hand_over_count ?? 0 : 0 },
+    { to: '/invest', label: 'Invest', icon: TrendingUp },
     ...(isParent ? [{ to: '/kids', label: 'Kids', icon: Users }] : []),
     { to: '/notifications', label: 'Alerts', icon: Bell, badge: unread },
     { to: '/settings', label: 'Settings', icon: Settings },
@@ -45,7 +48,7 @@ export default function Shell({ children }) {
           <Wordmark className="text-[24px]" />
           <div className="w-56"><FamilySwitcher onAdd={() => setAdding(true)} compact /></div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 px-5 pt-4 pb-28 lg:px-10 lg:pt-10 lg:pb-12">{children}</main>
+        <main className={`mx-auto w-full flex-1 px-5 pt-4 pb-28 ${wide ? 'lg:px-4 lg:pt-4 lg:pb-6' : 'max-w-5xl lg:px-10 lg:pt-10 lg:pb-12'}`}>{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-divider bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end}

@@ -29,3 +29,5 @@ export function orderPriceText(o) {
   return 'market';
 }
 
+
+export const bpsText = (bps) => (bps == null ? '—' : `${bps > 0 ? '+' : ''}${(bps / 100).toFixed(2)}%`);
