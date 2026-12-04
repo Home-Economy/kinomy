@@ -72,7 +72,7 @@ fun ParentStoreScreen(app: AppModel, openRegister: () -> Unit) = key(app.familyI
                 StoreSection.HAND_OVER -> HandOverList(app, data.toHandOver, action, open = { openSale = it }) { model.load(app) }
                 StoreSection.ITEMS -> ItemsList(app, data.items, action, edit = { editing = it }) { model.load(app) }
                 StoreSection.SALES -> SalesSection(app) { openSale = it }
-                StoreSection.CARDS -> Box(Modifier.fillMaxWidth())
+                StoreSection.CARDS -> CardsSection(app, data.cards) { model.load(app) }
             }
         }
     }
