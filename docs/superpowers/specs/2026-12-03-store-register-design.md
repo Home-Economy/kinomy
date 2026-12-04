@@ -216,7 +216,7 @@ The owner agreed there was one sensible way (approach 1).
 |---|---|---|
 | iPhone | Shop tab, Your orders, Pay at store (QR), store requests in Requests | Store tab (to hand over, items, sales, cards), Register incl. NFC |
 | Web | Shop, Your orders, Pay at store (QR), store requests | Store page, Register (QR via camera, requests) |
-| Android | later | later |
+| Android | Shop, Your orders, Pay at store, store requests | Store tab, Register incl. NFC |
 
 **Android compatibility (my call):** every API change is additive (new functions, new keys in `home` such as
 `store_requests`, never changes to existing keys like `requests_incoming`), so the Android app in progress keeps

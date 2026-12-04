@@ -103,6 +103,17 @@ Design: [superpowers/specs/2026-12-03-store-register-design.md](superpowers/spec
 - API changes are additive (new `home` keys `to_hand_over_count` and `store_requests`), so the Android app keeps working.
 - Web register: `qr-scanner` (its worker runs from a `blob:` URL, already allowed by the CSP). The back button is
   trapped with a history entry because the app uses `<BrowserRouter>` (no `useBlocker`).
+- Android (2026-12-04):
+  - The register, its checkout and the kid's pay code live in the ViewModel (`AppModel`), so rotating the
+    phone keeps the register locked with its cart. Checkout calls run in the ViewModel's scope.
+  - The checkout's idempotency key rotates when a store request ends unpaid (canceled, declined or expired), so
+    another request or a card tap isn't refused as `idempotency_key_reused`. The iPhone `CheckoutView` keeps one
+    key for the whole checkout and still has this bug.
+  - The pay code countdown counts 60 s from when the code arrived (`SystemClock.elapsedRealtime()`), not the
+    phone's wall clock against `expires_at`. The screen checks `pay_code` again on resume.
+  - NFC uses reader mode, armed again on every resume because Android drops it when the activity pauses. Only the
+    first UID of a read is used. When NFC is off, the app links to the NFC settings.
+  - There's no screen pinning: the register lock is client-side, as on iOS.
 
 ## Trading (Project 3, 2026-12-03)
 

@@ -52,3 +52,11 @@ Kotlin sources live in `app/src/main/java/com/jiayangchen/kinomy/`.
 | Clerk initialization and optional FCM registration | `KinomyApplication.kt` |
 | Cobalt theme and type | `Theme.kt` |
 | Shared settings and chore form components | `FeatureUi.kt` |
+| Kid shop and orders | `ShopScreen.kt` |
+| Pay codes | `PayCodeScreen.kt` |
+| Parent store, items and sales | `ParentStoreScreen.kt`, `ItemEditor.kt` |
+| NFC cards | `CardsSection.kt`, `NfcReader.kt` |
+| Register | `RegisterScreen.kt` |
+| Shared store UI | `StoreShared.kt` |
+
+NFC is optional. The register shows "Tap a card" only on a phone with an NFC reader, and only when the family has at least one card. If NFC is turned off, the app shows a button that opens the NFC settings.
