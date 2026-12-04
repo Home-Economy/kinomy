@@ -46,7 +46,7 @@ export function subscribePrices(familyId, symbols) {
         removed.push(s);
       } else priceRefs.set(key, n);
     }
-    if (removed.length) sendJson({ type: 'unsubscribe', symbols: removed });
+    if (removed.length) sendJson({ type: 'unsubscribe', family_id: familyId, symbols: removed });
   };
 }
 

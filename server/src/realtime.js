@@ -15,7 +15,7 @@
 // about once a second per symbol). Stock prices go only to members of a
 // family with stocks switched on.
 import { WebSocketServer } from 'ws';
-import { asService, callApi } from './db.js';
+import { asService } from './db.js';
 import { userIdFromToken } from './auth.js';
 import { events } from './events.js';
 
@@ -23,20 +23,8 @@ const MEMBERSHIP_REFRESH_MS = 60_000;
 const MAX_SYMBOLS = 50;
 const SYMBOL = /^[A-Z0-9.\-]{1,20}$/;
 
-// family_id -> { stocks, expires }, so subscribing doesn't hit the database each time.
-const stocksCache = new Map();
-async function stocksEnabled(userId, familyId) {
-  const hit = stocksCache.get(familyId);
-  if (hit && hit.expires > Date.now()) return hit.stocks;
-  const status = await callApi(userId, 'market_status', { family_id: familyId });
-  const stocks = Boolean(status?.stocks_enabled);
-  stocksCache.set(familyId, { stocks, expires: Date.now() + 60_000 });
-  if (stocksCache.size > 10_000) stocksCache.clear();
-  return stocks;
-}
-
 async function loadMemberships(userId) {
-  const { rows } = await asService((c) => c.query('SELECT * FROM service.membership_ids_for($1)', [userId]));
+  const { rows } = await asService((c) => c.query('SELECT * FROM service.realtime_memberships($1)', [userId]));
   return rows;
 }
 
@@ -80,32 +68,44 @@ export function attachRealtime(server) {
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, userId));
   });
 
-  wss.on('connection', async (ws, userId) => {
-    let memberships = await loadMemberships(userId).catch(() => []);
-    const refresh = async () => {
-      memberships = await loadMemberships(userId).catch(() => memberships);
-    };
-    const timer = setInterval(refresh, MEMBERSHIP_REFRESH_MS);
-
-    // symbol -> whether this socket may get it if it's a stock.
+  wss.on('connection', (ws, userId) => {
+    let memberships = [];
+    let refreshVersion = 0;
+    let verifiedUntil = 0;
+    let pendingRefresh;
+    // Each symbol keeps the families that requested it.
     const subs = new Map();
 
-    async function onSubscribe(msg) {
+    function refresh() {
+      const version = ++refreshVersion;
+      pendingRefresh = loadMemberships(userId).catch(() => []).then((fresh) => {
+        if (version !== refreshVersion) return;
+        memberships = fresh;
+        verifiedUntil = Date.now() + 2 * MEMBERSHIP_REFRESH_MS;
+        pendingRefresh = null;
+      });
+      return pendingRefresh;
+    }
+
+    refresh();
+    const timer = setInterval(refresh, MEMBERSHIP_REFRESH_MS);
+
+    function onSubscribe(msg) {
       const symbols = Array.isArray(msg.symbols) ? msg.symbols.filter((s) => typeof s === 'string' && SYMBOL.test(s)) : [];
-      if (msg.type === 'unsubscribe') {
-        for (const s of symbols) subs.delete(s);
-        return;
-      }
-      if (!memberships.some((m) => m.family_id === msg.family_id)) return;
-      const stocks = await stocksEnabled(userId, msg.family_id).catch(() => false);
-      for (const s of symbols) {
-        if (subs.size >= MAX_SYMBOLS && !subs.has(s)) break;
-        subs.set(s, stocks || subs.get(s) === true);
+      for (const symbol of symbols) {
+        const families = subs.get(symbol);
+        if (msg.type === 'unsubscribe') {
+          if (msg.family_id == null) subs.delete(symbol); // Older clients unsubscribe by symbol.
+          else if (families?.delete(msg.family_id) && !families.size) subs.delete(symbol);
+        } else if (memberships.some((m) => m.family_id === msg.family_id)) {
+          if (families) families.add(msg.family_id);
+          else if (subs.size < MAX_SYMBOLS) subs.set(symbol, new Set([msg.family_id]));
+        }
       }
     }
 
-    // After joining a family, the app sends "refresh" to start getting its events.
-    ws.on('message', (data) => {
+    ws.on('message', async (data) => {
+      while (pendingRefresh) await pendingRefresh;
       const text = data.toString();
       if (text === 'refresh') return refresh();
       let msg;
@@ -114,17 +114,31 @@ export function attachRealtime(server) {
       } catch {
         return;
       }
-      if (msg?.type === 'subscribe' || msg?.type === 'unsubscribe') onSubscribe(msg).catch(() => {});
+      if (msg?.type === 'subscribe' || msg?.type === 'unsubscribe') onSubscribe(msg);
     });
 
     const onPrice = (p) => {
-      if (ws.readyState !== ws.OPEN || !subs.has(p.s)) return;
-      if (p.k !== 'crypto' && !subs.get(p.s)) return;
+      if (ws.readyState !== ws.OPEN || Date.now() >= verifiedUntil) return;
+      const families = subs.get(p.s);
+      if (!families || !memberships.some((m) => families.has(m.family_id) && (p.k === 'crypto' || m.stocks_enabled))) return;
       ws.send(JSON.stringify({ type: 'price', symbol: p.s, price: p.p, time: p.t, prev_close: p.pc }));
     };
     events.on('price', onPrice);
 
+    const onConnected = () => {
+      verifiedUntil = 0;
+      return refresh();
+    };
+    events.on('connected', onConnected);
+
     const onEvent = (event) => {
+      if (event.type === 'realtime_access') {
+        if (pendingRefresh || memberships.some((m) => m.family_id === event.family_id)) {
+          memberships = memberships.filter((m) => m.family_id !== event.family_id);
+          refresh();
+        }
+        return;
+      }
       if (ws.readyState === ws.OPEN && wants(memberships, event)) {
         ws.send(JSON.stringify({ type: event.type, id: event.id, family_id: event.family_id }));
       }
@@ -145,6 +159,7 @@ export function attachRealtime(server) {
       clearInterval(ping);
       events.off('event', onEvent);
       events.off('price', onPrice);
+      events.off('connected', onConnected);
     });
   });
 

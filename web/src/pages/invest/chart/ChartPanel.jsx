@@ -2,6 +2,7 @@
 // indicators (overlays on the price pane, RSI/MACD in their own panes),
 // volume, a live last candle, a crosshair legend, and drawing tools saved
 // per symbol. Numbers here are for drawing only.
+import { useAuth } from '@clerk/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, createChart } from 'lightweight-charts';
 import { ErrorText, Spinner } from '../../../components/ui.jsx';
@@ -30,14 +31,34 @@ const THEME = {
 };
 const OVERLAYS = { sma20: ['#f5c542', (b) => sma(b, 20)], sma50: ['#d9833f', (b) => sma(b, 50)], ema20: ['#c084fc', (b) => ema(b, 20)] };
 
+// Keep writes for the same symbol in order even when its panel is remounted.
+const drawingSaves = new Map();
+
+function saveDrawings(key, symbol, draft) {
+  const previous = drawingSaves.get(key) ?? Promise.resolve();
+  const save = previous.catch(() => {}).then(async () => {
+    await rpc('save_drawings', { symbol, drawings: draft.drawings });
+    try {
+      if (sessionStorage.getItem(key) === draft.serialized) sessionStorage.removeItem(key);
+    } catch { /* Storage is optional once the server has saved the drawings. */ }
+  });
+  drawingSaves.set(key, save);
+  const release = () => {
+    if (drawingSaves.get(key) === save) drawingSaves.delete(key);
+  };
+  save.then(release, release);
+  return save;
+}
+
 export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, className = '' }) {
+  const { userId } = useAuth();
   const box = useRef(null);
   const chartRef = useRef(null);
   const candleRef = useRef(null);
   const volRef = useRef(null);
   const extraRef = useRef([]);
   const drawRef = useRef(null);
-  const saveTimer = useRef(null);
+  const retryDrawings = useRef(null);
   const liveBars = useRef([]); // the bars plus live updates, for the last candle
   const [rangeLocal, setRangeLocal] = useState('1D');
   const [indLocal, setIndLocal] = useState(['volume']);
@@ -51,6 +72,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const [tool, setTool] = useState(null);
   const [magnet, setMagnet] = useState(false);
   const [selected, setSelected] = useState(false);
+  const [drawingSaveFailed, setDrawingSaveFailed] = useState(false);
   const live = usePrice(familyId, symbol);
 
   // The chart, once per mount.
@@ -74,10 +96,31 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     };
   }, []);
 
-  // Drawing tools, saved per symbol (debounced 1 s).
+  // Keep the latest unsaved drawing edit in this tab across reloads.
   useEffect(() => {
-    if (!drawingsEnabled || !chartRef.current) return undefined;
+    if (!drawingsEnabled || !userId || !chartRef.current) return undefined;
+    const key = `kinomy:drawing-draft:${userId}:${symbol}`;
     let alive = true;
+    let draft = null;
+    let edited = false;
+    let saveTimer = null;
+    setDrawingSaveFailed(false);
+
+    function flush() {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      if (!draft) return;
+      const saving = draft;
+      saveDrawings(key, symbol, saving).then(() => {
+        if (draft !== saving) return;
+        draft = null;
+        if (alive) setDrawingSaveFailed(false);
+      }).catch(() => {
+        if (alive && draft === saving) setDrawingSaveFailed(true);
+      });
+    }
+
+    retryDrawings.current = flush;
     const m = new DrawingManager({
       chart: chartRef.current,
       series: candleRef.current,
@@ -85,30 +128,47 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       onToolDone: () => setTool(null),
       onChange: (drawings) => {
         setSelected(Boolean(m.selectedId));
-        clearTimeout(saveTimer.current);
-        saveTimer.current = setTimeout(() => {
-          rpc('save_drawings', { symbol, drawings }).catch(() => {});
-        }, 1000);
+        edited = true;
+        const serialized = JSON.stringify({ drawings, id: crypto.randomUUID() });
+        draft = { drawings: JSON.parse(serialized).drawings, serialized };
+        try {
+          sessionStorage.setItem(key, serialized);
+        } catch {
+          flush();
+          return;
+        }
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flush, 1000);
       },
     });
     drawRef.current = m;
     const onDown = () => setTimeout(() => alive && setSelected(Boolean(m.selectedId)), 0);
-    box.current.addEventListener('pointerdown', onDown);
     const el = box.current;
-    rpc('drawings', { symbol }).then((r) => { if (alive) m.setDrawings(r.drawings); }).catch(() => {});
+    el.addEventListener('pointerdown', onDown);
+
+    try {
+      const serialized = sessionStorage.getItem(key);
+      const stored = serialized && JSON.parse(serialized);
+      if (Array.isArray(stored?.drawings)) draft = { drawings: stored.drawings, serialized };
+    } catch { /* Fall back to the server copy if local storage is unavailable. */ }
+    if (draft) {
+      m.setDrawings(JSON.parse(draft.serialized).drawings);
+      flush();
+    } else {
+      rpc('drawings', { symbol }).then((r) => {
+        if (alive && !edited) m.setDrawings(r.drawings);
+      }).catch(() => {});
+    }
+
     return () => {
       alive = false;
       el.removeEventListener('pointerdown', onDown);
-      // Flush a pending save for this symbol before switching.
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current);
-        saveTimer.current = null;
-        rpc('save_drawings', { symbol, drawings: m.drawings }).catch(() => {});
-      }
+      if (saveTimer) flush();
       m.destroy();
       drawRef.current = null;
+      retryDrawings.current = null;
     };
-  }, [symbol, drawingsEnabled]);
+  }, [symbol, drawingsEnabled, userId]);
 
   useEffect(() => { drawRef.current?.setTool(tool); }, [tool]);
   useEffect(() => { drawRef.current?.setMagnet(magnet); }, [magnet]);
@@ -206,6 +266,12 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
         </div>
         <span className="mx-1 h-5 w-px bg-divider" />
         <IndicatorMenu value={indicators} onChange={setIndicators} />
+        {drawingSaveFailed && (
+          <button type="button" className="rounded-lg px-2 py-1 text-sm text-loss"
+            onClick={() => retryDrawings.current?.()}>
+            Drawings couldn’t sync. Retry
+          </button>
+        )}
         {shown && (
           <p className="ml-auto truncate px-2 text-[12px] tabular-nums text-muted">
             O <span className="text-ink">{formatPrice(shown.open)}</span>{' '}

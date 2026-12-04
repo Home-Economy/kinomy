@@ -76,7 +76,7 @@ final class Realtime {
       let n = refs[key, default: 0] - 1
       if n <= 0 { refs[key] = nil; removed.append(s) } else { refs[key] = n }
     }
-    if !removed.isEmpty { sendJSON(["type": "unsubscribe", "symbols": removed]) }
+    if !removed.isEmpty { sendJSON(["type": "unsubscribe", "family_id": familyId, "symbols": removed]) }
   }
 
   private func resubscribeAll() {
