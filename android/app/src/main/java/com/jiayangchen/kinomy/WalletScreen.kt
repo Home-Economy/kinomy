@@ -40,6 +40,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
     var receipt by remember { mutableStateOf<WalletReceipt?>(null) }
     var transaction by remember { mutableStateOf<ActivityItem?>(null) }
     val requestKeys = remember { mutableMapOf<Pair<String, Boolean>, String>() }
+    val storeKeys = remember { mutableMapOf<String, String>() }
     val home = app.home
     when {
         receipt != null -> ReceiptPage(requireNotNull(receipt)) { receipt = null }
@@ -48,7 +49,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
             FeaturePage(activityTitle(item, app.isParent), { transaction = null }) {
                 Display(activityAmount(item), 48, activityColor(item))
                 Text(featureDate(item.createdAt), color = Cobalt.Muted)
-                item.memo?.let { Panel { FeatureRow("Note", it) } }
+                activityMemo(item)?.let { Panel { FeatureRow("Note", it) } }
                 item.from?.let { FeatureRow("From", it.displayName + " · $" + it.handle) }
                 item.to?.let { FeatureRow("To", it.displayName + " · $" + it.handle) }
             }
@@ -119,7 +120,70 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                         Text(money(home.balances.savingsCents ?: 0) + " ›")
                     }
                 }
-                if (home.requestsIncoming.isNotEmpty()) SectionLabel("Incoming requests")
+                if (!app.isParent) {
+                    val payCodeAction = remember { FeatureAction() }
+                    FeatureButtonSecondary("Pay at the store", payCodeAction, !home.me.frozen) { app.showPayCode() }
+                    ErrorText(payCodeAction.error)
+                }
+                val storeRequests = home.storeRequests.orEmpty()
+                if (home.requestsIncoming.isNotEmpty() || storeRequests.isNotEmpty()) SectionLabel("Incoming requests")
+                storeRequests.forEach { sale ->
+                    Panel {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).background(Cobalt.Surface2, CircleShape), contentAlignment = Alignment.Center) {
+                                val emoji = sale.emoji
+                                if (emoji != null) Text(emoji)
+                                else Icon(painterResource(R.drawable.ic_store), null, Modifier.size(18.dp), tint = Cobalt.AccentText)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("The store asks for ${money(sale.totalCents)}", style = MaterialTheme.typography.titleMedium)
+                                val lines = sale.lines.joinToString(", ") { line ->
+                                    if (line.quantity > 1) "${line.name} ×${line.quantity}" else line.name
+                                }.ifEmpty { sale.title }
+                                Text(lines, color = Cobalt.Muted, maxLines = 2)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Pill("Pay", {
+                                val me = app.current
+                                if (me != null) scope.launch {
+                                    action.run {
+                                        val intent = storeKeys.getOrPut(sale.saleId, ::newIdempotencyKey)
+                                        try {
+                                            val done = app.pins.withPin(me.membershipId,
+                                                "Pay ${money(sale.totalCents)} at the store") { pin ->
+                                                app.api.run("respond_store_request", "family_id" to me.familyId,
+                                                    "sale_id" to sale.saleId, "accept" to true, "pin" to pin,
+                                                    "idempotency_key" to intent)
+                                                true
+                                            }
+                                            if (done == true) {
+                                                storeKeys.remove(sale.saleId)
+                                                app.refresh()
+                                                receipt = WalletReceipt("Paid at the store", sale.totalCents, sale.title)
+                                            }
+                                        } catch (e: ApiError) {
+                                            app.refresh()
+                                            throw e
+                                        }
+                                    }
+                                }
+                            }, Modifier.weight(1f), enabled = !action.busy)
+                            Pill("Decline", {
+                                scope.launch {
+                                    action.run {
+                                        try {
+                                            app.api.run("respond_store_request", "family_id" to app.familyId,
+                                                "sale_id" to sale.saleId, "accept" to false)
+                                        } finally {
+                                            app.refresh()
+                                        }
+                                    }
+                                }
+                            }, Modifier.weight(1f), secondary = true, enabled = !action.busy)
+                        }
+                    }
+                }
                 home.requestsIncoming.forEach { request ->
                     Panel {
                         FeatureRow(request.from.displayName, request.memo ?: "Requested money") {
@@ -182,7 +246,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                     app.activity.forEachIndexed { index, item ->
                         if (index > 0) HorizontalDivider(color = Cobalt.Divider)
                         Box(Modifier.fillMaxWidth().clickable(role = SemanticRole.Button) { transaction = item }.padding(vertical = 6.dp)) {
-                            FeatureRow(activityTitle(item, app.isParent), item.memo ?: featureDate(item.createdAt)) {
+                            FeatureRow(activityTitle(item, app.isParent), activityMemo(item) ?: featureDate(item.createdAt)) {
                                 Text(activityAmount(item), color = activityColor(item))
                             }
                         }
@@ -204,6 +268,8 @@ private fun activityTitle(item: ActivityItem, parent: Boolean): String {
         "allowance" -> if (parent) "Allowance to $to" else "Allowance"
         "chore_payout" -> item.memo ?: "Chore"
         "member_removal" -> "$from left"
+        "store_purchase" -> if (parent) "$from at the store" else "Store"
+        "store_refund" -> if (parent) "Store refund to $to" else "Store refund"
         else -> when (item.direction) {
             "in" -> from
             "out" -> to
@@ -211,6 +277,10 @@ private fun activityTitle(item: ActivityItem, parent: Boolean): String {
         }
     }
 }
+
+/** The row's note. Store refunds carry "Refund: <items>"; the title already says refund. */
+private fun activityMemo(item: ActivityItem): String? =
+    if (item.kind == "store_refund") item.memo?.removePrefix("Refund: ") else item.memo
 
 private fun activityAmount(item: ActivityItem): String = when (item.direction) {
     "in" -> "+" + money(item.amountCents)

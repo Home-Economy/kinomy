@@ -2,6 +2,7 @@ package com.jiayangchen.kinomy
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -59,6 +60,24 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     /** Bumped after every realtime event for this family, so open store screens refetch. */
     var version by mutableStateOf(0)
         private set
+    /** The kid's shown pay code. Lives here so rotation keeps the code and its countdown. */
+    var payCode by mutableStateOf<ShownPayCode?>(null)
+        private set
+
+    /** Asks for the PIN, then makes a 60-second pay code. False if the PIN was canceled. */
+    suspend fun showPayCode(): Boolean {
+        val me = current ?: return false
+        val code = pins.withPin(me.membershipId, "Show a code to pay at the store") { pin ->
+            api.call<PayCode>("create_pay_code", "family_id" to me.familyId, "pin" to pin)
+        } ?: return false
+        if (familyId != me.familyId) return false
+        payCode = ShownPayCode(code, SystemClock.elapsedRealtime())
+        return true
+    }
+
+    fun closePayCode() {
+        payCode = null
+    }
 
     fun receiveLink(link: KinomyLink) {
         when (link) {
@@ -160,6 +179,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             home = null
             activity = emptyList()
             activityHasMore = false
+            payCode = null
         }
         familyId = id
         prefs.edit().putString("family", id).apply()
@@ -262,10 +282,14 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         home = null
         activity = emptyList()
         activityHasMore = false
+        payCode = null
         phase = Phase.LOADING
         showJoin = pendingInvite != null
         showAccount = false
     }
 }
+
+/** A pay code and when it arrived, on the elapsed-time clock (not the wall clock). */
+data class ShownPayCode(val code: PayCode, val receivedAt: Long)
 
 fun newIdempotencyKey(): String = UUID.randomUUID().toString()

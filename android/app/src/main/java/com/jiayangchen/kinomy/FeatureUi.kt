@@ -96,6 +96,13 @@ internal fun FeatureButton(label: String, action: FeatureAction, enabled: Boolea
 }
 
 @Composable
+internal fun FeatureButtonSecondary(label: String, action: FeatureAction, enabled: Boolean = true, block: suspend () -> Unit) {
+    val scope = rememberCoroutineScope()
+    Pill(label, { scope.launch { action.run(block) } }, Modifier.fillMaxWidth(), secondary = true,
+        enabled = enabled && !action.busy)
+}
+
+@Composable
 internal fun FeatureInput(
     value: String,
     change: (String) -> Unit,

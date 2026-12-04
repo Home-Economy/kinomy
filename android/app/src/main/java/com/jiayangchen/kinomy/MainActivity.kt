@@ -105,7 +105,7 @@ private fun KinomyRoot(app: AppModel) {
         app.phase in setOf(AppModel.Phase.NEEDS_FAMILY, AppModel.Phase.READY, AppModel.Phase.NEEDS_PIN)
     var tab by rememberSaveable(sessionId) { mutableStateOf(Tab.HOME) }
     var alerts by rememberSaveable(sessionId, app.familyId) { mutableStateOf(false) }
-    val showTabs = ready && !join && !alerts && !app.showAccount
+    val showTabs = ready && !join && !alerts && !app.showAccount && app.payCode == null
 
     Scaffold(
         containerColor = Cobalt.Background,
@@ -154,6 +154,7 @@ private fun KinomyRoot(app: AppModel) {
                 }
                 app.phase == AppModel.Phase.NEEDS_FAMILY -> FamilyStart(app)
                 app.phase == AppModel.Phase.NEEDS_PIN -> key(app.familyId) { SetPinScreen(app) }
+                app.payCode != null -> PayCodeScreen(app)
                 alerts -> AlertsScreen(app, back = { alerts = false })
                 app.showAccount -> AccountScreen(app)
                 else -> when (tab) {
