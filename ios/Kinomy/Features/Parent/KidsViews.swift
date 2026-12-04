@@ -126,6 +126,15 @@ struct KidDetailView: View {
           .buttonStyle(.plain)
         }
 
+        section("Investing") {
+          NavigationLink { KidInvestingView(kidId: k.membershipId, name: k.displayName) } label: {
+            ListRow(icon: "chart.line.uptrend.xyaxis", title: "Portfolio and trading", subtitle: "Controls, holdings and orders") {
+              Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+            }
+          }
+          .buttonStyle(.plain)
+        }
+
         section("Account") {
           Button { showingLoginCode = true } label: {
             ListRow(icon: "qrcode", title: "Sign-in code", subtitle: "Show a code \(k.displayName) scans to sign in") {

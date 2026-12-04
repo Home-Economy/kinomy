@@ -15,7 +15,7 @@ struct MainTabView: View {
       NavigationStack { StoreView() }
         .tabItem { Label("Store", systemImage: "bag.fill") }.tag(TabID.store)
         .badge(model.isParent ? model.home?.toHandOverCount ?? 0 : 0)
-      NavigationStack { ComingSoonView(title: "Invest", icon: "chart.line.uptrend.xyaxis", text: "Buy pretend shares of real companies. Coming soon.") }
+      NavigationStack { InvestView() }
         .tabItem { Label("Invest", systemImage: "chart.line.uptrend.xyaxis") }.tag(TabID.invest)
       NavigationStack { MeView() }
         .tabItem { Label("Me", systemImage: "person.crop.circle.fill") }.tag(TabID.me)

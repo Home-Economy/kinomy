@@ -76,6 +76,17 @@ struct ActivityRow: View {
     case "member_removal": return "\(from) left"
     case "store_purchase": return isParent ? "\(from) at the store" : "Store"
     case "store_refund": return isParent ? "Store refund to \(to)" : "Store refund"
+    case "trade_buy", "trade_sell", "short_open", "short_cover", "margin_call", "position_closeout":
+      let verb = switch item.kind {
+      case "trade_buy": "Bought"
+      case "trade_sell": "Sold"
+      case "short_open": "Shorted"
+      case "short_cover": "Covered"
+      case "margin_call": "Margin call"
+      default: "Closed out"
+      }
+      let who = isParent ? (item.from?.displayName ?? item.to?.displayName).map { "\($0) · " } ?? "" : ""
+      return "\(who)\(verb) \(item.memo ?? "")".trimmingCharacters(in: .whitespaces)
     default:
       switch item.direction {
       case .incoming: return from
@@ -95,6 +106,8 @@ struct ActivityRow: View {
     case "interest": "Savings"
     case "store_purchase": item.memo ?? "Store"
     case "store_refund": item.memo.map { $0.replacingOccurrences(of: "Refund: ", with: "") } ?? "Refund"
+    case "margin_call": "Short bought back"
+    case "trade_buy", "trade_sell", "short_open", "short_cover", "position_closeout": "Investing"
     default: ""
     }
     return label.isEmpty ? when : "\(label) · \(when)"
@@ -110,6 +123,8 @@ struct ActivityRow: View {
     case "member_removal": "person.fill.xmark"
     case "store_purchase": "bag.fill"
     case "store_refund": "arrow.uturn.backward"
+    case "trade_buy", "short_cover", "margin_call": "chart.line.uptrend.xyaxis"
+    case "trade_sell", "short_open", "position_closeout": "chart.line.downtrend.xyaxis"
     default: item.direction == .incoming ? "arrow.down.left" : "arrow.up.right"
     }
   }

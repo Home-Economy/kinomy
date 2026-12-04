@@ -64,6 +64,24 @@ struct APIError: Error, LocalizedError {
     case "already_refunded": "Already refunded."
     case "kids_only": "Only kids can do that."
     case "unsupported_image": "Use a JPEG, PNG or WebP photo."
+    case "trading_disabled": "Trading is turned off for you."
+    case "stocks_disabled": "Stocks aren't available in this family yet."
+    case "shorting_disabled": "Shorting is turned off for you."
+    case "over_investing_cap": "That's over your investing limit."
+    case "below_minimum": "The minimum is $1."
+    case "whole_shares_only": "Shorts are whole shares only."
+    case "insufficient_position": "You don't have that many shares."
+    case "has_long_position": "Sell your shares before shorting."
+    case "has_short_position": "Cover your short before buying."
+    case "crypto_long_only": "Crypto can't be shorted."
+    case "not_tradable": "This can't be traded right now."
+    case "not_fractionable": "This one trades in whole shares."
+    case "order_not_open": "That order is already closed."
+    case "order_not_found": "Couldn't find that order."
+    case "invalid_order": "Check the order details."
+    case "instrument_not_found": "Couldn't find that stock or coin."
+    case "kid_only": "Only kids can trade."
+    case "market_data_unavailable": "Charts aren't available right now."
     default: detail ?? "Something went wrong."
     }
   }
@@ -249,6 +267,94 @@ final class APIClient {
     let body = try? decoder.decode(ErrorBody.self, from: data)
     return APIError(status: status, code: body?.error ?? "server_error", detail: body?.detail,
                     attemptsLeft: body?.attemptsLeft, lockedUntil: body?.lockedUntil)
+  }
+}
+
+// MARK: - Trading
+//
+// One method per trading RPC (names match server/src/routes/rpc.js), plus the
+// market data endpoints. Prices and quantities go out as decimal strings.
+
+extension APIClient {
+  func marketStatus(familyId: String) async throws -> MarketStatus {
+    try await call("market_status", ["family_id": familyId])
+  }
+
+  func marketSearch(familyId: String, query: String) async throws -> [QuoteRow] {
+    let r: SearchResults = try await call("market_search", ["family_id": familyId, "query": String(query.prefix(40))])
+    return r.results
+  }
+
+  func instrument(familyId: String, symbol: String) async throws -> InstrumentDetail {
+    try await call("instrument", ["family_id": familyId, "symbol": symbol])
+  }
+
+  func portfolio(familyId: String) async throws -> Portfolio {
+    try await call("portfolio", ["family_id": familyId])
+  }
+
+  func kidPortfolio(familyId: String, kidId: String) async throws -> Portfolio {
+    try await call("kid_portfolio", ["family_id": familyId, "kid_id": kidId])
+  }
+
+  func orders(familyId: String, kidId: String? = nil, status: String? = nil, beforeSeq: Int? = nil, limit: Int = 50) async throws -> OrdersPage {
+    try await call("orders", ["family_id": familyId, "kid_id": kidId, "status": status, "before_seq": beforeSeq, "limit": limit])
+  }
+
+  func placeOrder(familyId: String, symbol: String, side: OrderSide, type: OrderType,
+                  amountCents: Int?, quantity: String?, limitPrice: String?, stopPrice: String?,
+                  pin: String, idempotencyKey: String) async throws -> Order {
+    let r: OrderPlaced = try await call("place_order", [
+      "family_id": familyId, "symbol": symbol, "side": side.rawValue, "type": type.rawValue,
+      "amount_cents": amountCents, "quantity": quantity, "limit_price": limitPrice, "stop_price": stopPrice,
+      "pin": pin, "idempotency_key": idempotencyKey,
+    ])
+    return r.order
+  }
+
+  func cancelOrder(familyId: String, orderId: String) async throws {
+    try await run("cancel_order", ["family_id": familyId, "order_id": orderId])
+  }
+
+  func watchlist(familyId: String) async throws -> [QuoteRow] {
+    let r: WatchlistResponse = try await call("watchlist", ["family_id": familyId])
+    return r.items
+  }
+
+  func setWatchlist(familyId: String, symbols: [String]) async throws -> [QuoteRow] {
+    let r: WatchlistResponse = try await call("set_watchlist", ["family_id": familyId, "symbols": symbols])
+    return r.items
+  }
+
+  func portfolioHistory(familyId: String, kidId: String? = nil, range: String) async throws -> PortfolioHistory {
+    try await call("portfolio_history", ["family_id": familyId, "kid_id": kidId, "range": range])
+  }
+
+  func leaderboard(familyId: String, period: String) async throws -> LeaderboardResponse {
+    try await call("leaderboard", ["family_id": familyId, "period": period])
+  }
+
+  func setTradingControls(familyId: String, kidId: String, tradingEnabled: Bool? = nil,
+                          shortingEnabled: Bool? = nil, investingCapPct: Int? = nil) async throws -> TradingControls {
+    let r: ControlsSaved = try await call("set_trading_controls", [
+      "family_id": familyId, "kid_id": kidId, "trading_enabled": tradingEnabled,
+      "shorting_enabled": shortingEnabled, "investing_cap_pct": investingCapPct,
+    ])
+    return r.controls
+  }
+
+  /// Chart bars, oldest first (GET /api/market/bars).
+  func marketBars(familyId: String, symbol: String, range: String) async throws -> [BarsResponse.Bar] {
+    var c = URLComponents()
+    c.queryItems = [.init(name: "family_id", value: familyId), .init(name: "symbol", value: symbol), .init(name: "range", value: range)]
+    var request = try await authorizedRequest(path: "/api/market/bars", method: "GET")
+    if let url = request.url, var full = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+      full.queryItems = c.queryItems
+      request.url = full.url
+    }
+    let (data, response) = try await perform(request)
+    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    return try decoder.decode(BarsResponse.self, from: data).bars
   }
 }
 

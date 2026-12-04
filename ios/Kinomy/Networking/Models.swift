@@ -65,6 +65,10 @@ struct Home: Decodable {
   let toHandOverCount: Int?
   /// Kids: register requests waiting for them.
   let storeRequests: [StoreSale]?
+  /// Kids: positions value and today's change. Optional: older servers don't send it.
+  let investing: Investing?
+
+  struct Investing: Decodable { let valueCents: Int; let dayChangeCents: Int; let tradingEnabled: Bool }
 }
 
 struct IncomingRequest: Decodable, Identifiable, Hashable {
@@ -297,3 +301,185 @@ struct PhotoUploaded: Decodable { let photoPath: String }
 struct KidLoginCode: Decodable, Identifiable { let membershipId: String; let code: String; let expiresAt: Date; var id: String { code } }
 struct InvitePreview: Decodable { let kind: String; let familyName: String; let expiresAt: Date }
 struct KidLoginTicket: Decodable { let ticket: String }
+
+// MARK: trading
+//
+// Prices and quantities arrive as decimal strings ("231.4", "0.0216076") so
+// nothing is lost to floating point; they decode into Decimal. Cents stay Int
+// (64-bit on iOS). Times on quotes stay strings: they are only shown.
+
+/// A Decimal decoded from the API's decimal strings (null allowed).
+@propertyWrapper
+struct DecimalString: Decodable, Hashable {
+  var wrappedValue: Decimal?
+
+  init(wrappedValue: Decimal?) { self.wrappedValue = wrappedValue }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.singleValueContainer()
+    if c.decodeNil() { wrappedValue = nil; return }
+    // Market bars from Alpaca carry plain JSON numbers; those are display-only.
+    guard let raw = try? c.decode(String.self) else {
+      wrappedValue = try c.decode(Decimal.self)
+      return
+    }
+    guard let d = Decimal(string: raw, locale: Locale(identifier: "en_US_POSIX")) else {
+      throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "bad decimal \(raw)"))
+    }
+    wrappedValue = d
+  }
+}
+
+extension KeyedDecodingContainer {
+  // A missing key decodes as nil, like an Optional.
+  func decode(_: DecimalString.Type, forKey key: Key) throws -> DecimalString {
+    try decodeIfPresent(DecimalString.self, forKey: key) ?? DecimalString(wrappedValue: nil)
+  }
+}
+
+enum InstrumentKind: String, Decodable { case stock, etf, crypto }
+enum OrderSide: String, Decodable, CaseIterable, Identifiable { case buy, sell, short, cover; var id: String { rawValue } }
+enum OrderType: String, Decodable, CaseIterable, Identifiable { case market, limit, stop; var id: String { rawValue } }
+enum OrderStatus: String, Decodable { case open, filled, canceled, expired }
+
+/// A symbol with its latest price (search results, watchlist rows).
+struct QuoteRow: Decodable, Hashable, Identifiable {
+  let symbol: String
+  let name: String
+  let kind: InstrumentKind
+  @DecimalString var price: Decimal?
+  let priceTime: String?
+  @DecimalString var prevClose: Decimal?
+  var id: String { symbol }
+}
+
+struct Position: Decodable, Hashable, Identifiable {
+  let symbol: String
+  let name: String
+  let kind: InstrumentKind
+  @DecimalString var price: Decimal?
+  @DecimalString var prevClose: Decimal?
+  let side: String            // long | short
+  @DecimalString var quantity: Decimal?
+  @DecimalString var avgCost: Decimal?
+  let costBasisCents: Int
+  let entryValueCents: Int
+  let marginCents: Int
+  let valueCents: Int
+  let gainCents: Int
+  let dayChangeCents: Int
+  @DecimalString var coverage: Decimal?
+  var id: String { symbol }
+  var isShort: Bool { side == "short" }
+}
+
+struct TradingControls: Decodable, Hashable {
+  let tradingEnabled: Bool
+  let shortingEnabled: Bool
+  let investingCapPct: Int
+  let frozen: Bool?
+}
+
+struct Portfolio: Decodable {
+  let membershipId: String
+  let valueCents: Int
+  let dayChangeCents: Int
+  let cashCents: Int?
+  let buyingPowerCents: Int
+  let investedCents: Int
+  let capCents: Int
+  let controls: TradingControls
+  let positions: [Position]
+  /// kid_portfolio (parents) only.
+  let orders: [Order]?
+}
+
+struct Order: Decodable, Hashable, Identifiable {
+  let id: String
+  let seq: Int
+  let membershipId: String
+  let symbol: String
+  let name: String
+  let kind: InstrumentKind
+  let side: OrderSide
+  let type: OrderType
+  let amountCents: Int?
+  @DecimalString var quantity: Decimal?
+  @DecimalString var limitPrice: Decimal?
+  @DecimalString var stopPrice: Decimal?
+  let status: OrderStatus
+  let placedAt: Date
+  let filledAt: Date?
+  @DecimalString var fillPrice: Decimal?
+  @DecimalString var fillQuantity: Decimal?
+  let fillCents: Int?
+  let cancelReason: String?
+}
+
+struct OrdersPage: Decodable { let orders: [Order]; let nextBeforeSeq: Int? }
+struct OrderPlaced: Decodable { let order: Order }
+struct ControlsSaved: Decodable { let controls: TradingControls }
+
+struct InstrumentDetail: Decodable {
+  let symbol: String
+  let name: String
+  let kind: InstrumentKind
+  @DecimalString var price: Decimal?
+  let priceTime: String?
+  @DecimalString var prevClose: Decimal?
+  let exchange: String?
+  let fractionable: Bool
+  let shortable: Bool
+  let tradable: Bool
+  let position: Position?
+  let openOrders: [Order]
+  let watching: Bool
+}
+
+struct MarketStatus: Decodable {
+  let stocksEnabled: Bool
+  let marketOpen: Bool
+  let stockFeedStale: Bool
+  let cryptoFeedStale: Bool
+}
+
+struct SearchResults: Decodable { let results: [QuoteRow] }
+struct WatchlistResponse: Decodable { let items: [QuoteRow] }
+
+struct PortfolioHistory: Decodable {
+  struct Point: Decodable, Hashable { let at: Date; let valueCents: Int }
+  let range: String
+  let points: [Point]
+}
+
+struct LeaderboardResponse: Decodable {
+  struct Entry: Decodable, Identifiable, Hashable {
+    let membershipId: String
+    let displayName: String
+    let handle: String
+    let returnBps: Int?
+    let investing: Bool
+    var id: String { membershipId }
+  }
+  let period: String
+  let entries: [Entry]
+}
+
+/// GET /api/market/bars: {t (unix seconds), o, h, l, c, v} with decimal strings.
+struct BarsResponse: Decodable {
+  struct Bar: Decodable, Hashable {
+    let t: Int
+    @DecimalString var o: Decimal?
+    @DecimalString var h: Decimal?
+    @DecimalString var l: Decimal?
+    @DecimalString var c: Decimal?
+  }
+  let bars: [Bar]
+}
+
+/// A live price from the realtime socket.
+struct LiveQuote: Hashable {
+  let price: Decimal
+  let prevClose: Decimal?
+  let time: String?
+}

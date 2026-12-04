@@ -26,7 +26,8 @@ final class AppModel {
   private(set) var pendingInviteToken: String?
 
   let api = APIClient.shared
-  private let realtime = Realtime()
+  /// The realtime socket; screens read live prices from `realtime.prices`.
+  let realtime = Realtime()
   private var lastCash: Int?
 
   private static let familyKey = "kinomy.selectedFamilyId"
