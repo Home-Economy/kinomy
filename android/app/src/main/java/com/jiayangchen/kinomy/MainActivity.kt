@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -116,7 +118,12 @@ private fun KinomyRoot(app: AppModel) {
                     NavigationBarItem(
                         selected = tab == entry,
                         onClick = { tab = entry },
-                        icon = { Icon(painterResource(entry.icon), contentDescription = null) },
+                        icon = {
+                            val handOver = if (entry == Tab.STORE && app.isParent) app.home?.toHandOverCount ?: 0 else 0
+                            BadgedBox(badge = { if (handOver > 0) Badge { Text(if (handOver > 99) "99+" else "$handOver") } }) {
+                                Icon(painterResource(entry.icon), contentDescription = null)
+                            }
+                        },
                         label = { Text(entry.label) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Cobalt.Accent.copy(alpha = .18f),
@@ -160,7 +167,7 @@ private fun KinomyRoot(app: AppModel) {
                 else -> when (tab) {
                     Tab.HOME -> WalletScreen(app, openAlerts = { alerts = true })
                     Tab.CHORES -> ChoresScreen(app)
-                    Tab.STORE -> if (app.isParent) ComingSoon("Store", "Spend at the family store. Coming soon.") else ShopScreen(app)
+                    Tab.STORE -> if (app.isParent) ParentStoreScreen(app, openRegister = {}) else ShopScreen(app)
                     Tab.INVEST -> ComingSoon("Invest", "Buy pretend shares of real companies. Coming soon.")
                     Tab.ME -> MeScreen(app)
                 }
