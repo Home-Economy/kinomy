@@ -220,8 +220,8 @@ The owner agreed there was one sensible way (approach 1).
 
 **Android compatibility (my call):** every API change is additive (new functions, new keys in `home` such as
 `store_requests`, never changes to existing keys like `requests_incoming`), so the Android app in progress keeps
-working. Until Android gets Project 2, an Android kid can't see store requests or show a pay code; at the register
-they can only pay with an NFC card.
+working. Android got Project 2 on 2026-12-04 (see the Android notes under "Store and register" in
+`docs/decisions.md`).
 
 ## 6. Build order
 
