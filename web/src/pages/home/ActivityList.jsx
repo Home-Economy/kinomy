@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight, ShoppingBag, Undo2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight, ShoppingBag, Undo2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Avatar, Button, Card, EmptyState } from '../../components/ui.jsx';
 import { formatMoney } from '../../lib/money.js';
 import { relative } from '../../lib/dates.js';
@@ -13,11 +13,30 @@ const ICONS = {
   member_removal: UserX,
   store_purchase: ShoppingBag,
   store_refund: Undo2,
+  trade_buy: TrendingUp,
+  trade_sell: TrendingDown,
+  short_open: TrendingDown,
+  short_cover: TrendingUp,
+  margin_call: TrendingUp,
+  position_closeout: TrendingDown,
+};
+
+const TRADE = {
+  trade_buy: 'Bought',
+  trade_sell: 'Sold',
+  short_open: 'Shorted',
+  short_cover: 'Covered',
+  margin_call: 'Margin call',
+  position_closeout: 'Closed out',
 };
 
 function title(item, isParent) {
   const from = item.from?.display_name ?? 'Family bank';
   const to = item.to?.display_name ?? 'Family bank';
+  if (TRADE[item.kind]) {
+    const who = item.from?.display_name ?? item.to?.display_name;
+    return `${isParent && who ? `${who} · ` : ''}${TRADE[item.kind]} ${item.memo ?? ''}`.trim();
+  }
   switch (item.kind) {
     case 'savings_deposit': return isParent ? `${from} saved` : 'Moved to Savings';
     case 'savings_withdrawal': return isParent ? `${to} took from Savings` : 'Moved from Savings';
@@ -45,6 +64,12 @@ function subtitle(item, isParent) {
     interest: 'Savings',
     store_purchase: item.memo ?? 'Store',
     store_refund: item.memo?.replace(/^Refund: /, '') ?? 'Refund',
+    trade_buy: 'Investing',
+    trade_sell: 'Investing',
+    short_open: 'Investing',
+    short_cover: 'Investing',
+    margin_call: 'Short bought back',
+    position_closeout: 'Investing',
   }[item.kind];
   return label ? `${label} · ${when}` : when;
 }

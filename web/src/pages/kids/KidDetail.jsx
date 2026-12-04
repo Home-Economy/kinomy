@@ -10,6 +10,7 @@ import { errorMessage } from '../../lib/errors.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { allowanceText } from './allowance.js';
+import KidInvesting from './KidInvesting.jsx';
 
 /** Everything a parent controls for one kid. */
 export default function KidDetail({ kid, onClose, onChanged }) {
@@ -35,6 +36,7 @@ export default function KidDetail({ kid, onClose, onChanged }) {
                 </div>
                 <Allowance kid={kid} onChanged={onChanged} />
                 <Controls kid={kid} onChanged={onChanged} />
+                <KidInvesting kid={kid} />
                 <section className="flex flex-col gap-2">
                   <h3 className="section-label">Sign-in</h3>
                   <Row icon={QrCode} label="Show a sign-in code" hint="For a new phone or after signing out" onClick={() => setPanel('loginCode')} />

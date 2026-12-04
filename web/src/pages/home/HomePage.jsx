@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, ScanLine, Snowflake } from 'lucide-react';
+import { Link } from 'react-router';
+import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, ScanLine, Snowflake, TrendingUp } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { Card, ErrorText, Spinner } from '../../components/ui.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
@@ -95,7 +96,25 @@ function KidBalance({ home, onSavings }) {
         </span>
         <span className="text-[14px] font-semibold text-accent-text">Move</span>
       </button>
+      {home.investing && <InvestingCard investing={home.investing} />}
     </>
+  );
+}
+
+/** The kid's positions value and today's change; opens the trading desk. */
+function InvestingCard({ investing }) {
+  const change = investing.day_change_cents ?? 0;
+  return (
+    <Link to="/invest" className="-mt-2 flex items-center gap-4 rounded-tile bg-surface p-4 transition hover:bg-surface-2">
+      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><TrendingUp className="size-5" /></span>
+      <span className="flex-1">
+        <span className="block text-[14px] text-muted">Investing</span>
+        <span className="block text-[20px] font-semibold tabular-nums">{formatMoney(investing.value_cents)}</span>
+      </span>
+      {change !== 0 && (
+        <span className={`text-[14px] font-semibold tabular-nums ${change > 0 ? 'text-gain' : 'text-loss'}`}>{signedMoney(change)} today</span>
+      )}
+    </Link>
   );
 }
 

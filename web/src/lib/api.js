@@ -37,6 +37,12 @@ export const rpc = (fn, args = {}) => send({ method: 'POST', url: `/api/rpc/${fn
 export const newIdempotencyKey = () => crypto.randomUUID();
 
 export const api = {
+  // Market data (see server/src/routes/market.js)
+  marketBars: (familyId, symbol, range) =>
+    send({ method: 'GET', url: '/api/market/bars', params: { family_id: familyId, symbol, range } }),
+  marketQuote: (familyId, symbol) =>
+    send({ method: 'GET', url: '/api/market/quote', params: { family_id: familyId, symbol } }),
+
   // Parent admin
   resetKidPassword: (familyId, kidId, password) =>
     send({ method: 'POST', url: `/api/families/${familyId}/kids/${kidId}/password`, data: { password } }),

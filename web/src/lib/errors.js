@@ -50,6 +50,25 @@ const MESSAGES = {
   already_refunded: 'Already refunded.',
   photo_required: 'Pick a photo.',
   idempotency_key_reused: 'That may have already gone through. Check before trying again.',
+  // Trading
+  trading_disabled: 'Trading is turned off for you.',
+  stocks_disabled: "Stocks aren't available in this family yet.",
+  shorting_disabled: 'Shorting is turned off for you.',
+  over_investing_cap: "That's over your investing limit.",
+  below_minimum: 'The minimum is $1.',
+  whole_shares_only: 'Shorts are whole shares only.',
+  insufficient_position: "You don't have that many shares.",
+  has_long_position: 'Sell your shares before shorting.',
+  has_short_position: 'Cover your short before buying.',
+  crypto_long_only: "Crypto can't be shorted.",
+  not_tradable: "This can't be traded right now.",
+  not_fractionable: 'This one trades in whole shares.',
+  order_not_open: 'That order is already closed.',
+  order_not_found: "Couldn't find that order.",
+  invalid_order: 'Check the order details.',
+  instrument_not_found: "Couldn't find that stock or coin.",
+  kid_only: 'Only kids can trade.',
+  market_data_unavailable: "Charts aren't available right now.",
 };
 
 export class ApiError extends Error {
