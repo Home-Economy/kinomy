@@ -1,0 +1,93 @@
+# Production stack: Postgres, a one-shot migration run, the API (with the web
+# app) and the market service. Works as a Coolify "Docker Compose" resource or
+# with `docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d`.
+# Variables: deploy/.env.example. Setup and first deploy: deploy/README.md.
+services:
+  db:
+    build: ./db/docker
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: kinomy
+      KINOMY_API_PASSWORD: ${KINOMY_API_PASSWORD:?set KINOMY_API_PASSWORD}
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_cron
+      - -c
+      - cron.database_name=kinomy
+      - -c
+      - cron.timezone=UTC
+    volumes:
+      - kinomy-db:/var/lib/postgresql/data
+      # Replaces the image's dev init.sql (dev passwords, test database).
+      - ./db/docker/prod-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kinomy"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Applies new migrations as the superuser, then exits. The API and the market
+  # service start only after it succeeds.
+  migrate:
+    build: &app-build
+      context: .
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:?set CLERK_PUBLISHABLE_KEY}
+    image: kinomy-app
+    command: ["node", "scripts/migrate.js"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/kinomy
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: *app-build
+    image: kinomy-app
+    restart: unless-stopped
+    environment: &app-env
+      NODE_ENV: production
+      PORT: 8787
+      DATABASE_URL: postgres://kinomy_api:${KINOMY_API_PASSWORD}@db:5432/kinomy
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY}
+      CLERK_WEBHOOK_SIGNING_SECRET: ${CLERK_WEBHOOK_SIGNING_SECRET:-}
+      BUNNY_STORAGE_ZONE: ${BUNNY_STORAGE_ZONE:?set BUNNY_STORAGE_ZONE}
+      BUNNY_STORAGE_KEY: ${BUNNY_STORAGE_KEY:?set BUNNY_STORAGE_KEY}
+      BUNNY_STORAGE_HOST: ${BUNNY_STORAGE_HOST:-storage.bunnycdn.com}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    expose:
+      - "8787"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Streams prices and fills orders. Exactly one copy: a Postgres advisory lock
+  # makes a second copy exit, and losing the lock connection exits with code 1,
+  # so the restart policy brings it back.
+  market:
+    image: kinomy-app
+    command: ["node", "server/src/market/index.js"]
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      DATABASE_POOL_SIZE: 5
+      ALPACA_KEY_ID: ${ALPACA_KEY_ID:-}
+      ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY:-}
+      ALPACA_TRADING_URL: ${ALPACA_TRADING_URL:-https://paper-api.alpaca.markets}
+      MARKET_ENABLED: ${MARKET_ENABLED:-1}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  kinomy-db:

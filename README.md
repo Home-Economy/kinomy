@@ -28,6 +28,11 @@ cp server/.env.example server/.env   # add Clerk keys, or set KINOMY_DEV_AUTH=1 
 (cd server && npm run market)        # market service: live prices and order fills (trading)
 ```
 
+## Deploy
+
+Production runs `docker-compose.prod.yml` (Postgres, migrations, API + web app, market service). See
+[deploy/README.md](deploy/README.md).
+
 ## How the backend fits together
 
 - **Money only moves inside Postgres.** Each action is one `SECURITY DEFINER` function in the `api` schema. It checks membership and role, the PIN, the idempotency key, balances, the freeze, and the daily limit, then posts a double-entry transaction and writes notifications, all in one database transaction. Clients can only `SELECT` (filtered by RLS) and call `api.*`.

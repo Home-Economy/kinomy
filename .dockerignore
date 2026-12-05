@@ -1,0 +1,14 @@
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+.git
+web/dist
+server/.data
+ios
+android
+docs
+assets
+db/tests
+db/tests-node
+db/test-support
