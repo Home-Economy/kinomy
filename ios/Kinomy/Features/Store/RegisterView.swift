@@ -182,7 +182,9 @@ private struct CheckoutView: View {
   @State private var scanning = false
   /// One key for this whole checkout: a retry after a lost response (another
   /// tap, scan or request) replays the first charge instead of charging twice.
-  /// A failed attempt rolls back on the server, so the key stays usable.
+  /// A failed attempt rolls back on the server, so the key stays usable. It's
+  /// replaced when a store request ends unpaid (canceled, declined or expired):
+  /// that request used the key, so reusing it would be `idempotency_key_reused`.
   @State private var key = APIClient.newIdempotencyKey()
   @State private var reader = NFCReader()
 
@@ -363,6 +365,7 @@ private struct CheckoutView: View {
     default:
       error = "\(r.sale.kid.displayName)'s request was \(r.sale.status.label.lowercased())."
       sale = nil
+      key = APIClient.newIdempotencyKey()
       step = .choose
       Haptics.error()
     }
@@ -386,6 +389,7 @@ private struct CheckoutView: View {
         }
       }
       sale = nil
+      key = APIClient.newIdempotencyKey()
       step = .choose
     case .paid: onPaid()
     }

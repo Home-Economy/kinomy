@@ -107,8 +107,8 @@ Design: [superpowers/specs/2026-12-03-store-register-design.md](superpowers/spec
   - The register, its checkout and the kid's pay code live in the ViewModel (`AppModel`), so rotating the
     phone keeps the register locked with its cart. Checkout calls run in the ViewModel's scope.
   - The checkout's idempotency key rotates when a store request ends unpaid (canceled, declined or expired), so
-    another request or a card tap isn't refused as `idempotency_key_reused`. The iPhone `CheckoutView` keeps one
-    key for the whole checkout and still has this bug.
+    another request or a card tap isn't refused as `idempotency_key_reused`. The iPhone `CheckoutView` does the
+    same (2026-12-04).
   - The pay code countdown counts 60 s from when the code arrived (`SystemClock.elapsedRealtime()`), not the
     phone's wall clock against `expires_at`. The screen checks `pay_code` again on resume.
   - NFC uses reader mode, armed again on every resume because Android drops it when the activity pauses. Only the
