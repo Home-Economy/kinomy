@@ -266,7 +266,7 @@ private fun ItemsPane(app: AppModel, session: RegisterSession, store: StoreModel
                 }
             }
             items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                StoreEmpty("No items yet", "Add items in Store → Items, or use the keypad.")
+                StoreEmpty("No items yet", "Add items in Store → Items, or use the keypad.", BoPose.Thinking)
             }
             else -> items(items, key = { it.itemId }) { item ->
                 val inCart = session.cart.quantity(item)

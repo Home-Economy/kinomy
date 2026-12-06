@@ -140,7 +140,7 @@ private fun KinomyRoot(app: AppModel) {
         Surface(Modifier.fillMaxSize().padding(padding).imePadding(), color = Cobalt.Background) {
             when {
                 BuildConfig.CLERK_PUBLISHABLE_KEY.isBlank() -> Screen("Set up kinomy") {
-                    Bo()
+                    Bo(pose = BoPose.Thinking)
                     Text("Add CLERK_PUBLISHABLE_KEY to local.properties and rebuild to sign in.")
                 }
                 !initialized && initError != null -> Screen("Can't connect to Clerk") {
@@ -195,7 +195,7 @@ private enum class Tab(val label: String, val icon: Int) {
 private fun ComingSoon(title: String, subtitle: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Bo(130)
+            Bo(130, BoPose.Thinking)
             Display(title)
             Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

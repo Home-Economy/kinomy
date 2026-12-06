@@ -205,11 +205,11 @@ fun StoreReceipt(sale: StoreSale, title: String = "Paid", note: String? = null) 
 
 /** A centered "nothing here" card. */
 @Composable
-internal fun StoreEmpty(title: String, subtitle: String) {
+internal fun StoreEmpty(title: String, subtitle: String, pose: BoPose = BoPose.Sleeping) {
     Panel {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Bo(90)
+            Bo(90, pose)
             Text(title, style = MaterialTheme.typography.titleMedium, color = Cobalt.Text)
             Text(subtitle, color = Cobalt.Muted, textAlign = TextAlign.Center)
         }

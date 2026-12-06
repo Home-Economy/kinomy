@@ -1,6 +1,5 @@
 package com.jiayangchen.kinomy
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -19,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -108,7 +106,7 @@ fun AuthScreen(app: AppModel) {
                 enabled = !flow.working && typed.isNotBlank())
         }
         flow.step == AuthFlow.Step.START -> Screen("") {
-            Bo()
+            Bo(pose = BoPose.Cheer)
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Display("kinomy", 42) }
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text("Your family's money, for real.", color = Cobalt.Muted)
@@ -207,12 +205,6 @@ private fun KidSetup(app: AppModel, flow: AuthFlow, token: String, close: () -> 
     }
 }
 
-@Composable
-fun Bo(size: Int = 128) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.bo), "Bo the bull", Modifier.size(size.dp))
-    }
-}
 
 @Composable
 fun LoadingScreen() {

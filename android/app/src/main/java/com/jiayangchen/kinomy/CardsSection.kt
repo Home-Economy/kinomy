@@ -34,7 +34,7 @@ fun CardsSection(app: AppModel, cards: List<StoreCard>, reload: suspend () -> Un
         if (nfc == NfcState.NONE) Text("This phone can't read NFC cards.", color = Cobalt.Muted)
         else Pill("Add a card", { adding = AddCardTarget() }, secondary = true)
         if (cards.isEmpty()) {
-            StoreEmpty("No cards yet",
+            StoreEmpty(pose = BoPose.Card, title = "No cards yet", subtitle =
                 "Kids can tap an NFC card or sticker on your phone to pay at the register, no PIN needed. Each tap is capped.")
         } else Panel {
             cards.forEachIndexed { index, card ->

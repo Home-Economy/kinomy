@@ -121,7 +121,7 @@ private fun ItemsList(
     val scope = rememberCoroutineScope()
     Pill("Add item", { edit("new") }, secondary = true)
     if (items.isEmpty()) {
-        StoreEmpty("Nothing for sale yet", "Add treats, screen time or privileges, and price them in kinomy dollars.")
+        StoreEmpty("Nothing for sale yet", "Add treats, screen time or privileges, and price them in kinomy dollars.", BoPose.Thinking)
         return
     }
     fun move(index: Int, delta: Int) {
@@ -221,7 +221,7 @@ private fun SalesSection(app: AppModel, open: (StoreSale) -> Unit) {
         ErrorText(error)
         when {
             shown == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-            shown.isEmpty() -> StoreEmpty("No sales yet", "Sales from the shop and the register show up here.")
+            shown.isEmpty() -> StoreEmpty("No sales yet", "Sales from the shop and the register show up here.", BoPose.Saving)
             else -> Panel {
                 shown.forEachIndexed { index, sale ->
                     if (index > 0) HorizontalDivider(color = Cobalt.Divider)

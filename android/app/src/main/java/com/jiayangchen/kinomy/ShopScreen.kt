@@ -58,7 +58,7 @@ fun ShopScreen(app: AppModel) = key(app.familyId) {
                 }
             } else {
                 if (data.items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    StoreEmpty("The store is empty", "Ask a parent to add something to buy.")
+                    StoreEmpty("The store is empty", "Ask a parent to add something to buy.", BoPose.Shrug)
                 }
                 items(data.items, key = { it.itemId }) { item ->
                     ItemTile(app, item) { buyingId = item.itemId }

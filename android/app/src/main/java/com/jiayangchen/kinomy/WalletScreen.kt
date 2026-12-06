@@ -64,7 +64,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
         }) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Image(painterResource(R.drawable.bo), null, Modifier.size(38.dp))
+                Image(painterResource(R.drawable.bo_peeking), null, Modifier.size(38.dp))
                 Box(Modifier.weight(1f)) {
                     TextButton(onClick = { menu = true }) {
                         Text((app.current?.familyName ?: "kinomy") + " family ▾", maxLines = 1)

@@ -102,8 +102,9 @@ exist. Your job is the Android equivalent of **Project 1 (Core)**, at the same f
     `#3366FF`, accent text `#7B9BFF`, gain `#34D399`, loss `#F87171`, caramel `#D9833F` (mascot only).
   - Fonts: Bricolage Grotesque ExtraBold for display and balances, Inter for everything else. The TTFs are in
     `ios/Kinomy/Resources/Fonts/` (OFL licenses included).
-  - Pill buttons and 28dp cards. Bo the bull placeholder: `assets/bo-placeholder.svg` (convert it to a vector
-    drawable).
+  - Pill buttons and 28dp cards. Bo the bull: `BoPose` / `Bo()` in `Mascot.kt`, art in
+    `res/drawable-nodpi/bo_<pose>.webp`, built from `assets/bo` by `node scripts/bo-assets.mjs`. The launcher
+    icon still uses the `bo.xml` placeholder (built from `assets/bo-placeholder.svg`).
   - Material 3 conventions (bottom nav, sheets, predictive back, edge-to-edge) styled consistently. Polish is a
     requirement, not a later pass.
 
