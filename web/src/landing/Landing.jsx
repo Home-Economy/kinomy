@@ -166,7 +166,7 @@ function Hero() {
             <WalletScreen />
           </Phone>
           <Bo pose="waving" size={168} eager className="absolute -bottom-2 -left-3 w-[30%] sm:-left-8 sm:w-[168px]" />
-          <p className="relative mt-4 pl-[28%] text-right text-[12px] text-muted sm:pl-0">The Park family&rsquo;s example wallet. Names and numbers are made up.</p>
+          <p className="relative mt-4 pl-[30%] text-right text-[12px] text-muted sm:pl-[150px]">The Park family&rsquo;s example wallet. Names and numbers are made up.</p>
         </div>
       </Container>
     </section>
