@@ -27,7 +27,8 @@
 
 @custom-variant paper (&:where([data-theme='paper'], [data-theme='paper'] *));
 
-:root {
+:root,
+[data-theme='night'] {
   /* night */
   --k-bg: #0d111b;
   --k-surface: #151a26;
@@ -94,7 +95,7 @@
   color-scheme: light;
 }
 
-@theme {
+@theme inline {
   --color-*: initial;
   --color-bg: var(--k-bg);
   --color-surface: var(--k-surface);
