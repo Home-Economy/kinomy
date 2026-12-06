@@ -50,7 +50,7 @@ The sign-in screens read the instance settings at runtime, so these are dashboar
 | `App/` | Entry point, root routing, push registration, Info.plist, entitlements |
 | `Config/` | xcconfigs (Clerk publishable key, API URL) and `AppConfig` |
 | `Theme/` | Cobalt tokens, fonts, pill buttons, cards, form helpers, money formatting, haptics |
-| `Mascot/` | `Mascot(pose:)`. Drop final art into the asset catalog as `bo-<pose>`; a drawn placeholder shows until then |
+| `Mascot/` | `Mascot(pose:)`. Art is in the asset catalog as `bo-<pose>`, built from `assets/bo` by `node scripts/bo-assets.mjs` |
 | `Networking/` | API client (Clerk token as Bearer), models, realtime WebSocket |
 | `Security/` | PIN keypad, Face ID keychain vault, the coordinator that asks for a PIN and retries on a wrong one, the NFC card reader |
 | `State/` | `AppModel`: families, selected family, home data |

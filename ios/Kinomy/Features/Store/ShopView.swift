@@ -24,7 +24,7 @@ struct ShopView: View {
           if data.items.isEmpty {
             Card {
               VStack(spacing: Theme.Spacing.m) {
-                Mascot(pose: .thinking, size: 90)
+                Mascot(pose: .shrug, size: 90)
                 Text("The store is empty").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
                 Text("Ask a parent to add something to buy.").font(Theme.body(14)).foregroundStyle(Theme.muted)
               }

@@ -146,8 +146,9 @@ struct BalanceCard: View {
         .padding(.top, Theme.Spacing.m)
       }
     }
-    .overlay(alignment: .topTrailing) {
-      // Bo peeks over the card edge (brand moment, not a money screen).
+    .background(alignment: .topTrailing) {
+      // Bo peeks over the card edge (brand moment, not a money screen). Behind
+      // the card, so the card hides where the head art is cut off.
       Mascot(pose: .peeking, size: 64).offset(x: -18, y: -30).allowsHitTesting(false)
     }
     .padding(.top, Theme.Spacing.l)

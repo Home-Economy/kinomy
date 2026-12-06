@@ -57,7 +57,7 @@ struct ErrorStateView: View {
 
   var body: some View {
     VStack(spacing: Theme.Spacing.l) {
-      Mascot(pose: .worried, size: 120)
+      Mascot(pose: .shrug, size: 130)
       Text("Can't load kinomy").screenTitle()
       Text(message).font(Theme.body(16)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
       Button("Try again", action: retry).buttonStyle(.pill)

@@ -235,7 +235,7 @@ private struct EmptyChores: View {
   var body: some View {
     Card {
       VStack(spacing: Theme.Spacing.m) {
-        Mascot(pose: .thinking, size: 90)
+        Mascot(pose: .chores, size: 90)
         Text(text).font(Theme.body(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
       }
       .frame(maxWidth: .infinity)
