@@ -13,12 +13,18 @@ import OrderPanel from './OrderPanel.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
+import { TradeAuthProvider } from './TradeAuth.jsx';
 import Watchlist from './Watchlist.jsx';
 import { useInvest, useIsDesktop, useOrderHistory } from './useInvest.js';
 
 export default function InvestPage() {
-  const { isParent } = useFamily();
-  return isParent ? <ParentInvest /> : <KidInvest />;
+  const { isParent, familyId } = useFamily();
+  if (isParent) return <ParentInvest />;
+  return (
+    <TradeAuthProvider familyId={familyId}>
+      <KidInvest />
+    </TradeAuthProvider>
+  );
 }
 
 function ParentInvest() {
