@@ -17,9 +17,9 @@ export default function PortfolioHeader({ familyId, portfolio, status, compact =
   }
   const delayed = status && (status.stock_feed_stale || status.crypto_feed_stale);
   return (
-    <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-tile bg-surface px-5 py-4'}`}>
+    <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-lg border border-line bg-surface px-5 py-4'}`}>
       <div>
-        <p className="section-label">Investing</p>
+        <p className="text-[13px] font-semibold text-ink-2">Investing account</p>
         <p className="money-display text-[34px]">{formatMoney(value)}</p>
       </div>
       <Stat label="Today" value={signedMoney(day)} className={tone(day)} />
@@ -40,14 +40,14 @@ function Stat({ label, value, className = '' }) {
   return (
     <div>
       <p className="text-[13px] text-muted">{label}</p>
-      <p className={`text-[18px] font-semibold tabular-nums ${className}`}>{value}</p>
+      <p className={`money text-[18px] font-semibold ${className}`}>{value}</p>
     </div>
   );
 }
 
 function Badge({ icon: Icon, warn, children }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold ${warn ? 'bg-caramel-soft text-caramel' : 'bg-surface-2 text-muted'}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-[13px] font-semibold ${warn ? 'bg-caramel-soft text-caramel' : 'bg-surface-2 text-ink-2'}`}>
       <Icon className="size-3.5" /> {children}
     </span>
   );

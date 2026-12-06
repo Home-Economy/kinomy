@@ -45,7 +45,7 @@ export default function ReviewChoreModal({ chore, onClose, onDone }) {
           </p>
         </div>
         {chore.has_photo && <ChorePhoto familyId={familyId} occurrenceId={chore.occurrence_id} className="aspect-[4/3] w-full" />}
-        {chore.submit_note && <p className="rounded-field bg-surface-2 px-4 py-3 text-[15px]">&ldquo;{chore.submit_note}&rdquo;</p>}
+        {chore.submit_note && <p className="rounded-md bg-surface-2 px-4 py-3 text-[15px]">&ldquo;{chore.submit_note}&rdquo;</p>}
         <ErrorText error={error} />
         {sendingBack ? (
           <form onSubmit={sendBack} className="flex flex-col gap-4">

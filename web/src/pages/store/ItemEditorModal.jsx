@@ -81,7 +81,7 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
           </div>
         ) : (
           <button type="button" onClick={() => file.current?.click()} disabled={uploading}
-            className="relative overflow-hidden rounded-tile bg-surface-2 transition hover:bg-surface-3">
+            className="relative overflow-hidden rounded-lg bg-surface-2 transition hover:bg-surface-3">
             {preview ? <img src={preview} alt="" className="aspect-[4/3] w-full object-cover" />
               : photoPath && item ? <ItemArt familyId={familyId} item={item} className="aspect-[4/3] w-full" />
                 : <span className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-muted">

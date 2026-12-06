@@ -23,7 +23,7 @@ export default function QrScanner({ onCode }) {
   }, []);
 
   return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-tile bg-black">
+    <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-black">
       <video ref={video} className="size-full object-cover" muted playsInline />
       {failed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-muted">

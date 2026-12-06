@@ -1,7 +1,7 @@
 // /invest. Kids get the trading desk (or MobileInvest below lg); parents get
 // the leaderboard and each kid's portfolio and controls.
 import { useEffect, useRef, useState } from 'react';
-import { Card, ErrorText, Modal, Spinner } from '../../components/ui.jsx';
+import { Card, ErrorText, Modal, Spinner, PageHeader, Section } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
@@ -25,12 +25,13 @@ function ParentInvest() {
   const [kid, setKid] = useState(null);
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="title text-[28px] lg:text-[32px]">Investing</h1>
-      <Card>
-        <h2 className="section-label mb-2">Leaderboard</h2>
-        <Leaderboard onSelect={(e) => setKid(e)} />
-        <p className="mt-3 text-[13px] text-muted">Tap a kid to see their portfolio and set their trading controls.</p>
-      </Card>
+      <PageHeader title="Investing" subtitle="Real market prices, simulated money. Open a kid to see their portfolio and set their controls." />
+      <Section title="Family leaderboard" boxed>
+        <div className="px-5 pb-4">
+          <Leaderboard onSelect={(e) => setKid(e)} />
+          <p className="mt-3 text-[13px] text-muted">Ranked by time-weighted return, so adding or taking out money doesn&rsquo;t change the order.</p>
+        </div>
+      </Section>
       {kid && (
         <Modal open wide onClose={() => setKid(null)} title={kid.display_name}>
           <KidInvesting kid={kid} />
@@ -127,7 +128,7 @@ function KidInvest() {
     <div className="flex flex-col gap-3">
       <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} />
       <div className="grid h-[calc(100dvh-170px)] min-h-[520px] grid-cols-[240px_minmax(0,1fr)_320px] gap-3">
-        <div className="flex min-h-0 flex-col rounded-tile bg-surface p-3">
+        <div className="flex min-h-0 flex-col rounded-lg bg-surface p-3">
           <p className="section-label mb-2">Watchlist</p>
           <Watchlist familyId={familyId} items={data.watchlist} onChange={data.setWatchlist}
             selected={focusedSymbol} onSelect={setSymbol} />
@@ -145,7 +146,7 @@ function KidInvest() {
               }))} />
           </div>
         </div>
-        <div className="min-h-0 overflow-y-auto rounded-tile bg-surface p-4">
+        <div className="min-h-0 overflow-y-auto rounded-lg bg-surface p-4">
           <OrderPanel familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => data.reload()} />
         </div>
       </div>
@@ -160,7 +161,7 @@ const TABS = [['positions', 'Positions'], ['orders', 'Orders'], ['history', 'His
 function BottomTabs({ familyId, data, onSymbol, onCancel, cancelingId }) {
   const [tab, setTab] = useState('positions');
   return (
-    <div className="rounded-tile bg-surface p-4">
+    <div className="rounded-lg bg-surface p-4">
       <div className="mb-3 flex gap-1 border-b border-divider" role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}

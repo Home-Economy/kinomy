@@ -40,7 +40,7 @@ export default function PayCodeModal({ code, onNewCode, onClose }) {
       ) : (
         <div className="flex flex-col items-center gap-4">
           <p className="text-center text-[15px] text-muted">Show this to the parent at the register.</p>
-          <div className={`relative rounded-tile bg-white p-5 transition ${left === 0 ? 'opacity-15 blur-sm' : ''}`}>
+          <div className={`relative rounded-lg bg-white p-5 transition ${left === 0 ? 'opacity-15 blur-sm' : ''}`}>
             <QRCodeSVG value={`kinomy://pay?code=${code.code}`} size={240} level="M" />
           </div>
           <p className="text-[20px] font-semibold">{home.me.display_name}</p>

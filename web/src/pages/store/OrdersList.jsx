@@ -44,7 +44,7 @@ export function SaleRow({ sale, sub, right, onClick }) {
     <li className="flex items-center gap-3">
       {onClick ? (
         <button type="button" onClick={onClick}
-          className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-field px-2 py-3 text-left transition hover:bg-surface-2">
+          className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-3 text-left transition hover:bg-surface-2">
           {main}
         </button>
       ) : <div className="flex min-w-0 flex-1 items-center gap-3 py-3">{main}</div>}

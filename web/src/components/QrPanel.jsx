@@ -23,13 +23,13 @@ export function QrPanel({ qrValue, link, expiresAt }) {
 
   return (
     <div className="flex flex-col items-center gap-4">
-      <div className={`rounded-tile bg-white p-4 transition ${left === 0 ? 'opacity-20 blur-sm' : ''}`}>
+      <div className={`rounded-lg bg-white p-4 transition ${left === 0 ? 'opacity-20 blur-sm' : ''}`}>
         <QRCodeSVG value={qrValue} size={220} level="M" />
       </div>
       <p className={`text-[15px] font-medium ${left ? 'text-muted' : 'text-loss'}`}>
         {left === 0 ? 'Expired' : long ? `Expires ${new Date(expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : `Expires in ${mm}:${ss}`}
       </p>
-      <button type="button" onClick={copy} className="flex w-full items-center gap-2 rounded-field bg-surface-2 px-4 py-3 text-left text-[14px] hover:bg-surface-3">
+      <button type="button" onClick={copy} className="flex w-full items-center gap-2 rounded-md bg-surface-2 px-4 py-3 text-left text-[14px] hover:bg-surface-3">
         <span className="min-w-0 flex-1 truncate text-muted">{link}</span>
         {copied ? <Check className="size-4 text-gain" /> : <Copy className="size-4" />}
         <span className="sr-only">Copy link</span>

@@ -199,7 +199,7 @@ export default function OrderPanel({ familyId, symbol, portfolio, onPlaced }) {
           </Button>
         </>
       ) : (
-        <div className="flex flex-col gap-3 rounded-tile bg-surface-2/60 p-4">
+        <div className="flex flex-col gap-3 rounded-lg bg-surface-2/60 p-4">
           <p className="section-label">Review</p>
           <p className="text-[17px] font-semibold">
             {SIDE_LABEL[effSide]} {effMode === 'dollars' ? formatMoney(cents) : `${formatQty(qty)} ${isStock ? 'shares' : ''}`} of {symbol}
@@ -220,7 +220,7 @@ export default function OrderPanel({ familyId, symbol, portfolio, onPlaced }) {
       {!reviewing && <ErrorText error={error} />}
 
       {shownOrder && (
-        <div className="flex items-start gap-3 rounded-tile bg-surface-2/60 p-3 text-[14px]" role="status">
+        <div className="flex items-start gap-3 rounded-lg bg-surface-2/60 p-3 text-[14px]" role="status">
           {shownOrder.status === 'filled' ? <CircleCheck className="mt-0.5 size-4 text-gain" /> : <Clock className="mt-0.5 size-4 text-accent-text" />}
           <p>
             <span className="font-semibold">

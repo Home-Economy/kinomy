@@ -10,26 +10,34 @@ import { rpc } from '../../../lib/api.js';
 import { RANGES, changePct, fetchBars, formatPct, formatPrice, tone, usePrice } from '../../../lib/market.js';
 import { ema, macd, rsi, sma, volume } from './indicators.js';
 import { DrawingManager } from './drawings/tools.js';
+import { alpha, themeColors } from '../../../lib/themeColors.js';
 import DrawingToolbar from './DrawingToolbar.jsx';
 import IndicatorMenu from './IndicatorMenu.jsx';
 
-const GAIN = '#34d399';
-const LOSS = '#f87171';
-const THEME = {
-  layout: {
-    background: { type: ColorType.Solid, color: '#161a26' },
-    textColor: '#98a0b3',
-    fontFamily: 'Inter, system-ui, sans-serif',
-    attributionLogo: false,
-    panes: { separatorColor: '#232a3b', separatorHoverColor: '#2c3449' },
-  },
-  grid: { vertLines: { color: '#1f2533' }, horzLines: { color: '#1f2533' } },
-  crosshair: { mode: CrosshairMode.Normal },
-  rightPriceScale: { borderColor: '#232a3b' },
-  timeScale: { borderColor: '#232a3b', timeVisible: true, secondsVisible: false },
-  autoSize: true,
-};
-const OVERLAYS = { sma20: ['#f5c542', (b) => sma(b, 20)], sma50: ['#d9833f', (b) => sma(b, 50)], ema20: ['#c084fc', (b) => ema(b, 20)] };
+// Colors come from the theme tokens (night or paper). They're read again
+// each time a chart is created, so a theme change in Settings carries over.
+let C, GAIN, LOSS, THEME, OVERLAYS;
+function readPalette() {
+  C = themeColors();
+  GAIN = C.gain;
+  LOSS = C.loss;
+  THEME = {
+    layout: {
+      background: { type: ColorType.Solid, color: C.surface },
+      textColor: C.muted,
+      fontFamily: 'Inter, system-ui, sans-serif',
+      attributionLogo: false,
+      panes: { separatorColor: C.line, separatorHoverColor: C['line-strong'] },
+    },
+    grid: { vertLines: { color: alpha(C['line-strong'], 0.35) }, horzLines: { color: alpha(C['line-strong'], 0.35) } },
+    crosshair: { mode: CrosshairMode.Normal },
+    rightPriceScale: { borderColor: C.line },
+    timeScale: { borderColor: C.line, timeVisible: true, secondsVisible: false },
+    autoSize: true,
+  };
+  OVERLAYS = { sma20: [C.gold, (b) => sma(b, 20)], sma50: [C.caramel, (b) => sma(b, 50)], ema20: ['#a98bf0', (b) => ema(b, 20)] };
+}
+readPalette();
 
 // Keep writes for the same symbol in order even when its panel is remounted.
 const drawingSaves = new Map();
@@ -77,6 +85,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
 
   // The chart, once per mount.
   useEffect(() => {
+    readPalette();
     const chart = createChart(box.current, THEME);
     const candle = chart.addSeries(CandlestickSeries, {
       upColor: GAIN, downColor: LOSS, borderUpColor: GAIN, borderDownColor: LOSS, wickUpColor: GAIN, wickDownColor: LOSS,
@@ -202,7 +211,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     if (indicators.includes('volume')) {
       const v = add(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' } });
       v.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-      v.setData(volume(bars, 'rgba(52,211,153,0.35)', 'rgba(248,113,113,0.35)'));
+      v.setData(volume(bars, alpha(GAIN, 0.35), alpha(LOSS, 0.35)));
       volRef.current = v;
     }
     for (const [id, [color, fn]] of Object.entries(OVERLAYS)) {
@@ -210,17 +219,17 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     }
     let pane = 1;
     if (indicators.includes('rsi')) {
-      const r = add(LineSeries, { color: '#7b9bff', lineWidth: 1.5, lastValueVisible: true }, pane);
+      const r = add(LineSeries, { color: C['accent-text'], lineWidth: 1.5, lastValueVisible: true }, pane);
       r.setData(rsi(bars));
-      r.createPriceLine({ price: 70, color: '#98a0b3', lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
-      r.createPriceLine({ price: 30, color: '#98a0b3', lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
+      r.createPriceLine({ price: 70, color: C.muted, lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
+      r.createPriceLine({ price: 30, color: C.muted, lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
       pane += 1;
     }
     if (indicators.includes('macd')) {
       const m = macd(bars);
-      add(HistogramSeries, {}, pane).setData(m.histogram.map((p) => ({ ...p, color: p.value >= 0 ? 'rgba(52,211,153,0.5)' : 'rgba(248,113,113,0.5)' })));
-      add(LineSeries, { color: '#7b9bff', lineWidth: 1.5 }, pane).setData(m.macd);
-      add(LineSeries, { color: '#d9833f', lineWidth: 1.5 }, pane).setData(m.signal);
+      add(HistogramSeries, {}, pane).setData(m.histogram.map((p) => ({ ...p, color: p.value >= 0 ? alpha(GAIN, 0.5) : alpha(LOSS, 0.5) })));
+      add(LineSeries, { color: C['accent-text'], lineWidth: 1.5 }, pane).setData(m.macd);
+      add(LineSeries, { color: C.caramel, lineWidth: 1.5 }, pane).setData(m.signal);
     }
     const panes = chart.panes();
     for (let i = 1; i < panes.length; i++) panes[i].setHeight(110);
@@ -254,7 +263,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const pct = useMemo(() => (shown && first ? changePct(shown.close, first.open) : null), [shown, first]);
 
   return (
-    <div className={`flex h-full min-h-0 flex-col overflow-hidden rounded-tile bg-surface ${className}`}>
+    <div className={`flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-surface ${className}`}>
       <div className="flex flex-wrap items-center gap-1 border-b border-divider px-2 py-1.5">
         <div className="flex gap-0.5" role="radiogroup" aria-label="Chart range">
           {RANGES.map((r) => (

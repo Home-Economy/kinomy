@@ -17,7 +17,7 @@ export default function Shell({ children }) {
   const handOver = isParent ? home?.to_hand_over_count ?? 0 : 0;
   const path = useLocation().pathname;
   // The trading desk uses the whole width on wide screens.
-  const wide = path === '/invest';
+  const wide = path === '/invest' && !isParent;
 
   useEffect(() => { window.scrollTo(0, 0); }, [path]);
 

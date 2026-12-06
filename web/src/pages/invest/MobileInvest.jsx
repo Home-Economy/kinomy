@@ -2,7 +2,7 @@
 // the order ticket in a sheet.
 import { useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
-import { Card, Modal } from '../../components/ui.jsx';
+import { Card, Modal, buttonClass } from '../../components/ui.jsx';
 import ChartPanel from './chart/ChartPanel.jsx';
 import OrderPanel from './OrderPanel.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
@@ -21,7 +21,7 @@ export default function MobileInvest({ familyId, data, symbol, onSymbol, onCance
         <ChartPanel familyId={familyId} symbol={symbol} drawingsEnabled={false} />
       </div>
       <button type="button" onClick={() => setTrading(true)}
-        className="flex h-12 items-center justify-center gap-2 rounded-full bg-accent text-[16px] font-semibold text-white hover:bg-accent-hover">
+        className={buttonClass('primary', 'lg', 'w-full')}>
         <ArrowLeftRight className="size-5" /> Trade {symbol}
       </button>
       <Card>

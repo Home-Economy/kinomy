@@ -35,17 +35,17 @@ export default function SubmitChoreModal({ chore, onClose, onDone }) {
           <p className="text-[15px] text-muted">A parent checks it, then you get {formatMoney(chore.price_cents)}.</p>
         </div>
         {chore.review_note && (
-          <p className="rounded-field bg-caramel-soft px-4 py-3 text-[15px]"><b>Sent back:</b> {chore.review_note}</p>
+          <p className="rounded-md bg-caramel-soft px-4 py-3 text-[15px]"><b>Sent back:</b> {chore.review_note}</p>
         )}
         <Field label="Photo (optional)">
           {preview ? (
             <div className="relative">
-              <img src={preview} alt="Your photo" className="max-h-64 w-full rounded-field object-cover" />
+              <img src={preview} alt="Your photo" className="max-h-64 w-full rounded-md object-cover" />
               <button type="button" onClick={() => setFile(null)} aria-label="Remove photo"
                 className="absolute top-2 right-2 grid size-9 place-items-center rounded-full bg-black/60"><X className="size-5" /></button>
             </div>
           ) : (
-            <span className="flex h-28 cursor-pointer items-center justify-center gap-2 rounded-field border-2 border-dashed border-surface-2 text-[15px] font-semibold text-muted hover:border-accent-text hover:text-ink">
+            <span className="flex h-28 cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-surface-2 text-[15px] font-semibold text-muted hover:border-accent-text hover:text-ink">
               <Camera className="size-5" /> Add a photo
               <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

@@ -37,7 +37,7 @@ export default function SymbolSearch({ familyId, onPick, placeholder = 'Search s
 
   return (
     <div ref={ref} className="relative">
-      <label className="flex items-center gap-2 rounded-field bg-surface-2 px-3 py-2 focus-within:ring-2 ring-accent-text">
+      <label className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2 focus-within:ring-2 ring-accent-text">
         <Search className="size-4 text-muted" />
         <input value={query} placeholder={placeholder} aria-label="Search symbols" maxLength={40}
           onFocus={() => setOpen(true)}
@@ -52,7 +52,7 @@ export default function SymbolSearch({ familyId, onPick, placeholder = 'Search s
           className="w-full bg-transparent text-[14px] outline-none placeholder:text-muted/70" />
       </label>
       {open && results && (
-        <ul className="absolute inset-x-0 top-11 z-30 max-h-80 overflow-y-auto rounded-field border border-divider bg-surface p-1 shadow-xl">
+        <ul className="absolute inset-x-0 top-11 z-30 max-h-80 overflow-y-auto rounded-md border border-divider bg-surface p-1 shadow-xl">
           {results.length === 0 && <li className="px-3 py-3 text-[14px] text-muted">No matches.</li>}
           {results.map((r, i) => {
             const pct = r.change_pct == null ? null : Number(r.change_pct);

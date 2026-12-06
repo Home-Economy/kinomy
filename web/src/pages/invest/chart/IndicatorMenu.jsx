@@ -20,7 +20,7 @@ export default function IndicatorMenu({ value, onChange }) {
         <ChartLine className="size-4" /> Indicators{value.length ? ` (${value.length})` : ''}
       </button>
       {open && (
-        <ul className="absolute left-0 top-9 z-20 w-48 rounded-field border border-divider bg-surface p-1 shadow-xl">
+        <ul className="absolute left-0 top-9 z-20 w-48 rounded-md border border-divider bg-surface p-1 shadow-xl">
           {INDICATORS.map((i) => (
             <li key={i.id}>
               <button type="button" onClick={() => toggle(i.id)}

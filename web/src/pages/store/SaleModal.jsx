@@ -35,7 +35,7 @@ export default function SaleModal({ sale: initial, onClose, onChanged }) {
           <p className="money-display text-[44px]">{formatMoney(sale.total_cents)}</p>
           <p className="text-[15px] text-muted">{statusLabel(sale)} · {methodLabel(sale)}</p>
         </div>
-        <ul className="divide-y divide-divider rounded-tile bg-surface-2 px-4">
+        <ul className="divide-y divide-divider rounded-lg bg-surface-2 px-4">
           {sale.lines.map((l, i) => (
             <li key={i} className="flex items-center gap-3 py-3">
               <span aria-hidden className="w-7 text-center text-[20px]">{l.emoji ?? '•'}</span>
