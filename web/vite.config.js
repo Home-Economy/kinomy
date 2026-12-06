@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath } from 'node:url';
 
 // In development the API runs on :8787; the proxy keeps everything same-origin.
 const api = process.env.KINOMY_API_URL || 'http://localhost:8787';
@@ -18,8 +19,15 @@ const appFallback = {
   },
 };
 
-export default defineConfig({
+// Local QA without Clerk keys: `VITE_DEV_AUTH=1 npm run dev` swaps @clerk/react
+// for a shim (src/dev/clerkShim.jsx). Never applies to `vite build`.
+export default defineConfig(({ command }) => ({
   plugins: [appFallback, react(), tailwindcss()],
+  resolve: {
+    alias: command === 'serve' && process.env.VITE_DEV_AUTH === '1'
+      ? { '@clerk/react': fileURLToPath(new URL('./src/dev/clerkShim.jsx', import.meta.url)) }
+      : {},
+  },
   build: {
     rollupOptions: {
       input: { landing: 'index.html', app: 'app/index.html' },
@@ -33,4 +41,4 @@ export default defineConfig({
       '/realtime': { target: api, ws: true },
     },
   },
-});
+}));

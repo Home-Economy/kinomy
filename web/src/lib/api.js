@@ -16,6 +16,8 @@ http.interceptors.request.use(async (config) => {
   if (config.url.startsWith('/api/')) {
     const token = await tokenGetter();
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    // Dev server with VITE_DEV_AUTH=1 only (the API trusts this header only under KINOMY_DEV_AUTH).
+    if (import.meta.env.DEV && import.meta.env.VITE_DEV_AUTH === '1' && token) config.headers['X-Dev-User'] = token;
   }
   return config;
 });
