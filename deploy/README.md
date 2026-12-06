@@ -17,8 +17,10 @@ and blocks the release, so the old containers keep running.
 1. New resource → Docker Compose → this repo, compose file `docker-compose.prod.yml`.
 2. Paste the variables from `deploy/.env.example`, with real values. `POSTGRES_PASSWORD` only takes
    effect when the database volume is first created; `KINOMY_API_PASSWORD` is applied on every deploy.
-3. Give the `api` service the domain `https://api.kinomy.jiayangchen.com` (port 8787). That's the
-   host the Android release build calls. The other services get no domain.
+3. Give the `api` service the domains `https://kinomy.jiayangchen.com,https://api.kinomy.jiayangchen.com`
+   (port 8787). `kinomy.jiayangchen.com` is the website: the landing page at `/` and the web app at `/app`
+   (it's also the Clerk production domain). `api.kinomy.jiayangchen.com` is the host the Android release
+   build calls. Both need a DNS record pointing at the server. The other services get no domain.
 4. Deploy.
 
 Without Coolify: `docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d --build`.

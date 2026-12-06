@@ -1,5 +1,6 @@
-// Serves the web app (web/dist, built by Vite) from the same origin as the
-// API, with a content security policy that lets Clerk's browser SDK load.
+// Serves the web build (web/dist, built by Vite) from the same origin as the
+// API, with a content security policy that lets Clerk's browser SDK load:
+// the landing page at /, the app at /app.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,8 @@ export function clerkFrontendHost(key = process.env.CLERK_PUBLISHABLE_KEY || '')
 
 export function securityHeaders() {
   const fapi = clerkFrontendHost();
-  const clerk = fapi ? [`https://${fapi}`] : [];
+  // cdn.protect.clerk.com: Clerk's bot protection script on sign-up.
+  const clerk = fapi ? [`https://${fapi}`, 'https://cdn.protect.clerk.com'] : [];
   return helmet({
     contentSecurityPolicy: {
       directives: {
@@ -40,20 +42,28 @@ export function securityHeaders() {
 }
 
 const NOT_WEB = /^\/(api|auth|webhooks|realtime|health)(\/|$)/;
+// Paths the app used before it moved under /app (invite and sign-in links in
+// the wild, Clerk emails, bookmarks): sent on to the same place under /app.
+const LEGACY_APP = /^\/(join|kid-login|sign-in|sign-up|invest|store|register|chores|kids|settings|notifications)(\/|$)/;
 
 export function webRouter() {
   const router = Router();
   if (!existsSync(path.join(DIST, 'index.html'))) return router;
   router.use(express.static(DIST, {
     index: false,
+    redirect: false,
     setHeaders: (res, file) => {
-      // Vite fingerprints assets; index.html must always be fresh.
+      // Vite fingerprints assets; the HTML pages must always be fresh.
       if (file.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
     },
   }));
+  const page = (file) => (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(DIST, file));
+  router.get('/', page('index.html'));
+  router.get(['/app', '/app/*'], (req, res, next) => (req.accepts('html') ? page('app/index.html')(req, res) : next()));
   router.get('*', (req, res, next) => {
     if (NOT_WEB.test(req.path) || !req.accepts('html')) return next();
-    res.set('Cache-Control', 'no-cache').sendFile(path.join(DIST, 'index.html'));
+    if (LEGACY_APP.test(req.path)) return res.redirect(301, `/app${req.originalUrl}`);
+    res.redirect(302, '/');
   });
   return router;
 }

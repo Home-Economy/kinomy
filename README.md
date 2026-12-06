@@ -64,14 +64,17 @@ alerts and settings.
 cd web && npm install
 cp .env.example .env      # VITE_CLERK_PUBLISHABLE_KEY, the same key as the apps
 npm run dev               # :5173, proxies /api, /auth and /realtime to the API on :8787
-npm run build             # web/dist, which the API then serves at / (index.html for app routes)
+npm run build             # web/dist: the landing page at / and the app at /app, served by the API
 ```
 
+- Two pages: the public landing page at `/` (`index.html`, `src/landing/`) and the app at `/app`
+  (`app/index.html`, `src/main.jsx`, React Router `basename="/app"`). Old app paths (`/join`, `/kid-login`,
+  `/invest`, …) redirect to the same path under `/app`.
 - Same origin: the API serves `web/dist` (or `KINOMY_WEB_DIST`) with a CSP that allows Clerk's Frontend API host
   (read from `CLERK_PUBLISHABLE_KEY`).
 - Browsers can't set headers on a WebSocket, so the web app sends the Clerk token as the subprotocols
   `kinomy, <token>`. The server only ever echoes back `kinomy`.
 - Invite links: QR codes stay `kinomy://` for the phone app. The copyable links are
-  `https://<host>/join?token=…` and `https://<host>/kid-login?code=…`, so a kid can also set up or sign in on a
+  `https://<host>/app/join?token=…` and `https://<host>/app/kid-login?code=…`, so a kid can also set up or sign in on a
   computer.
 - Clerk production keys only work on the Clerk app's domain. To run locally, use a development instance's key.

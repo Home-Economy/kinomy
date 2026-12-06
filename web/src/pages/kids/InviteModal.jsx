@@ -27,7 +27,7 @@ export default function InviteModal({ fixedKind, onClose }) {
       <div className="flex flex-col gap-5">
         {!fixedKind && <Segmented label="Who" value={kind} onChange={setKind} options={[['kid', 'Kid'], ['parent', 'Parent']]} />}
         {invite?.request === request ? (
-          <QrPanel qrValue={`kinomy://join?token=${invite.token}`} link={`${location.origin}/join?token=${invite.token}`} expiresAt={invite.expires_at} />
+          <QrPanel qrValue={`kinomy://join?token=${invite.token}`} link={`${location.origin}/app/join?token=${invite.token}`} expiresAt={invite.expires_at} />
         ) : error?.request === request ? <ErrorText error={error.err} /> : <div className="grid h-72 place-items-center"><Spinner /></div>}
         <p className="text-center text-[15px] text-muted">
           {kind === 'kid'

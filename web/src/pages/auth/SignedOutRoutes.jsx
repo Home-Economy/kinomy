@@ -4,17 +4,15 @@ import { KeyRound, QrCode, UserRound } from 'lucide-react';
 import AuthLayout from './AuthLayout.jsx';
 import KidLoginPage from './KidLoginPage.jsx';
 import JoinPage from './JoinPage.jsx';
-import { Mascot } from '../../components/ui.jsx';
 
 function Welcome() {
   return (
     <AuthLayout>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col items-center gap-3 text-center lg:hidden">
-          <Mascot size={110} />
-          <h1 className="display text-[36px]">Your family&rsquo;s own economy.</h1>
+        <div className="flex flex-col gap-2">
+          <h2 className="display text-[36px]">Welcome to kinomy</h2>
+          <p className="text-[15px] text-muted">How are you getting in?</p>
         </div>
-        <h2 className="display hidden text-[32px] lg:block">Welcome to kinomy</h2>
         <div className="flex flex-col gap-3">
           <Choice to="/sign-in" icon={UserRound} title="Sign in" body="Parents and teens with an account" />
           <Choice to="/sign-up" icon={KeyRound} title="Create an account" body="Parents start here, then make a family" />
@@ -41,8 +39,8 @@ export default function SignedOutRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Welcome />} />
-      <Route path="/sign-in/*" element={<AuthLayout><SignIn routing="path" path="/sign-in" /></AuthLayout>} />
-      <Route path="/sign-up/*" element={<AuthLayout><SignUp routing="path" path="/sign-up" /></AuthLayout>} />
+      <Route path="/sign-in/*" element={<AuthLayout><SignIn routing="path" path="/app/sign-in" /></AuthLayout>} />
+      <Route path="/sign-up/*" element={<AuthLayout><SignUp routing="path" path="/app/sign-up" /></AuthLayout>} />
       <Route path="/kid-login" element={<KidLoginPage />} />
       <Route path="/join" element={<JoinPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
