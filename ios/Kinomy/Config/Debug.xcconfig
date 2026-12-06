@@ -1,4 +1,5 @@
 // The publishable key is public by design (it ships in the app).
 CLERK_PUBLISHABLE_KEY = pk_live_Y2xlcmsua2lub215LmppYXlhbmdjaGVuLmNvbSQ
-// Local API on the Mac running the Simulator. (// must be escaped in xcconfig.)
-KINOMY_API_URL = http:/$()/localhost:8787
+// The production API, which matches the live Clerk key above. (// must be escaped in xcconfig.)
+// For a local API on the Mac running the Simulator, use http:/$()/localhost:8787 instead.
+KINOMY_API_URL = https:/$()/api.kinomy.jiayangchen.com
