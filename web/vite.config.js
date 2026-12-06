@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -18,8 +19,17 @@ const appFallback = {
   },
 };
 
-export default defineConfig({
+// Local only, without Clerk keys: KINOMY_DEV_AUTH=1 npm run dev swaps Clerk for
+// a user picker (src/dev/clerk-dev.jsx). The API must run with it too.
+const devAuth = process.env.KINOMY_DEV_AUTH === '1';
+
+export default defineConfig(({ command }) => ({
   plugins: [appFallback, react(), tailwindcss()],
+  resolve: {
+    alias: devAuth && command === 'serve'
+      ? { '@clerk/react': fileURLToPath(new URL('./src/dev/clerk-dev.jsx', import.meta.url)) }
+      : {},
+  },
   build: {
     rollupOptions: {
       input: { landing: 'index.html', app: 'app/index.html' },
@@ -33,4 +43,4 @@ export default defineConfig({
       '/realtime': { target: api, ws: true },
     },
   },
-});
+}));
