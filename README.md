@@ -1,7 +1,19 @@
 # kinomy
 
-A family economy app: parents are the central bank, teens earn, spend, send, save and invest pretend money.
-Design: [docs/kinomy-design.md](docs/kinomy-design.md). Changes and calls: [docs/decisions.md](docs/decisions.md).
+A family economy with simulated money. A parent is the family bank. Teens get a wallet, a savings account and an
+investing account. They earn money from allowance and chores, spend it in a family store, send it to siblings, save
+it for interest set by the family, and invest it at real market prices. None of it is real money. kinomy is not a
+bank, broker, payment service or exchange, and nothing in it can be cashed out.
+
+Live at <https://kinomy.jiayangchen.com/>. The web app is at `/app`. The iPhone and Android apps are in this
+repository but not in the app stores.
+
+![The public site's hero](docs/screenshots/site-hero.png)
+
+Product spec: [docs/kinomy-design.md](docs/kinomy-design.md). Public site design system:
+[docs/design-system.md](docs/design-system.md). Changes and calls: [docs/decisions.md](docs/decisions.md).
+
+There is no license file yet, so the source is public but not open source.
 
 ## Layout
 
@@ -78,3 +90,19 @@ npm run build             # web/dist: the landing page at / and the app at /app,
   `https://<host>/app/join?token=…` and `https://<host>/app/kid-login?code=…`, so a kid can also set up or sign in on a
   computer.
 - Clerk production keys only work on the Clerk app's domain. To run locally, use a development instance's key.
+
+### Demo data and local visual QA (development only)
+
+To look at every screen without Clerk, seed a throwaway database with the Park family (parent Alex, teens Sam and
+Jamie, with chores, a store, savings, a payment request and activity) and run both servers in dev-auth mode:
+
+```sh
+node scripts/seed-demo.js                                  # drops and recreates kinomy_demo (refuses in production)
+(cd server && DATABASE_URL=postgres://kinomy_api:kinomy_api@127.0.0.1:54329/kinomy_demo KINOMY_DEV_AUTH=1 npm run dev)
+(cd web && VITE_DEV_AUTH=1 npm run dev)
+# open http://localhost:5173/app?dev_user=demo_alex   (or demo_sam, demo_jamie)
+```
+
+`KINOMY_DEV_AUTH=1` makes the API trust an `X-Dev-User` header, and the server refuses to start with it when
+`NODE_ENV=production`. `VITE_DEV_AUTH=1` swaps Clerk for a small user picker, only under `vite serve`; production
+builds never include it. The demo has no market data, so the trading desk shows no chart.

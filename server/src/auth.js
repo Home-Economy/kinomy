@@ -4,8 +4,7 @@ import { clerkMiddleware, getAuth, verifyToken } from '@clerk/express';
 import { HttpError } from './errors.js';
 
 // Local development without Clerk keys: KINOMY_DEV_AUTH=1 trusts an
-// X-Dev-User header, or a bearer token holding the user id (the web app's dev
-// sign-in sends that). Refused in production.
+// X-Dev-User header. Refused in production.
 export const devAuth = process.env.KINOMY_DEV_AUTH === '1';
 if (devAuth && process.env.NODE_ENV === 'production') {
   throw new Error('KINOMY_DEV_AUTH must not be set in production');
@@ -15,8 +14,7 @@ export function authMiddleware() {
   if (devAuth) {
     console.warn('KINOMY_DEV_AUTH is on: trusting X-Dev-User headers (development only)');
     return (req, _res, next) => {
-      const bearer = /^Bearer (.+)$/.exec(req.get('authorization') || '')?.[1];
-      req.userId = req.get('x-dev-user') || bearer || null;
+      req.userId = req.get('x-dev-user') || null;
       next();
     };
   }
