@@ -38,7 +38,7 @@ reads the same variables through `web/src/lib/themeColors.js`.
 | `accent-text` | `#8ea8ff` | `#2a52dd` | Links and accent text (AA on the background) |
 | `gain` / `loss` | `#3fd68f` / `#ff7b7b` | `#0d7d4c` / `#c23434` | Money in and out, market moves |
 | `warn` | `#f2b544` | `#8f5a00` | Frozen wallets, limits |
-| `caramel` | `#e0914f` | `#a95b1c` | Brand accent, "sent back" |
+| `caramel` | `#e0914f` | `#9a5217` | Brand accent, "sent back" |
 
 Fixed brand colors (the same in both themes): `navy #101b36`, `cobalt #315cec`, `bo #d9833f`, `cream #fff3d6`,
 `gold #eac261`.
