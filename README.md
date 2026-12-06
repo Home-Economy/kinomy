@@ -13,7 +13,7 @@ repository but not in the app stores.
 Product spec: [docs/kinomy-design.md](docs/kinomy-design.md). Public site design system:
 [docs/design-system.md](docs/design-system.md). Changes and calls: [docs/decisions.md](docs/decisions.md).
 
-There is no license file yet, so the source is public but not open source.
+kinomy is open source under the [GNU Affero General Public License v3.0](LICENSE). You can read, run, change and self-host it; if you run a changed version for other people, you share your changes under the same licence.
 
 ## Layout
 
