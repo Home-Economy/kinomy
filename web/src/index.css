@@ -144,9 +144,6 @@
   --radius-lg: 16px;
   --radius-xl: 22px;
   /* Old names, kept so nothing breaks while screens move over. */
-  --radius-field: 12px;
-  --radius-tile: 16px;
-  --radius-card: 18px;
 
   --shadow-lift: var(--k-shadow);
 

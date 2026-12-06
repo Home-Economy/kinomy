@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useFamily } from './state/FamilyProvider.jsx';
-import { Button, ErrorText, FullScreenSpinner, Mascot } from './components/ui.jsx';
+import { Button, ErrorText, FullScreenSpinner, Mascot, SkeletonRows } from './components/ui.jsx';
 import { loadPendingInvite } from './lib/pendingInvite.js';
 import Shell from './components/Shell.jsx';
 import FamilyStart from './pages/onboarding/FamilyStart.jsx';
@@ -13,8 +13,9 @@ import KidsPage from './pages/kids/KidsPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
 import SettingsPage from './pages/settings/SettingsPage.jsx';
 import StorePage from './pages/store/StorePage.jsx';
-import RegisterPage from './pages/register/RegisterPage.jsx';
-import InvestPage from './pages/invest/InvestPage.jsx';
+// The trading desk (charting library) and the register (QR scanner) load on demand.
+const RegisterPage = lazy(() => import('./pages/register/RegisterPage.jsx'));
+const InvestPage = lazy(() => import('./pages/invest/InvestPage.jsx'));
 
 export default function SignedInApp() {
   const family = useFamily();
@@ -41,7 +42,7 @@ export default function SignedInApp() {
   if (family.phase === 'needsPin') return <SetPin />;
 
   // The register is full screen, outside the app's navigation (parents only).
-  if (family.isParent && location.pathname === '/register') return <RegisterPage />;
+  if (family.isParent && location.pathname === '/register') return <Suspense fallback={<FullScreenSpinner />}><RegisterPage /></Suspense>;
 
   return (
     <Shell>
@@ -49,7 +50,7 @@ export default function SignedInApp() {
         <Route path="/" element={<HomePage />} />
         <Route path="/chores" element={<ChoresPage />} />
         <Route path="/store" element={<StorePage />} />
-        <Route path="/invest" element={<InvestPage />} />
+        <Route path="/invest" element={<Suspense fallback={<SkeletonRows rows={4} />}><InvestPage /></Suspense>} />
         <Route path="/kids" element={family.isParent ? <KidsPage /> : <Navigate to="/" replace />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
