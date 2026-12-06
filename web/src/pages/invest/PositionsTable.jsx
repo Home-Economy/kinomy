@@ -31,7 +31,7 @@ export default function PositionsTable({ familyId, positions, onSelect, compact 
                 className={`border-t border-divider ${onSelect ? 'cursor-pointer hover:bg-surface-2/50' : ''}`}>
                 <td className="py-2.5 pr-3">
                   <span className="font-semibold">{p.symbol}</span>
-                  {p.side === 'short' && <span className="ml-2 rounded-full bg-loss/15 px-2 py-0.5 text-[11px] font-bold text-loss">SHORT</span>}
+                  {p.side === 'short' && <span className="ml-2 rounded-full bg-loss-soft px-2 py-0.5 text-[11px] font-bold text-loss">SHORT</span>}
                   {!compact && <span className="block max-w-48 truncate text-[12px] text-muted">{p.name}</span>}
                 </td>
                 <td className="py-2.5 pr-3 text-right">{formatQty(p.quantity.replace('-', ''))}</td>

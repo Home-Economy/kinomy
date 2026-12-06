@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router';
 import { ClerkProvider } from '@clerk/react';
 import App from './App.jsx';
 import './index.css';
+import { watchSystemAppearance } from './lib/appearance.js';
+
+watchSystemAppearance();
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 

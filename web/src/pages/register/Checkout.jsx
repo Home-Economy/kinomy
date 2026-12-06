@@ -106,10 +106,10 @@ export default function Checkout({ args, onBack, onPaid, onStale }) {
       {step !== 'paid' && (
         <div className="flex items-center gap-3">
           <button type="button" onClick={step === 'choose' ? onBack : step === 'waiting' ? cancel : () => setStep('choose')}
-            className="grid size-10 place-items-center rounded-full bg-surface-2 hover:bg-[#2c3449]" aria-label="Back">
+            className="grid size-10 place-items-center rounded-full bg-surface-2 hover:bg-surface-3" aria-label="Back">
             <ArrowLeft className="size-5" />
           </button>
-          <p className="display text-[32px] tabular-nums">{formatMoney(args.amount_cents)}</p>
+          <p className="money-display text-[32px]">{formatMoney(args.amount_cents)}</p>
         </div>
       )}
 

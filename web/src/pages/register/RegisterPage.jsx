@@ -57,7 +57,7 @@ export default function RegisterPage() {
     <div className="flex h-dvh flex-col bg-bg">
       <header className="flex items-center justify-between gap-3 border-b border-divider px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="display text-[24px]">Register</span>
+          <span className="title text-[22px]">Register</span>
           <span className="truncate text-[15px] text-muted">{home.family.name}</span>
         </div>
         <div className="flex items-center gap-3">
@@ -130,7 +130,7 @@ function CartPanel({ cart, dispatch, mode, total, onCharge }) {
       ))}
       <div className="flex items-baseline justify-between border-t border-divider pt-4">
         <span className="text-[17px] font-semibold">Total</span>
-        <span className="display text-[40px] tabular-nums">{formatMoney(total)}</span>
+        <span className="money-display text-[40px]">{formatMoney(total)}</span>
       </div>
       <Button size="lg" disabled={!(total > 0)} onClick={onCharge}>Charge {formatMoney(total)}</Button>
       {mode === 'items' && cart.lines.length > 0 && (

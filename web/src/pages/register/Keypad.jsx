@@ -12,7 +12,7 @@ export default function Keypad({ cents, onChange, note, onNote }) {
   };
   return (
     <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
-      <p className="display text-center text-[64px] tabular-nums" aria-live="polite">{formatMoney(cents)}</p>
+      <p className="money-display text-center text-[64px]" aria-live="polite">{formatMoney(cents)}</p>
       <input className="field text-center" value={note} maxLength={60} placeholder="What's it for? (optional)"
         aria-label="Note" onChange={(e) => onNote(e.target.value)} />
       <div className="grid grid-cols-3 gap-3">

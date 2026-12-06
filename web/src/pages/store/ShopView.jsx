@@ -18,7 +18,7 @@ export default function ShopView({ store }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-end justify-between gap-4">
-        <h1 className="display text-[34px]">Store</h1>
+        <h1 className="title text-[28px] lg:text-[32px]">Store</h1>
         <p className="text-[15px] text-muted">You have <span className="font-semibold text-ink tabular-nums">{formatMoney(home.balances.cash_cents)}</span></p>
       </header>
       {data.items.length === 0 ? (

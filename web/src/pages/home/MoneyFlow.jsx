@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CircleCheck } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { AmountInput, Avatar, Button, ErrorText, Field, Modal } from '../../components/ui.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import { newIdempotencyKey, rpc } from '../../lib/api.js';
@@ -61,22 +61,36 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
           : rpc('pay', { ...base, to_membership_id: to, pin }), { subtitle });
         if (!result) return; // canceled
       }
-      setReceipt({ cents, name: target.display_name });
+      setReceipt({ cents, name: target.display_name, memo: memo.trim() || null, at: new Date() });
       refresh();
     });
   }
 
   if (receipt) {
+    // Shown only after the server confirmed the payment or request.
+    const lines = [
+      [mode === 'request' ? 'Asked' : mode === 'charge' ? 'Charged' : 'To', receipt.name],
+      ...(receipt.memo ? [['Note', receipt.memo]] : []),
+      ['When', receipt.at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })],
+    ];
     return (
       <Modal open onClose={onClose} title={copy.done}>
-        <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <CircleCheck className="animate-pop size-16 text-gain" />
-          <p className="display text-[44px] tabular-nums">{formatMoney(receipt.cents)}</p>
-          <p className="text-[16px] text-muted">
-            {mode === 'request' ? `Asked ${receipt.name}. They'll get a notification.`
-              : mode === 'charge' ? `Charged ${receipt.name}.` : `To ${receipt.name}.`}
+        <div className="flex flex-col gap-5">
+          <div className="receipt-edge rounded-t-md border border-b-0 border-line bg-bg px-5 pt-5 pb-7">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <span className="animate-pop grid size-11 place-items-center rounded-full bg-gain-soft text-gain"><Check className="size-6" strokeWidth={2.5} /></span>
+              <p className="money-display text-[40px]">{formatMoney(receipt.cents)}</p>
+            </div>
+            <ul className="mt-4 flex flex-col gap-1.5 border-t border-dashed border-line-strong pt-4 text-[14px]">
+              {lines.map(([k, v]) => (
+                <li key={k} className="flex items-baseline"><span className="text-muted">{k}</span><span className="leader" /><span className="truncate font-semibold">{v}</span></li>
+              ))}
+            </ul>
+          </div>
+          <p className="text-center text-[14px] text-muted">
+            {mode === 'request' ? `${receipt.name} will get a notification to pay or decline.` : 'It’s in your activity now.'}
           </p>
-          <Button className="mt-2 w-full" onClick={onClose}>Done</Button>
+          <Button size="lg" className="w-full" onClick={onClose}>Done</Button>
         </div>
       </Modal>
     );
@@ -92,16 +106,16 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
             <div className="flex flex-wrap gap-2">
               {people.map((p) => (
                 <button key={p.membership_id} type="button" onClick={() => setTo(p.membership_id)} aria-pressed={to === p.membership_id}
-                  className={`flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-[15px] font-semibold transition ${to === p.membership_id ? 'bg-accent text-white' : 'bg-surface-2 hover:bg-[#2c3449]'}`}>
-                  <Avatar name={p.display_name} size={30} />
+                  className={`flex items-center gap-2 rounded-md border py-1.5 pr-3.5 pl-1.5 text-[14px] font-semibold transition-colors ${to === p.membership_id ? 'border-accent bg-accent text-on-accent' : 'border-line bg-surface-2 hover:border-line-strong'}`}>
+                  <Avatar name={p.display_name} size={28} />
                   <span>{p.display_name}</span>
-                  <span className={to === p.membership_id ? 'text-white/70' : 'text-muted'}>${p.handle}</span>
+                  <span className={`font-medium ${to === p.membership_id ? 'text-on-accent/75' : 'text-muted'}`}>${p.handle}</span>
                 </button>
               ))}
             </div>
           )}
         </Field>
-        <AmountInput value={amount} onChange={setAmount} autoFocus={!!target}
+        <AmountInput large value={amount} onChange={setAmount} autoFocus={!!target}
           hint={me.role === 'kid' && mode === 'pay' ? `You have ${formatMoney(home.balances.cash_cents)}` : undefined} />
         <Field label="Note">
           <input className="field" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={140}
@@ -109,13 +123,13 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
           <div className="flex flex-wrap gap-1">
             {EMOJI.map((em) => (
               <button key={em} type="button" onClick={() => setMemo((m) => (m + ' ' + em).trim().slice(0, 140))}
-                className="grid size-9 place-items-center rounded-full text-[18px] hover:bg-surface-2" aria-label={`Add ${em}`}>{em}</button>
+                className="grid size-9 place-items-center rounded-sm text-[18px] hover:bg-surface-2" aria-label={`Add ${em}`}>{em}</button>
             ))}
           </div>
         </Field>
-        {overBalance && <p className="text-[15px] font-medium text-loss">That&rsquo;s more than you have.</p>}
+        {overBalance && <p role="alert" className="text-[14px] font-medium text-loss">That&rsquo;s more than you have in Cash.</p>}
         <ErrorText error={error} />
-        <Button type="submit" busy={busy} disabled={!ready}>
+        <Button type="submit" size="lg" busy={busy} disabled={!ready}>
           {copy.verb}{cents > 0 ? ` ${formatMoney(cents)}` : ''}
         </Button>
       </form>

@@ -25,7 +25,7 @@ function ParentInvest() {
   const [kid, setKid] = useState(null);
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="display text-[34px]">Investing</h1>
+      <h1 className="title text-[28px] lg:text-[32px]">Investing</h1>
       <Card>
         <h2 className="section-label mb-2">Leaderboard</h2>
         <Leaderboard onSelect={(e) => setKid(e)} />

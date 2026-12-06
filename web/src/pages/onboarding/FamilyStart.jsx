@@ -23,7 +23,7 @@ export default function FamilyStart({ onCancel }) {
   else if (mode === 'code') {
     body = (
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); setToken(extractToken(code)); }}>
-        <h1 className="display text-[32px]">Join with a code</h1>
+        <h1 className="title text-[28px] lg:text-[32px]">Join with a code</h1>
         <p className="text-[15px] text-muted">Paste the invite link or code a parent sent you.</p>
         <TextInput label="Invite" value={code} onChange={(e) => setCode(e.target.value)} autoFocus spellCheck={false} placeholder="https://…/join?token=…" />
         <Button type="submit" disabled={extractToken(code).length < 16}>Continue</Button>
@@ -35,7 +35,7 @@ export default function FamilyStart({ onCancel }) {
       <div className="flex flex-col gap-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <Mascot pose="waving" size={130} />
-          <h1 className="display text-[34px]">Let&rsquo;s get you a family</h1>
+          <h1 className="title text-[28px] lg:text-[32px]">Let&rsquo;s get you a family</h1>
           <p className="text-[15px] text-muted">Parents start a family. Everyone else joins one with an invite.</p>
         </div>
         <Option icon={House} title="Start a family" body="You'll be the bank" onClick={() => setMode('create')} />
@@ -50,7 +50,7 @@ export default function FamilyStart({ onCancel }) {
 function Option({ icon: Icon, title, body, onClick }) {
   return (
     <button type="button" onClick={onClick} className="flex items-center gap-4 rounded-tile bg-surface p-4 text-left transition hover:bg-surface-2">
-      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-5" /></span>
+      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-accent-text"><Icon className="size-5" /></span>
       <span className="flex flex-col">
         <span className="text-[17px] font-semibold">{title}</span>
         <span className="text-[14px] text-muted">{body}</span>
@@ -79,7 +79,7 @@ function CreateFamily({ onBack }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <h1 className="display text-[32px]">Start a family</h1>
+      <h1 className="title text-[28px] lg:text-[32px]">Start a family</h1>
       <TextInput label="Family name" value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder="The Chens" maxLength={60} autoFocus />
       <TextInput label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Mom" maxLength={40} autoComplete="given-name" />
       <HandleInput value={handle} onChange={setHandle} />

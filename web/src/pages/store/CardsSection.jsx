@@ -21,7 +21,7 @@ export default function CardsSection({ cards, onChanged }) {
             <li key={c.card_id}>
               <button type="button" onClick={() => setEditing(c)}
                 className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-field px-2 py-3 text-left transition hover:bg-surface-2">
-                <span className={`grid size-10 place-items-center rounded-full ${c.frozen ? 'bg-surface-2 text-muted' : 'bg-accent/20 text-accent-text'}`}>
+                <span className={`grid size-10 place-items-center rounded-full ${c.frozen ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-accent-text'}`}>
                   {c.frozen ? <Snowflake className="size-[18px]" /> : <CreditCard className="size-[18px]" />}
                 </span>
                 <span className="min-w-0 flex-1">

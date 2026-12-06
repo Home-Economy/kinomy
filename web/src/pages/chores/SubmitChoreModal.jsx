@@ -35,7 +35,7 @@ export default function SubmitChoreModal({ chore, onClose, onDone }) {
           <p className="text-[15px] text-muted">A parent checks it, then you get {formatMoney(chore.price_cents)}.</p>
         </div>
         {chore.review_note && (
-          <p className="rounded-field bg-caramel/15 px-4 py-3 text-[15px]"><b>Sent back:</b> {chore.review_note}</p>
+          <p className="rounded-field bg-caramel-soft px-4 py-3 text-[15px]"><b>Sent back:</b> {chore.review_note}</p>
         )}
         <Field label="Photo (optional)">
           {preview ? (

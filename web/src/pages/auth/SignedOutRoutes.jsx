@@ -10,7 +10,7 @@ function Welcome() {
     <AuthLayout>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <h2 className="display text-[36px]">Welcome to kinomy</h2>
+          <h2 className="title text-[28px] lg:text-[32px]">Welcome to kinomy</h2>
           <p className="text-[15px] text-muted">How are you getting in?</p>
         </div>
         <div className="flex flex-col gap-3">
@@ -26,7 +26,7 @@ function Welcome() {
 function Choice({ to, icon: Icon, title, body }) {
   return (
     <Link to={to} className="flex items-center gap-4 rounded-tile bg-surface p-4 transition hover:bg-surface-2">
-      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-5" /></span>
+      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-accent-text"><Icon className="size-5" /></span>
       <span className="flex flex-col">
         <span className="text-[17px] font-semibold">{title}</span>
         <span className="text-[14px] text-muted">{body}</span>

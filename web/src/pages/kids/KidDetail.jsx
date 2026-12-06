@@ -53,7 +53,7 @@ export default function KidDetail({ kid, onClose, onChanged }) {
 function Row({ icon: Icon, label, hint, onClick, danger, busy }) {
   return (
     <button type="button" onClick={onClick} disabled={busy}
-      className={`flex items-center gap-3 rounded-field bg-surface-2 px-4 py-3 text-left transition hover:bg-[#2c3449] disabled:opacity-60 ${danger ? 'text-loss' : ''}`}>
+      className={`flex items-center gap-3 rounded-field bg-surface-2 px-4 py-3 text-left transition hover:bg-surface-3 disabled:opacity-60 ${danger ? 'text-loss' : ''}`}>
       <Icon className="size-5 shrink-0" />
       <span className="flex-1">
         <span className="block text-[15px] font-semibold">{label}</span>

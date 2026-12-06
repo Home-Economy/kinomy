@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Archive, Camera, Plus, Repeat } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
-import { Avatar, Button, Card, EmptyState, ErrorText, Spinner } from '../../components/ui.jsx';
+import { Avatar, Button, EmptyState, ErrorText, Glyph, Money, PageHeader, Section, SkeletonRows, Status } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
-import { formatMoney } from '../../lib/money.js';
 import { WEEKDAYS, plainDate, relative, shortDateTime } from '../../lib/dates.js';
 import CreateChoreModal from './CreateChoreModal.jsx';
 import SubmitChoreModal from './SubmitChoreModal.jsx';
@@ -12,13 +11,13 @@ import ReviewChoreModal from './ReviewChoreModal.jsx';
 const ACTIVE = ['open', 'claimed', 'sent_back'];
 
 const STATUS = {
-  open: ['Open', 'bg-surface-2 text-muted'],
-  claimed: ['Claimed', 'bg-accent/20 text-accent-text'],
-  sent_back: ['Sent back', 'bg-caramel/20 text-caramel'],
-  submitted: ['Waiting for review', 'bg-accent/20 text-accent-text'],
-  approved: ['Paid', 'bg-gain/15 text-gain'],
-  expired: ['Missed', 'bg-loss/15 text-loss'],
-  canceled: ['Canceled', 'bg-surface-2 text-muted'],
+  open: ['Open', 'neutral'],
+  claimed: ['Claimed', 'info'],
+  sent_back: ['Sent back', 'caramel'],
+  submitted: ['Waiting for review', 'info'],
+  approved: ['Paid', 'gain'],
+  expired: ['Missed', 'loss'],
+  canceled: ['Canceled', 'neutral'],
 };
 
 export default function ChoresPage() {
@@ -32,7 +31,14 @@ export default function ChoresPage() {
   const load = useCallback(() => rpc('chores', { family_id: familyId }).then(setData, setError), [familyId]);
   useEffect(() => { load(); }, [load, version]);
 
-  if (!data) return error ? <ErrorText error={error} /> : <div className="grid place-items-center py-24"><Spinner /></div>;
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Chores" />
+        {error ? <ErrorText error={error} /> : <SkeletonRows rows={4} />}
+      </div>
+    );
+  }
 
   const myId = home?.me.membership_id;
   const occ = data.occurrences;
@@ -74,64 +80,66 @@ export default function ChoresPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="display text-[34px] lg:text-[40px]">Chores</h1>
-        {isParent && <Button onClick={() => setCreating(true)}><Plus className="size-5" /> New chore</Button>}
-      </div>
+      <PageHeader title="Chores"
+        subtitle={isParent ? 'Post a chore with a price. Approve it when it’s done, and it pays out.' : 'Do the work, mark it done, get paid when a parent approves.'}
+        action={isParent && <Button onClick={() => setCreating(true)}><Plus className="size-4" /> New chore</Button>} />
       <ErrorText error={error} />
 
       {!anything && (
-        <Card>
+        <div className="rounded-lg border border-line bg-surface">
           <EmptyState pose="chores" title={isParent ? 'No chores yet' : 'Nothing to do right now'}
-            body={isParent ? 'Post one, and your kids can claim it, do it and get paid when you approve.' : 'When a parent posts a chore, it shows up here.'} />
-        </Card>
+            body={isParent ? 'Post one, and your kids can claim it, do it and get paid when you approve.' : 'No chores yet. When your family adds one, you’ll see it here.'}>
+            {isParent && <Button onClick={() => setCreating(true)}><Plus className="size-4" /> Create a chore</Button>}
+          </EmptyState>
+        </div>
       )}
 
       {sections.map(([title, list]) => list.length > 0 && (
-        <Card key={title}>
-          <h2 className="section-label mb-1">{title} <span className="text-muted/60">{list.length}</span></h2>
-          <ul className="divide-y divide-divider">
+        <Section key={title} title={title} count={list.length} boxed>
+          <ul className="divide-y divide-line px-5">
             {list.map((o) => (
-              <li key={o.occurrence_id} className="flex items-center gap-3 py-3">
-                {isParent && o.assignee ? <Avatar name={o.assignee.display_name} /> : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-[13px] font-bold text-accent-text">{formatMoney(o.price_cents).replace('.00', '')}</span>}
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-[16px] font-semibold">
+              <li key={o.occurrence_id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-3.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-4">
+                {isParent && o.assignee ? <Avatar name={o.assignee.display_name} size={36} /> : <Glyph icon={Repeat} />}
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-[15px] font-semibold">
                     <span className="truncate">{o.title}</span>
-                    {o.has_photo && <Camera className="size-4 shrink-0 text-muted" aria-label="Has photo" />}
+                    {o.has_photo && <Camera className="size-3.5 shrink-0 text-muted" aria-label="Has a photo" />}
                   </p>
-                  <p className="truncate text-[14px] text-muted">
-                    {formatMoney(o.price_cents)}
-                    {isParent && ` · ${o.assignee?.display_name ?? 'Anyone'}`}
+                  <p className="truncate text-[13px] text-muted">
+                    {isParent ? (o.assignee?.display_name ?? 'Anyone') : (o.assignee ? 'Yours' : 'Anyone can claim it')}
                     {o.due_at ? ` · due ${shortDateTime(o.due_at)}` : ` · ${plainDate(o.for_date)}`}
                     {o.status === 'submitted' && o.submitted_at ? ` · done ${relative(o.submitted_at)}` : ''}
                   </p>
-                  {o.status === 'sent_back' && o.review_note && <p className="mt-1 text-[14px] text-caramel">&ldquo;{o.review_note}&rdquo;</p>}
+                  {o.status === 'sent_back' && o.review_note && <p className="mt-1 text-[13px] text-caramel">&ldquo;{o.review_note}&rdquo;</p>}
                 </div>
-                <StatusPill status={o.status} />
-                {action(o)}
+                <div className="flex flex-col items-end gap-0.5">
+                  <Money cents={o.price_cents} className="text-[15px] font-semibold" />
+                  <StatusPill status={o.status} />
+                </div>
+                {action(o) && <div className="col-span-3 flex justify-end sm:col-span-1">{action(o)}</div>}
               </li>
             ))}
           </ul>
-        </Card>
+        </Section>
       ))}
 
       {isParent && data.templates.length > 0 && (
-        <Card>
-          <h2 className="section-label mb-1">All chores</h2>
-          <ul className="divide-y divide-divider">
+        <Section title="All chores" count={data.templates.length} boxed>
+          <ul className="divide-y divide-line px-5">
             {data.templates.map((t) => (
               <li key={t.chore_id} className="flex items-center gap-3 py-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-muted"><Repeat className="size-[18px]" /></span>
+                <Glyph icon={Repeat} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[16px] font-semibold">{t.title}</p>
-                  <p className="truncate text-[14px] text-muted">{formatMoney(t.price_cents)} · {t.assignee?.display_name ?? 'Anyone'} · {schedule(t)}</p>
+                  <p className="truncate text-[15px] font-semibold">{t.title}</p>
+                  <p className="truncate text-[13px] text-muted">{t.assignee?.display_name ?? 'Anyone'} · {schedule(t)}</p>
                 </div>
+                <Money cents={t.price_cents} className="text-[15px] font-semibold text-ink-2" />
                 <button type="button" onClick={() => archive(t)} aria-label={`Stop ${t.title}`} title="Stop this chore"
-                  className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"><Archive className="size-[18px]" /></button>
+                  className="grid size-9 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"><Archive className="size-4" /></button>
               </li>
             ))}
           </ul>
-        </Card>
+        </Section>
       )}
 
       {creating && <CreateChoreModal onClose={() => setCreating(false)} onCreated={load} />}
@@ -142,8 +150,8 @@ export default function ChoresPage() {
 }
 
 function StatusPill({ status }) {
-  const [label, cls] = STATUS[status] ?? [status, 'bg-surface-2 text-muted'];
-  return <span className={`hidden rounded-full px-2.5 py-1 text-[12px] font-semibold sm:inline ${cls}`}>{label}</span>;
+  const [label, tone] = STATUS[status] ?? [status, 'neutral'];
+  return <Status tone={tone} className="text-[12px]">{label}</Status>;
 }
 
 function schedule(t) {

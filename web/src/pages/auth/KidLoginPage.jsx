@@ -26,7 +26,7 @@ export default function KidLoginPage() {
     <AuthLayout>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <h1 className="display text-[32px]">Kid sign-in</h1>
+          <h1 className="title text-[28px] lg:text-[32px]">Kid sign-in</h1>
           <p className="text-[15px] text-muted">
             Ask a parent to open <b className="text-ink">Kids → your name → Sign-in code</b> and send you the link,
             or paste the code here. It works once, for 10 minutes.

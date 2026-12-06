@@ -173,7 +173,7 @@ export default function OrderPanel({ familyId, symbol, portfolio, onPlaced }) {
               hint={type === 'limit'
                 ? (effSide === 'buy' || effSide === 'cover' ? 'Fills at this price or lower.' : 'Fills at this price or higher.')
                 : (effSide === 'buy' || effSide === 'cover' ? 'Becomes a market order at or above this price.' : 'Becomes a market order at or below this price.')}>
-              <div className="field flex items-center gap-1 focus-within:ring-2">
+              <div className="field flex items-center gap-1 focus-within:border-accent-text focus-within:ring-3 focus-within:ring-accent-soft">
                 <span className="text-muted">$</span>
                 <input inputMode="decimal" value={price} placeholder={lastPrice ?? '0.00'} aria-label="Price"
                   onChange={(e) => setPrice(sanitizeDecimal(e.target.value, 8))}

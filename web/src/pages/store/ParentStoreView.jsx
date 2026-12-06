@@ -23,7 +23,7 @@ export default function ParentStoreView({ store }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="display text-[34px]">Store</h1>
+        <h1 className="title text-[28px] lg:text-[32px]">Store</h1>
         <Link to="/register" className={buttonClass('primary', 'md')}><Store className="size-5" /> Open register</Link>
       </header>
       <Segmented label="Section" value={tab} onChange={setTab} options={[

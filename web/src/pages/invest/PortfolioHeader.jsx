@@ -20,7 +20,7 @@ export default function PortfolioHeader({ familyId, portfolio, status, compact =
     <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-tile bg-surface px-5 py-4'}`}>
       <div>
         <p className="section-label">Investing</p>
-        <p className="display text-[34px] tabular-nums">{formatMoney(value)}</p>
+        <p className="money-display text-[34px]">{formatMoney(value)}</p>
       </div>
       <Stat label="Today" value={signedMoney(day)} className={tone(day)} />
       <Stat label="Buying power" value={formatMoney(portfolio.buying_power_cents)} />
@@ -47,7 +47,7 @@ function Stat({ label, value, className = '' }) {
 
 function Badge({ icon: Icon, warn, children }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold ${warn ? 'bg-caramel/15 text-caramel' : 'bg-surface-2 text-muted'}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-semibold ${warn ? 'bg-caramel-soft text-caramel' : 'bg-surface-2 text-muted'}`}>
       <Icon className="size-3.5" /> {children}
     </span>
   );

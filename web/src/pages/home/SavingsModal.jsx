@@ -38,23 +38,26 @@ export default function SavingsModal({ onClose }) {
   return (
     <Modal open onClose={onClose} title="Savings">
       <div className="flex flex-col gap-5">
-        <div className="rounded-tile bg-[linear-gradient(135deg,#1d2e70,#161a26)] p-5">
-          <p className="section-label">In savings</p>
-          <p className="display mt-1 text-[44px] tabular-nums">{formatMoney(savings)}</p>
-          <p className="mt-1 text-[14px] text-muted">
-            Earns {formatRate(home.family.savings_rate_bps)} a year, paid monthly.
-            {accrued > 0 && <> About {formatMoney(Math.floor(accrued))} earned so far this month.</>}
+        <div className="rounded-lg border border-line bg-bg p-5">
+          <p className="text-[13px] font-semibold text-ink-2">In savings</p>
+          <p className="money-display mt-1 text-[44px]">{formatMoney(savings)}</p>
+          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-3 text-[13px]">
+            <div><dt className="text-muted">Interest rate</dt><dd className="money font-semibold">{formatRate(home.family.savings_rate_bps)} a year</dd></div>
+            <div><dt className="text-muted">Earned this month</dt><dd className="money font-semibold">{accrued > 0 ? `About ${formatMoney(Math.floor(accrued))}` : formatMoney(0)}</dd></div>
+          </dl>
+          <p className="mt-3 text-[13px] leading-snug text-muted">
+            Your family sets the rate. Interest is worked out every day on what&rsquo;s in Savings and paid on the 1st of the month.
           </p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <Segmented label="Direction" value={direction} onChange={(v) => { setDirection(v); setError(null); }}
             options={[['in', 'Cash → Savings'], ['out', 'Savings → Cash']]} />
-          <AmountInput value={amount} onChange={setAmount} hint={`Available: ${formatMoney(max)}`} />
+          <AmountInput large value={amount} onChange={setAmount} hint={`Available: ${formatMoney(max)}`} />
           <button type="button" className="-mt-2 self-start text-[14px] font-semibold text-accent-text" onClick={() => setAmount((max / 100).toFixed(2))}>
             Move all
           </button>
           <ErrorText error={error} />
-          <Button type="submit" busy={busy} disabled={!(cents > 0) || cents > max}>
+          <Button type="submit" size="lg" busy={busy} disabled={!(cents > 0) || cents > max}>
             {direction === 'in' ? 'Save' : 'Move to Cash'}{cents > 0 ? ` ${formatMoney(cents)}` : ''}
           </Button>
         </form>

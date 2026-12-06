@@ -32,7 +32,7 @@ export default function SaleModal({ sale: initial, onClose, onChanged }) {
     <Modal open onClose={onClose} title={sale.kid.display_name}>
       <div className="flex flex-col gap-5">
         <div>
-          <p className="display text-[44px] tabular-nums">{formatMoney(sale.total_cents)}</p>
+          <p className="money-display text-[44px]">{formatMoney(sale.total_cents)}</p>
           <p className="text-[15px] text-muted">{statusLabel(sale)} · {methodLabel(sale)}</p>
         </div>
         <ul className="divide-y divide-divider rounded-tile bg-surface-2 px-4">

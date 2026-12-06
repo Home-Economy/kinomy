@@ -61,9 +61,11 @@ export function PinProvider({ children }) {
       {children}
       <Modal open={!!state} onClose={() => close(null)} title={state?.title ?? ''}>
         <div className="flex flex-col items-center gap-6 pb-2">
-          {state?.subtitle && <p className="text-center text-[15px] text-muted">{state.subtitle}</p>}
+          {state?.subtitle && (
+            <p className="w-full rounded-md border border-line bg-bg px-4 py-3 text-center text-[15px] font-semibold">{state.subtitle}</p>
+          )}
           <PinPad onComplete={submit} busy={busy} shake={shake} resetKey={resetKey} />
-          <p role="alert" className="min-h-6 text-[15px] font-medium text-loss">{error ? errorMessage(error) : ''}</p>
+          <p role="alert" className="min-h-6 text-[14px] font-medium text-loss">{error ? errorMessage(error) : ''}</p>
         </div>
       </Modal>
     </PinContext.Provider>
