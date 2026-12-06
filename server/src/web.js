@@ -20,14 +20,17 @@ export function clerkFrontendHost(key = process.env.CLERK_PUBLISHABLE_KEY || '')
 
 export function securityHeaders() {
   const fapi = clerkFrontendHost();
-  // cdn.protect.clerk.com: Clerk's bot protection script on sign-up.
-  const clerk = fapi ? [`https://${fapi}`, 'https://cdn.protect.clerk.com'] : [];
+  // *.protect.clerk.com: Clerk's bot protection. It loads a script from the
+  // cdn host, then probes per-instance hosts, some on non-standard ports.
+  const clerk = fapi ? [`https://${fapi}`] : [];
+  const protect = fapi ? ['https://cdn.protect.clerk.com'] : [];
+  const protectProbes = fapi ? ['https://*.protect.clerk.com', 'https://*.protect.clerk.com:*'] : [];
   return helmet({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", ...clerk, 'https://challenges.cloudflare.com'],
-        connectSrc: ["'self'", ...clerk, 'wss:', 'ws:'],
+        scriptSrc: ["'self'", ...clerk, ...protect, 'https://challenges.cloudflare.com'],
+        connectSrc: ["'self'", ...clerk, ...protect, ...protectProbes, 'wss:', 'ws:'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https://img.clerk.com'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         fontSrc: ["'self'", 'data:'],
