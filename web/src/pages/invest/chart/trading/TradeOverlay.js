@@ -23,7 +23,7 @@ const fmt = (p) => (Math.abs(p) >= 1 ? p.toFixed(2) : p.toPrecision(4));
 class OverlayPrimitive {
   constructor(o) {
     this.o = o;
-    const renderer = { draw: (target) => target.useMediaCoordinateScope(({ context }) => this.o.draw(context)) };
+    const renderer = { draw: (target) => target.useMediaCoordinateSpace(({ context }) => this.o.draw(context)) };
     this.views = [{ renderer: () => renderer, zOrder: () => 'top' }];
   }
   attached({ requestUpdate }) { this.o.requestUpdate = requestUpdate; }

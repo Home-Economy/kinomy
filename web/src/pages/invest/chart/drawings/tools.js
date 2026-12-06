@@ -42,7 +42,7 @@ class DrawingsPrimitive {
   constructor(manager) {
     this.m = manager;
     const renderer = {
-      draw: (target) => target.useMediaCoordinateScope(({ context }) => this.m.drawAll(context)),
+      draw: (target) => target.useMediaCoordinateSpace(({ context }) => this.m.drawAll(context)),
     };
     this.views = [{ renderer: () => renderer }];
   }
