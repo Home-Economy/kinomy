@@ -25,7 +25,7 @@ export default function ParentStoreView({ store }) {
       <PageHeader title="Family store" subtitle="What you sell, what to hand over, and every sale."
         action={<Link to="/register" className={buttonClass('primary', 'md')}><Store className="size-4" /> Open register</Link>} />
       <Segmented label="Section" value={tab} onChange={setTab} options={[
-        ['handover', pending ? `To hand over (${pending})` : 'To hand over'],
+        ['handover', 'Hand over'],
         ['items', 'Items'], ['sales', 'Sales'], ['cards', 'Cards'],
       ]} />
       {tab === 'handover' && <HandOver sales={data.to_hand_over} onChanged={reload} />}

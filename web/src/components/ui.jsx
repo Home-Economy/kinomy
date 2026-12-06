@@ -16,7 +16,7 @@ const BUTTON = {
 const SIZE = {
   sm: 'h-9 px-3.5 text-[14px] gap-1.5 rounded-sm',
   md: 'h-11 px-4.5 text-[15px] gap-2 rounded-md',
-  lg: 'h-13 px-6 text-[16px] gap-2 rounded-md',
+  lg: 'h-13 px-4 sm:px-6 text-[16px] gap-2 rounded-md',
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -275,10 +275,10 @@ export function AmountInput({ label = 'Amount', value, onChange, autoFocus, hint
 
 export function Segmented({ value, onChange, options, label, size = 'md' }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-md border border-line bg-surface-2 p-0.5">
+    <div role="radiogroup" aria-label={label} className="flex rounded-md border border-line bg-surface-2 p-0.5">
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`${size === 'sm' ? 'h-8 text-[13px]' : 'h-9 text-[14px]'} rounded-[10px] px-3 font-semibold whitespace-nowrap transition-colors duration-150 ${value === v ? 'bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.15)] ring-1 ring-line-strong' : 'text-muted hover:text-ink'}`}>
+          className={`${size === 'sm' ? 'h-8 text-[13px]' : 'h-9 text-[14px]'} min-w-0 flex-auto truncate rounded-[10px] px-2 font-semibold whitespace-nowrap transition-colors sm:px-3 duration-150 ${value === v ? 'bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.15)] ring-1 ring-line-strong' : 'text-muted hover:text-ink'}`}>
           {text}
         </button>
       ))}

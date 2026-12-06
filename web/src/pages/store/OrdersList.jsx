@@ -33,23 +33,23 @@ export function SaleRow({ sale, sub, right, onClick }) {
     <>
       <SaleIcon sale={sale} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-semibold">{sale.memo}</span>
-        <span className="block truncate text-[14px] text-muted">
+        <span className="block truncate text-[15px] font-semibold">{sale.memo}</span>
+        <span className="block truncate text-[13px] text-muted">
           {sub ?? <><span className={STATUS_COLOR[sale.status] ?? ''}>{statusLabel(sale)}</span> · {relative(sale.paid_at ?? sale.created_at)}</>}
         </span>
       </span>
     </>
   );
   return (
-    <li className="flex items-center gap-3">
+    <li className="flex flex-wrap items-center gap-x-3 pb-1 sm:flex-nowrap sm:pb-0">
       {onClick ? (
         <button type="button" onClick={onClick}
-          className="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-3 text-left transition hover:bg-surface-2">
+          className="-mx-2 flex min-w-[12rem] flex-1 items-center gap-3 rounded-md px-2 py-3 text-left transition hover:bg-surface-2">
           {main}
         </button>
       ) : <div className="flex min-w-0 flex-1 items-center gap-3 py-3">{main}</div>}
-      {right ?? (
-        <span className={`text-[16px] font-semibold tabular-nums ${sale.status === 'refunded' ? 'text-muted line-through' : ''}`}>
+      {right ? <div className="ml-auto pb-2 sm:pb-0">{right}</div> : (
+        <span className={`money ml-auto text-[15px] font-semibold ${sale.status === 'refunded' ? 'text-muted line-through' : ''}`}>
           {formatMoney(sale.total_cents)}
         </span>
       )}

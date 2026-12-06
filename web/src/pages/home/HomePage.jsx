@@ -73,7 +73,7 @@ function Wallet({ home, onFlow }) {
         </Notice>
       )}
 
-      <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
         <Button size="lg" disabled={frozen} onClick={() => onFlow('pay')}><ArrowUpRight className="size-5" /> Pay</Button>
         <Button size="lg" variant="secondary" onClick={() => onFlow('request')}><ArrowDownLeft className="size-5" /> Request</Button>
         <Button size="lg" variant="secondary" disabled={frozen} aria-label="Pay at the family store" title="Pay at the family store"
