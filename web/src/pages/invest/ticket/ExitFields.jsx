@@ -2,11 +2,10 @@
 // entry, with the estimated gain or loss. On a sell or cover, the position's
 // current exits with a way to remove them.
 import { useState } from 'react';
-import { X } from 'lucide-react';
 import { ErrorText } from '../../../components/ui.jsx';
 import { rpc } from '../../../lib/api.js';
 import { signedMoney } from '../../../lib/money.js';
-import { formatPrice, isDecimal, sanitizeDecimal } from '../../../lib/market.js';
+import { isDecimal, sanitizeDecimal } from '../../../lib/market.js';
 import { useTradeAuth } from '../TradeAuth.jsx';
 import { priceText } from './useTicket.js';
 
@@ -74,41 +73,68 @@ export function EntryExits({ t }) {
   );
 }
 
-/** The position's live exits, shown on Sell and Cover. */
+/** The position's exits, shown on Sell and Cover: add, move or remove them. */
 export function PositionExits({ familyId, symbol, t, onChanged }) {
+  const ex = t.pos?.exits;
+  if (t.isEntry || !t.pos) return null;
+  // Remount when the server's exits change, so the rows start from them.
+  const key = `${symbol}:${ex?.take_profit?.price ?? ''}:${ex?.stop_loss?.price ?? ''}`;
+  return <PositionExitsForm key={key} familyId={familyId} symbol={symbol} t={t} ex={ex} onChanged={onChanged} />;
+}
+
+function PositionExitsForm({ familyId, symbol, t, ex, onChanged }) {
   const { withAuth } = useTradeAuth();
   const [error, setError] = useState(null);
-  const ex = t.pos?.exits;
-  if (t.isEntry || !ex || (!ex.take_profit && !ex.stop_loss)) return null;
+  const [busy, setBusy] = useState(false);
+  const [tpOn, setTpOn] = useState(Boolean(ex?.take_profit));
+  const [slOn, setSlOn] = useState(Boolean(ex?.stop_loss));
+  const [tp, setTp] = useState(ex?.take_profit?.price ?? '');
+  const [sl, setSl] = useState(ex?.stop_loss?.price ?? '');
+  const long = t.pos.side === 'long';
+  const ref = Number(t.lastPrice);
+  // ExitRow reads the reference price, direction and size from a ticket-like object.
+  const view = { refPrice: ref, side: long ? 'buy' : 'short', estQty: Math.abs(Number(t.pos.quantity)) };
 
-  async function remove(role) {
+  const nextTp = tpOn && isDecimal(tp) ? tp : null;
+  const nextSl = slOn && isDecimal(sl) ? sl : null;
+  const changed = nextTp !== (ex?.take_profit?.price ?? null) || nextSl !== (ex?.stop_loss?.price ?? null);
+  const wrong = ref > 0 && ((nextTp && (long ? Number(nextTp) <= ref : Number(nextTp) >= ref))
+    || (nextSl && (long ? Number(nextSl) >= ref : Number(nextSl) <= ref)));
+  const incomplete = (tpOn && !isDecimal(tp)) || (slOn && !isDecimal(sl));
+
+  async function save() {
     setError(null);
+    setBusy(true);
     try {
       await withAuth((auth) => rpc('set_position_exits', {
-        family_id: familyId, symbol, ...auth,
-        take_profit_price: role === 'take_profit' ? null : ex.take_profit?.price ?? null,
-        stop_loss_price: role === 'stop_loss' ? null : ex.stop_loss?.price ?? null,
+        family_id: familyId, symbol, take_profit_price: nextTp, stop_loss_price: nextSl, ...auth,
       }));
       onChanged?.();
     } catch (err) {
       setError(err);
+    } finally {
+      setBusy(false);
     }
   }
 
-  const rows = [['take_profit', 'Auto-sell', 'text-gain'], ['stop_loss', 'Loss limit', 'text-loss']].filter(([r]) => ex[r]);
   return (
-    <div className="rounded-xl bg-bg/70 p-3 ring-1 ring-divider">
-      <p className="mb-1 text-[13px] font-medium text-muted">Watching this position</p>
-      {rows.map(([role, label, color]) => (
-        <div key={role} className="flex items-center gap-2 py-1 text-[14px]">
-          <span className={`flex-1 font-semibold ${color}`}>{label}</span>
-          <span className="tabular-nums">{formatPrice(ex[role].price)}</span>
-          <button type="button" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => remove(role)}
-            className="grid size-7 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink">
-            <X className="size-3.5" />
-          </button>
-        </div>
-      ))}
+    <div className="flex flex-col gap-1 rounded-xl p-1 ring-1 ring-divider">
+      <p className="px-2 pt-1.5 text-[13px] font-medium text-muted">
+        {ex?.take_profit || ex?.stop_loss ? 'Watching this position' : 'Protect this position'}
+      </p>
+      <ExitRow t={view} kind="tp" label="Auto-sell" on={tpOn} onToggle={setTpOn} price={tp} onPrice={setTp} />
+      <ExitRow t={view} kind="sl" label="Loss limit" on={slOn} onToggle={setSlOn} price={sl} onPrice={setSl} />
+      {wrong && (
+        <p className="px-2 text-[13px] text-loss">
+          {long ? 'Auto-sell goes above the price and the loss limit below it.' : 'For a short, auto-sell goes below the price and the loss limit above it.'}
+        </p>
+      )}
+      {changed && (
+        <button type="button" disabled={busy || wrong || incomplete} onClick={save}
+          className="m-1 h-10 rounded-lg bg-surface-2 text-[14px] font-semibold transition hover:bg-accent hover:text-white disabled:opacity-40">
+          {busy ? 'Saving…' : nextTp || nextSl ? 'Save exits' : 'Remove exits'}
+        </button>
+      )}
       <ErrorText error={error} />
     </div>
   );
