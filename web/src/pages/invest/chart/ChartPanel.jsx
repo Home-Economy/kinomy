@@ -13,6 +13,8 @@ import { DrawingManager } from './drawings/tools.js';
 import './drawings/toolset.js';
 import { TradeOverlay } from './trading/TradeOverlay.js';
 import DrawingToolbar from './DrawingToolbar.jsx';
+import StyleBar from './StyleBar.jsx';
+import { styleOf } from './drawings/tools.js';
 import IndicatorMenu from './IndicatorMenu.jsx';
 
 const GAIN = '#34d399';
@@ -74,7 +76,11 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const [legend, setLegend] = useState(null);
   const [tool, setTool] = useState(null);
   const [magnet, setMagnet] = useState(false);
-  const [selected, setSelected] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [hidden, setHidden] = useState(false);
+  const [lockedAll, setLockedAll] = useState(false);
+  const [mgr, setMgr] = useState(null); // the drawing manager, for rendering the toolbar and style bar
+  const [, setTick] = useState(0); // re-render after edits (undo state, style bar position)
   const [drawingSaveFailed, setDrawingSaveFailed] = useState(false);
   const live = usePrice(familyId, symbol);
 
@@ -133,8 +139,10 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       series: candleRef.current,
       container: box.current,
       onToolDone: () => setTool(null),
+      onToolPick: (t) => setTool(t),
+      onSelect: (id) => { if (alive) setSelectedId(id); },
       onChange: (drawings) => {
-        setSelected(Boolean(m.selectedId));
+        if (alive) setTick((n) => n + 1);
         edited = true;
         const serialized = JSON.stringify({ drawings, id: crypto.randomUUID() });
         draft = { drawings: JSON.parse(serialized).drawings, serialized };
@@ -149,9 +157,10 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       },
     });
     drawRef.current = m;
-    const onDown = () => setTimeout(() => alive && setSelected(Boolean(m.selectedId)), 0);
-    const el = box.current;
-    el.addEventListener('pointerdown', onDown);
+    setMgr(m);
+    // Keep the style bar over the drawing while the chart scrolls.
+    const onRange = () => { if (alive && m.selectedId) setTick((n) => n + 1); };
+    chartRef.current.timeScale().subscribeVisibleLogicalRangeChange(onRange);
 
     try {
       const serialized = sessionStorage.getItem(key);
@@ -169,9 +178,10 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
 
     return () => {
       alive = false;
-      el.removeEventListener('pointerdown', onDown);
+      chartRef.current?.timeScale().unsubscribeVisibleLogicalRangeChange(onRange);
       if (saveTimer) flush();
       m.destroy();
+      setMgr(null);
       drawRef.current = null;
       retryDrawings.current = null;
     };
@@ -179,6 +189,8 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
 
   useEffect(() => { drawRef.current?.setTool(tool); }, [tool]);
   useEffect(() => { drawRef.current?.setMagnet(magnet); }, [magnet]);
+  useEffect(() => { drawRef.current?.setHidden(hidden); }, [hidden, symbol]);
+  useEffect(() => { drawRef.current?.setLockedAll(lockedAll); }, [lockedAll, symbol]);
 
   // Bars for the symbol and range.
   useEffect(() => {
@@ -265,6 +277,21 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     });
   }, [trade, live]);
 
+  const m = mgr;
+  const selectedDrawing = selectedId && m ? m.selected() : null;
+  const chartWidth = m ? m.chart.timeScale().width() : 0;
+  // The selected drawing's prices, labelled on the price axis.
+  const selPoints = selectedDrawing?.points;
+  const selColor = selectedDrawing ? styleOf(selectedDrawing).color : null;
+  useEffect(() => {
+    const series = candleRef.current;
+    if (!series || !selPoints || selPoints.length > 4) return undefined;
+    const lines = selPoints.map((p) => series.createPriceLine({
+      price: p.price, color: selColor, lineVisible: false, axisLabelVisible: true, title: '',
+    }));
+    return () => lines.forEach((l) => { try { series.removePriceLine(l); } catch { /* chart gone */ } });
+  }, [selPoints, selColor]);
+
   const first = bars?.[0];
   const shown = legend ?? bars?.at(-1);
   const pct = useMemo(() => (shown && first ? changePct(shown.close, first.open) : null), [shown, first]);
@@ -301,10 +328,19 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       <div className="flex min-h-0 flex-1">
         {drawingsEnabled && (
           <DrawingToolbar tool={tool} onTool={setTool} magnet={magnet} onMagnet={setMagnet}
-            canDelete={selected} onDelete={() => { drawRef.current?.deleteSelected(); setSelected(false); }} />
+            locked={lockedAll} onLocked={setLockedAll} hidden={hidden} onHidden={setHidden}
+            canUndo={Boolean(m?.canUndo())} canRedo={Boolean(m?.canRedo())}
+            onUndo={() => m?.undo()} onRedo={() => m?.redo()}
+            canDeleteAll={Boolean(m?.drawings.length) && !hidden} onDeleteAll={() => m?.deleteAll()} />
         )}
         <div className="relative min-h-0 flex-1">
           <div ref={box} tabIndex={-1} className="absolute inset-0 outline-none" />
+          {selectedDrawing && (
+            <StyleBar drawing={selectedDrawing} style={styleOf(selectedDrawing)} anchor={m.selectionAnchor()}
+              bounds={{ width: chartWidth }}
+              onStyle={(patch) => m.setStyle(selectedDrawing.id, patch)}
+              onDelete={() => m.deleteSelected()} />
+          )}
           {!bars && <div className="absolute inset-0 grid place-items-center"><Spinner /></div>}
           {bars && !bars.length && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center">
