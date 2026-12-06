@@ -1,6 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router';
 import { SignIn, SignUp } from '@clerk/react';
-import { KeyRound, QrCode, UserRound } from 'lucide-react';
+import { ChevronRight, KeyRound, QrCode, UserRound } from 'lucide-react';
 import AuthLayout from './AuthLayout.jsx';
 import KidLoginPage from './KidLoginPage.jsx';
 import JoinPage from './JoinPage.jsx';
@@ -10,14 +10,14 @@ function Welcome() {
     <AuthLayout>
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <h2 className="title text-[28px] lg:text-[32px]">Welcome to kinomy</h2>
+          <h1 className="title text-[30px]">Welcome to kinomy</h1>
           <p className="text-[15px] text-muted">How are you getting in?</p>
         </div>
-        <div className="flex flex-col gap-3">
+        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
           <Choice to="/sign-in" icon={UserRound} title="Sign in" body="Parents and teens with an account" />
-          <Choice to="/sign-up" icon={KeyRound} title="Create an account" body="Parents start here, then make a family" />
-          <Choice to="/kid-login" icon={QrCode} title="I'm a kid" body="Sign in with a code from your parent" />
-        </div>
+          <Choice to="/sign-up" icon={KeyRound} title="Create your family" body="Parents start here" />
+          <Choice to="/kid-login" icon={QrCode} title="I have a code from a parent" body="Teens: sign in with a one-time code" />
+        </ul>
       </div>
     </AuthLayout>
   );
@@ -25,13 +25,16 @@ function Welcome() {
 
 function Choice({ to, icon: Icon, title, body }) {
   return (
-    <Link to={to} className="flex items-center gap-4 rounded-tile bg-surface p-4 transition hover:bg-surface-2">
-      <span className="grid size-11 place-items-center rounded-full bg-accent-soft text-accent-text"><Icon className="size-5" /></span>
-      <span className="flex flex-col">
-        <span className="text-[17px] font-semibold">{title}</span>
-        <span className="text-[14px] text-muted">{body}</span>
-      </span>
-    </Link>
+    <li>
+      <Link to={to} className="flex items-center gap-3.5 px-4 py-4 transition-colors hover:bg-surface-2">
+        <Icon className="size-5 shrink-0 text-accent-text" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[16px] font-semibold">{title}</span>
+          <span className="text-[13px] text-muted">{body}</span>
+        </span>
+        <ChevronRight className="size-4 text-muted" />
+      </Link>
+    </li>
   );
 }
 

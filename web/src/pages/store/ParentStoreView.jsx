@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowDown, ArrowUp, Plus, Store } from 'lucide-react';
-import { Button, Card, EmptyState, ErrorText, IconButton, buttonClass, Segmented, Spinner } from '../../components/ui.jsx';
+import { Button, EmptyState, ErrorText, IconButton, buttonClass, PageHeader, Section, Segmented, SkeletonRows } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
 import { formatMoney } from '../../lib/money.js';
 import { relative } from '../../lib/dates.js';
@@ -17,15 +17,13 @@ import SalesList from './SalesList.jsx';
 export default function ParentStoreView({ store }) {
   const { data, error, reload } = store;
   const [tab, setTab] = useState('handover');
-  if (!data) return error ? <ErrorText error={error} /> : <div className="grid place-items-center py-24"><Spinner /></div>;
+  if (!data) return <div className="flex flex-col gap-6"><PageHeader title="Family store" />{error ? <ErrorText error={error} /> : <SkeletonRows />}</div>;
   const pending = data.to_hand_over.length;
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className="title text-[28px] lg:text-[32px]">Store</h1>
-        <Link to="/register" className={buttonClass('primary', 'md')}><Store className="size-5" /> Open register</Link>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Family store" subtitle="What you sell, what to hand over, and every sale."
+        action={<Link to="/register" className={buttonClass('primary', 'md')}><Store className="size-4" /> Open register</Link>} />
       <Segmented label="Section" value={tab} onChange={setTab} options={[
         ['handover', pending ? `To hand over (${pending})` : 'To hand over'],
         ['items', 'Items'], ['sales', 'Sales'], ['cards', 'Cards'],
@@ -51,13 +49,12 @@ function HandOver({ sales, onChanged }) {
     } catch (err) { setError(err); }
   };
   return (
-    <Card>
-      <h2 className="section-label mb-1">To hand over</h2>
-      <ErrorText error={error} />
+    <Section title="To hand over" count={sales.length} boxed>
+      <div className="px-5"><ErrorText error={error} /></div>
       {sales.length === 0 ? (
         <EmptyState title="All handed over" body="When a kid buys something on their phone, it waits here until you give it to them." />
       ) : (
-        <ul className="divide-y divide-divider">
+        <ul className="divide-y divide-line px-5">
           {sales.map((s) => (
             <SaleRow key={s.sale_id} sale={s} onClick={() => setOpen(s)}
               sub={`${s.kid.display_name} · ${formatMoney(s.total_cents)} · ${relative(s.paid_at)}`}
@@ -66,7 +63,7 @@ function HandOver({ sales, onChanged }) {
         </ul>
       )}
       {open && <SaleModal sale={open} onClose={() => setOpen(null)} onChanged={onChanged} />}
-    </Card>
+    </Section>
   );
 }
 
@@ -86,26 +83,23 @@ function Items({ items, onChanged }) {
   }
 
   return (
-    <Card className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <h2 className="section-label">Items</h2>
-        <Button variant="ghost" size="sm" onClick={() => setEditing('new')}><Plus className="size-5" /> Add</Button>
-      </div>
-      <ErrorText error={error} />
+    <Section title="Items" count={items.length} boxed
+      action={<Button variant="ghost" size="sm" onClick={() => setEditing('new')}><Plus className="size-4" /> Add item</Button>}>
+      <div className="px-5"><ErrorText error={error} /></div>
       {items.length === 0 ? (
         <EmptyState pose="thinking" title="Nothing for sale yet" body="Add treats, screen time or privileges, and price them in kinomy dollars.">
           <Button onClick={() => setEditing('new')}><Plus className="size-5" /> Add an item</Button>
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-divider">
+        <ul className="divide-y divide-line px-5">
           {items.map((item, i) => (
             <li key={item.item_id} className="flex items-center gap-3 py-2.5">
               <button type="button" onClick={() => setEditing(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <ItemArt familyId={familyId} item={item} className="size-12 shrink-0 rounded-field" emojiClass="text-[26px]" />
+                <ItemArt familyId={familyId} item={item} className="size-12 shrink-0 rounded-md bg-surface-2" emojiClass="text-[24px]" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-semibold">{item.name}</span>
-                  <span className="block truncate text-[14px] text-muted">
-                    <span className="tabular-nums">{formatMoney(item.price_cents)}</span>
+                  <span className="block truncate text-[15px] font-semibold">{item.name}</span>
+                  <span className="block truncate text-[13px] text-muted">
+                    <span className="money">{formatMoney(item.price_cents)}</span>
                     {' · '}{item.stock == null ? 'Unlimited' : item.stock === 0 ? 'Sold out' : `${item.stock} left`}
                     {!item.kid_can_buy && ' · Register only'}
                   </span>
@@ -123,6 +117,6 @@ function Items({ items, onChanged }) {
         <ItemEditorModal item={editing === 'new' ? null : editing} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); onChanged(); }} />
       )}
-    </Card>
+    </Section>
   );
 }

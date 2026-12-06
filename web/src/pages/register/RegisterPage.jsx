@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Lock, Minus, Plus, ShoppingCart } from 'lucide-react';
-import { Button, EmptyState, ErrorText, IconButton, Segmented, Spinner } from '../../components/ui.jsx';
+import { Button, EmptyState, ErrorText, IconButton, Segmented, Skeleton } from '../../components/ui.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import { rpc } from '../../lib/api.js';
 import { formatMoney } from '../../lib/money.js';
@@ -55,7 +55,7 @@ export default function RegisterPage() {
 
   return (
     <div className="flex h-dvh flex-col bg-bg">
-      <header className="flex items-center justify-between gap-3 border-b border-divider px-5 py-3">
+      <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="title text-[22px]">Register</span>
           <span className="truncate text-[15px] text-muted">{home.family.name}</span>
@@ -70,7 +70,7 @@ export default function RegisterPage() {
         <main className="min-h-0 flex-1 overflow-y-auto p-5">
           {mode === 'keypad' ? (
             <Keypad cents={cents} onChange={setCents} note={note} onNote={setNote} />
-          ) : !data ? (error ? <ErrorText error={error} /> : <div className="grid place-items-center py-24"><Spinner /></div>)
+          ) : !data ? (error ? <ErrorText error={error} /> : <SkeletonGrid />)
             : data.items.length === 0 ? <EmptyState pose="thinking" title="No items yet" body="Add items in Store → Items, or use the keypad." />
               : (
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
@@ -78,7 +78,7 @@ export default function RegisterPage() {
                     const inCart = cart.lines.find((l) => l.item.item_id === item.item_id)?.qty ?? 0;
                     const left = item.stock == null ? null : item.stock - inCart;
                     return (
-                      <li key={item.item_id}>
+                      <li key={item.item_id} className="min-w-0">
                         <ItemTile familyId={familyId} item={{ ...item, stock: left }} badge={inCart}
                           onClick={() => { if (!checkout) dispatch({ type: 'add', item }); }} />
                       </li>
@@ -87,7 +87,7 @@ export default function RegisterPage() {
                 </ul>
               )}
         </main>
-        <aside className="hidden w-[min(420px,40vw)] shrink-0 overflow-y-auto border-l border-divider p-5 md:block">{panel}</aside>
+        <aside aria-label="Cart" className="hidden w-[min(400px,40vw)] shrink-0 overflow-y-auto border-l border-line bg-surface p-5 md:block">{panel}</aside>
       </div>
 
       {/* Phones and narrow tablets: a bottom bar, and the cart as a sheet. */}
@@ -98,9 +98,17 @@ export default function RegisterPage() {
       </div>
       {cartOpen && (
         <div className="fixed inset-0 z-20 flex flex-col justify-end bg-black/60 md:hidden" onClick={(e) => { if (e.target === e.currentTarget && !checkout) setCartOpen(false); }}>
-          <div className="animate-rise max-h-[90dvh] overflow-y-auto rounded-t-card bg-surface p-5">{panel}</div>
+          <div className="animate-sheet max-h-[90dvh] overflow-y-auto rounded-t-xl border-t border-line bg-surface p-5">{panel}</div>
         </div>
       )}
+    </div>
+  );
+}
+
+function SkeletonGrid() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
+      {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="aspect-[4/5] rounded-lg" />)}
     </div>
   );
 }
@@ -110,7 +118,7 @@ function CartPanel({ cart, dispatch, mode, total, onCharge }) {
     <div className="flex flex-col gap-4">
       <h2 className="section-label">{mode === 'items' ? 'Cart' : 'Amount'}</h2>
       {mode === 'items' && (cart.lines.length === 0 ? (
-        <p className="py-6 text-center text-[15px] text-muted">Tap items to add them.</p>
+        <p className="rounded-md border border-dashed border-line-strong py-8 text-center text-[14px] text-muted">Tap an item to add it.</p>
       ) : (
         <ul className="divide-y divide-divider">
           {cart.lines.map(({ item, qty }) => (

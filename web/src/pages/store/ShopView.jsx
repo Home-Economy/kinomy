@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Card, EmptyState, ErrorText, Spinner } from '../../components/ui.jsx';
-import { formatMoney } from '../../lib/money.js';
+import { EmptyState, ErrorText, Money, PageHeader, Skeleton } from '../../components/ui.jsx';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import BuyModal from './BuyModal.jsx';
 import ItemTile from './ItemTile.jsx';
@@ -13,20 +12,29 @@ export default function ShopView({ store }) {
   const [buyingId, setBuyingId] = useState(null);
   const buying = data?.items.find((i) => i.item_id === buyingId);
 
-  if (!data) return error ? <ErrorText error={error} /> : <div className="grid place-items-center py-24"><Spinner /></div>;
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Family store" />
+        {error ? <ErrorText error={error} /> : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="aspect-[4/5] rounded-lg" />)}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex items-end justify-between gap-4">
-        <h1 className="title text-[28px] lg:text-[32px]">Store</h1>
-        <p className="text-[15px] text-muted">You have <span className="font-semibold text-ink tabular-nums">{formatMoney(home.balances.cash_cents)}</span></p>
-      </header>
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Family store" subtitle="Buy here and a parent hands it over. At the register, pay with a code from Home."
+        action={<p className="text-[14px] text-muted">You have <Money cents={home.balances.cash_cents} className="text-[17px] font-semibold text-ink" /></p>} />
       {data.items.length === 0 ? (
-        <Card><EmptyState pose="shrug" title="The store is empty" body="Ask a parent to add something to buy." /></Card>
+        <div className="rounded-lg border border-line bg-surface"><EmptyState pose="shrug" title="The store is empty" body="Nothing for sale yet. Ask a parent to stock it." /></div>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {data.items.map((item) => (
-            <li key={item.item_id}><ItemTile familyId={familyId} item={item} onClick={() => setBuyingId(item.item_id)} /></li>
+            <li key={item.item_id} className="min-w-0"><ItemTile familyId={familyId} item={item} onClick={() => setBuyingId(item.item_id)} /></li>
           ))}
         </ul>
       )}
