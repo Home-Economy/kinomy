@@ -77,10 +77,10 @@
   --k-ink: #171b28;
   --k-ink-2: #3b4153;
   --k-muted: #646b7c;
-  --k-accent: #069c1d;
-  --k-accent-hover: #058a19;
-  --k-accent-text: #05841a;
-  --k-accent-soft: rgb(8 194 37 / 0.12);
+  --k-accent: #315cec;
+  --k-accent-hover: #2449d4;
+  --k-accent-text: #2a52dd;
+  --k-accent-soft: rgb(49 92 236 / 0.1);
   --k-on-accent: #ffffff;
   --k-gain: #0d7d4c;
   --k-gain-soft: rgb(13 125 76 / 0.1);
@@ -133,13 +133,6 @@
   --color-cobalt: #315cec;
   --color-bo: #d9833f;
   --color-paper: #f8f7f2;
-  /* The public site's look: one green, one yellow, near-black ink on a soft grey page. */
-  --color-leaf: #08c225;
-  --color-leaf-deep: #069c1d;
-  --color-sun: #fbcf00;
-  --color-soot: #282828;
-  --color-mist: #f5f5f7;
-  --color-pebble: #ebebee;
   --color-white: #ffffff;
   --color-black: #000000;
   --color-transparent: transparent;
@@ -188,7 +181,7 @@
 @layer base {
   html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
   body {
-    @apply bg-mist text-soot font-figtree min-h-dvh text-[17px] leading-[1.5];
+    @apply bg-bg text-ink font-figtree min-h-dvh text-[17px] leading-[1.5];
     font-feature-settings: 'cv11' 1, 'ss03' 1;
   }
   h1, h2, h3 { text-wrap: balance; }

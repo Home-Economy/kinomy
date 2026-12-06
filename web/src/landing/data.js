@@ -67,6 +67,7 @@ export const LINKS = {
   github: 'https://github.com/Home-Economy/kinomy',
   issues: 'https://github.com/Home-Economy/kinomy/issues',
   docs: 'https://github.com/Home-Economy/kinomy#readme',
+  license: 'https://github.com/Home-Economy/kinomy/blob/main/LICENSE',
 };
 
 /** Every answer is something the code does today. See README and docs/decisions.md. */
@@ -85,6 +86,8 @@ export const FAQ = [
     'The web app works in any modern browser, on phones, tablets and computers. A tablet can run the family register in its browser. Native iPhone and Android apps are in development and aren’t in the app stores yet.'],
   ['What happens when I join another family?',
     'Each family is a separate economy, with its own balances, history and PIN. Switch between them from the family menu. Money can’t move from one family to another.'],
+  ['Is kinomy open source?',
+    'Yes. The code for the server, the database, the web app and the phone apps is on GitHub under the GNU AGPL v3.0. You can read it, run your own copy for your family, and change it. If you run a changed version for other people, you share your changes under the same licence.'],
   ['How do you handle family data?',
     'The database only shows each family its own data. Teens join without an email address. Chore photos are re-encoded with location data removed, and only your family can see them. Removing a kid deletes their personal data; the money they had goes back to the family bank.'],
 ];
