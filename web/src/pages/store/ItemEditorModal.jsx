@@ -71,7 +71,7 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
             <div className="flex flex-wrap gap-2">
               {EMOJI.map((e) => (
                 <button key={e} type="button" onClick={() => setEmoji(e)} aria-pressed={emoji === e}
-                  className={`grid size-11 place-items-center rounded-full text-[22px] transition ${emoji === e ? 'bg-accent' : 'bg-surface-2 hover:bg-surface-3'}`}>
+                  className={`grid size-11 place-items-center rounded-full text-[22px] transition ${emoji === e ? 'bg-accent' : 'bg-surface-2 hover:bg-[#2c3449]'}`}>
                   {e}
                 </button>
               ))}
@@ -81,7 +81,7 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
           </div>
         ) : (
           <button type="button" onClick={() => file.current?.click()} disabled={uploading}
-            className="relative overflow-hidden rounded-lg bg-surface-2 transition hover:bg-surface-3">
+            className="relative overflow-hidden rounded-tile bg-surface-2 transition hover:bg-[#2c3449]">
             {preview ? <img src={preview} alt="" className="aspect-[4/3] w-full object-cover" />
               : photoPath && item ? <ItemArt familyId={familyId} item={item} className="aspect-[4/3] w-full" />
                 : <span className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 text-muted">

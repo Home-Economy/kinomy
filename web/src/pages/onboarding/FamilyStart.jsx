@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, House, Ticket } from 'lucide-react';
+import { House, Ticket } from 'lucide-react';
 import OnboardingLayout from './OnboardingLayout.jsx';
 import JoinFamily from './JoinFamily.jsx';
 import { Button, ErrorText, Mascot, TextInput } from '../../components/ui.jsx';
@@ -23,7 +23,7 @@ export default function FamilyStart({ onCancel }) {
   else if (mode === 'code') {
     body = (
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); setToken(extractToken(code)); }}>
-        <h1 className="title text-[28px] lg:text-[32px]">Join with a code</h1>
+        <h1 className="display text-[32px]">Join with a code</h1>
         <p className="text-[15px] text-muted">Paste the invite link or code a parent sent you.</p>
         <TextInput label="Invite" value={code} onChange={(e) => setCode(e.target.value)} autoFocus spellCheck={false} placeholder="https://…/join?token=…" />
         <Button type="submit" disabled={extractToken(code).length < 16}>Continue</Button>
@@ -35,13 +35,11 @@ export default function FamilyStart({ onCancel }) {
       <div className="flex flex-col gap-6">
         <div className="flex flex-col items-center gap-3 text-center">
           <Mascot pose="waving" size={130} />
-          <h1 className="title text-[28px] lg:text-[32px]">Let&rsquo;s get you a family</h1>
+          <h1 className="display text-[34px]">Let&rsquo;s get you a family</h1>
           <p className="text-[15px] text-muted">Parents start a family. Everyone else joins one with an invite.</p>
         </div>
-        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-          <Option icon={House} title="Start a family" body="You’ll be the family bank" onClick={() => setMode('create')} />
-          <Option icon={Ticket} title="Join with a code" body="Use an invite from a parent" onClick={() => setMode('code')} />
-        </ul>
+        <Option icon={House} title="Start a family" body="You'll be the bank" onClick={() => setMode('create')} />
+        <Option icon={Ticket} title="Join with a code" body="Use an invite from a parent" onClick={() => setMode('code')} />
         {onCancel && <Button variant="ghost" onClick={onCancel}>Cancel</Button>}
       </div>
     );
@@ -51,16 +49,13 @@ export default function FamilyStart({ onCancel }) {
 
 function Option({ icon: Icon, title, body, onClick }) {
   return (
-    <li>
-      <button type="button" onClick={onClick} className="flex w-full items-center gap-3.5 px-4 py-4 text-left transition-colors hover:bg-surface-2">
-        <Icon className="size-5 shrink-0 text-accent-text" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[16px] font-semibold">{title}</span>
-          <span className="text-[13px] text-muted">{body}</span>
-        </span>
-        <ChevronRight className="size-4 text-muted" />
-      </button>
-    </li>
+    <button type="button" onClick={onClick} className="flex items-center gap-4 rounded-tile bg-surface p-4 text-left transition hover:bg-surface-2">
+      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-5" /></span>
+      <span className="flex flex-col">
+        <span className="text-[17px] font-semibold">{title}</span>
+        <span className="text-[14px] text-muted">{body}</span>
+      </span>
+    </button>
   );
 }
 
@@ -84,12 +79,12 @@ function CreateFamily({ onBack }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1.5"><h1 className="title text-[28px] lg:text-[32px]">Start a family</h1><p className="text-[15px] text-muted">You&rsquo;ll be its bank. You can invite another parent later.</p></div>
-      <TextInput label="Family name" value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder="Park" maxLength={60} autoFocus />
+      <h1 className="display text-[32px]">Start a family</h1>
+      <TextInput label="Family name" value={familyName} onChange={(e) => setFamilyName(e.target.value)} placeholder="The Chens" maxLength={60} autoFocus />
       <TextInput label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Mom" maxLength={40} autoComplete="given-name" />
       <HandleInput value={handle} onChange={setHandle} />
       <ErrorText error={error} />
-      <Button type="submit" size="lg" busy={busy} disabled={!familyName.trim() || !name.trim() || !isValidHandle(handle)}>Create family</Button>
+      <Button type="submit" busy={busy} disabled={!familyName.trim() || !name.trim() || !isValidHandle(handle)}>Create family</Button>
       <Button variant="ghost" onClick={onBack}>Back</Button>
     </form>
   );

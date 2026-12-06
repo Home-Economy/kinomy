@@ -21,7 +21,7 @@ export default function ChorePhoto({ familyId, occurrenceId, className = '' }) {
   }, [familyId, occurrenceId]);
 
   return (
-    <div className={`grid place-items-center overflow-hidden rounded-md bg-surface-2 ${className}`}>
+    <div className={`grid place-items-center overflow-hidden rounded-field bg-surface-2 ${className}`}>
       {url ? <img src={url} alt="Chore photo" className="size-full object-cover" />
         : failed ? <ImageOff className="size-6 text-muted" /> : <Spinner />}
     </div>

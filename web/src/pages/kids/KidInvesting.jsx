@@ -75,7 +75,7 @@ export default function KidInvesting({ kid }) {
         <Stat label="Buying power" value={formatMoney(data.buying_power_cents)} />
       </div>
 
-      <div className="rounded-md bg-surface-2 px-4 py-2">
+      <div className="rounded-field bg-surface-2 px-4 py-2">
         <Toggle label="Trading" checked={c.trading_enabled} disabled={busy}
           onChange={(v) => setControls({ trading_enabled: v })} />
         <p className="pb-2 text-[13px] text-muted">Off cancels open buys. {kid.display_name} can still sell what they own.</p>
@@ -98,17 +98,17 @@ export default function KidInvesting({ kid }) {
       </div>
       <ErrorText error={error} />
 
-      <div className="rounded-md bg-surface-2/50 px-4 py-2">
+      <div className="rounded-field bg-surface-2/50 px-4 py-2">
         <PositionsTable familyId={familyId} positions={data.positions} compact />
       </div>
       {open.length > 0 && (
-        <div className="rounded-md bg-surface-2/50 px-4 py-1">
+        <div className="rounded-field bg-surface-2/50 px-4 py-1">
           <p className="section-label pt-2">Open orders</p>
           <OrdersTable orders={open} onCancel={cancel} cancelingId={cancelingId} />
         </div>
       )}
       {done.length > 0 && (
-        <div className="rounded-md bg-surface-2/50 px-4 py-1">
+        <div className="rounded-field bg-surface-2/50 px-4 py-1">
           <p className="section-label pt-2">Recent trades</p>
           <OrdersTable orders={done} />
         </div>
@@ -119,7 +119,7 @@ export default function KidInvesting({ kid }) {
 
 function Stat({ label, value, className = '' }) {
   return (
-    <div className="rounded-md bg-surface-2 px-2 py-3">
+    <div className="rounded-field bg-surface-2 px-2 py-3">
       <p className="text-[12px] text-muted">{label}</p>
       <p className={`text-[16px] font-semibold tabular-nums ${className}`}>{value}</p>
     </div>

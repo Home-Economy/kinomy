@@ -8,13 +8,10 @@ bank, broker, payment service or exchange, and nothing in it can be cashed out.
 Live at <https://kinomy.jiayangchen.com/>. The web app is at `/app`. The iPhone and Android apps are in this
 repository but not in the app stores.
 
-| Public site | Parent home | Teen wallet (phone) |
-|---|---|---|
-| ![The public site's hero](docs/screenshots/site-hero.png) | ![A parent's home: what needs review, kids and family activity](docs/screenshots/parent-home.png) | ![A teen's wallet on a phone](docs/screenshots/teen-wallet-phone.png) |
+![The public site's hero](docs/screenshots/site-hero.png)
 
-Product spec: [docs/kinomy-design.md](docs/kinomy-design.md). Visual design system:
+Product spec: [docs/kinomy-design.md](docs/kinomy-design.md). Public site design system:
 [docs/design-system.md](docs/design-system.md). Changes and calls: [docs/decisions.md](docs/decisions.md).
-Screenshots use the made-up Park family from the demo seed below.
 
 There is no license file yet, so the source is public but not open source.
 

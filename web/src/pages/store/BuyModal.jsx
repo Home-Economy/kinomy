@@ -40,7 +40,7 @@ export default function BuyModal({ item, onClose, onBought }) {
         </Receipt>
       ) : (
         <div className="flex flex-col gap-5">
-          <ItemArt familyId={familyId} item={item} className="aspect-[4/3] w-full rounded-lg" emojiClass="text-[96px]" />
+          <ItemArt familyId={familyId} item={item} className="aspect-[4/3] w-full rounded-tile" emojiClass="text-[96px]" />
           <div className="flex items-center justify-between">
             <span className="text-[17px] font-semibold tabular-nums">{formatMoney(item.price_cents)} each</span>
             <div className="flex items-center gap-3">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import AuthLayout from './AuthLayout.jsx';
-import { Button, ErrorText, Spinner, TextInput, buttonClass } from '../../components/ui.jsx';
+import { Button, ErrorText, Spinner, TextInput, pillClass } from '../../components/ui.jsx';
 import { HandleInput } from '../../components/HandleInput.jsx';
 import { api } from '../../lib/api.js';
 import { clearPendingInvite } from '../../lib/pendingInvite.js';
@@ -44,7 +44,7 @@ export default function JoinPage() {
   if (loadError) {
     body = (
       <div className="flex flex-col gap-4">
-        <h1 className="title text-[28px] lg:text-[32px]">Invite</h1>
+        <h1 className="display text-[32px]">Invite</h1>
         <ErrorText error={loadError} />
         <Link to="/" className="text-accent-text">Back to kinomy</Link>
       </div>
@@ -54,17 +54,17 @@ export default function JoinPage() {
   } else if (preview.kind === 'parent') {
     body = (
       <div className="flex flex-col gap-5">
-        <h1 className="title text-[28px] lg:text-[32px]">Join {preview.family_name}</h1>
+        <h1 className="display text-[32px]">Join {preview.family_name}</h1>
         <p className="text-[15px] text-muted">You&rsquo;ve been invited as a parent. Create an account or sign in, and you&rsquo;ll join right after.</p>
-        <Link to="/sign-up" className={buttonClass('primary', 'lg')}>Create an account</Link>
-        <Link to="/sign-in" className={buttonClass('secondary', 'lg')}>I have an account</Link>
+        <Link to="/sign-up" className={pillClass('primary')}>Create an account</Link>
+        <Link to="/sign-in" className={pillClass('secondary')}>I have an account</Link>
       </div>
     );
   } else {
     body = (
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <h1 className="title text-[28px] lg:text-[32px]">Join {preview.family_name}</h1>
+          <h1 className="display text-[32px]">Join {preview.family_name}</h1>
           <p className="text-[15px] text-muted">Pick your name and handle. Next you&rsquo;ll choose a 4-digit PIN.</p>
         </div>
         <TextInput label="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus placeholder="Jake" />

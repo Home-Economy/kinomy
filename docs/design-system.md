@@ -1,8 +1,11 @@
 # kinomy design system
 
-The visual language of the web app (`/app`) and the public site (`/`). It lives in code. The tokens are in
-`web/src/index.css`, the components in `web/src/components/ui.jsx`. This file explains the reasons behind them and
-how to use them.
+The visual language of the public site (`/`). It lives in code: the tokens are in `web/src/landing/landing.css` and
+the components in `web/src/landing/`. This file explains the reasons behind them and how to use them.
+
+> The web app (`/app`) does not use this system yet. A redesign of the app on these tokens was tried and reverted, so
+> the app keeps its original Cobalt stylesheet (`web/src/index.css`). Sections below that describe app screens, the
+> Night/Paper switch in Settings and the app's components are the plan for a later pass, not what ships today.
 
 ## Direction: "the family ledger"
 

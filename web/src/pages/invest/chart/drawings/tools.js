@@ -13,7 +13,6 @@
 import { TrendLine } from './TrendLine.js';
 import { HorizontalLine } from './HorizontalLine.js';
 import { Ray } from './Ray.js';
-import { themeColors } from '../../../../lib/themeColors.js';
 import { Rectangle } from './Rectangle.js';
 import { FibRetracement } from './FibRetracement.js';
 
@@ -21,10 +20,8 @@ export const SHAPES = Object.fromEntries([TrendLine, HorizontalLine, Ray, Rectan
 export const TOOL_TYPES = Object.keys(SHAPES);
 
 const TOL = 6;
-// Read from the theme when a drawing manager is made (see DrawingManager).
-let T = themeColors();
-let COLOR = T['accent-text'];
-let SELECTED = T.ink;
+const COLOR = '#7b9bff';
+const SELECTED = '#f4f6fb';
 const newId = () => crypto.randomUUID().slice(0, 8);
 
 class DrawingsPrimitive {
@@ -53,9 +50,6 @@ class DrawingsPrimitive {
 
 export class DrawingManager {
   constructor({ chart, series, container, onChange, onToolDone }) {
-    T = themeColors();
-    COLOR = T['accent-text'];
-    SELECTED = T.ink;
     this.chart = chart;
     this.series = series;
     this.container = container;
@@ -201,7 +195,7 @@ export class DrawingManager {
       ctx.strokeStyle = c.color;
       shape.draw(ctx, pts, c);
       if (d.id === this.selectedId || d === this.pending) {
-        ctx.fillStyle = T.bg;
+        ctx.fillStyle = '#0b0d14';
         for (const p of pts) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);

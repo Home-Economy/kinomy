@@ -40,7 +40,7 @@ export default function SetPin() {
     <OnboardingLayout>
       <div className="flex flex-col items-center gap-6 text-center">
         <div className="flex flex-col gap-2">
-          <h1 className="title text-[28px] lg:text-[32px]">{first ? 'Enter it again' : 'Choose a PIN'}</h1>
+          <h1 className="display text-[32px]">{first ? 'Enter it again' : 'Choose a PIN'}</h1>
           <p className="text-[15px] text-muted">
             You&rsquo;ll use it to send money, accept requests and move savings in {current?.family_name}.
           </p>

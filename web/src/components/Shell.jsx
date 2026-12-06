@@ -1,85 +1,61 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
-import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, ShoppingBag, Store, TrendingUp, Users } from 'lucide-react';
+import { useState } from 'react';
+import { NavLink, useLocation } from 'react-router';
+import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, ShoppingBag, TrendingUp, Users } from 'lucide-react';
 import { useFamily } from '../state/FamilyProvider.jsx';
-import { Avatar, Mascot } from './ui.jsx';
+import { Avatar } from './ui.jsx';
+import { Wordmark } from '../pages/auth/AuthLayout.jsx';
 import FamilyStart from '../pages/onboarding/FamilyStart.jsx';
 
-/**
- * The signed-in frame. Wide screens: a sidebar with the family switcher and
- * every section. Phones: a header (family, alerts, settings) and a tab bar
- * with only the four or five places people go every day.
- */
+/** Sidebar on wide screens, a bottom tab bar on phones. */
 export default function Shell({ children }) {
   const { isParent, home } = useFamily();
   const [adding, setAdding] = useState(false);
   const unread = home?.unread_notifications ?? 0;
-  const handOver = isParent ? home?.to_hand_over_count ?? 0 : 0;
-  const path = useLocation().pathname;
   // The trading desk uses the whole width on wide screens.
-  const wide = path === '/invest' && !isParent;
-
-  useEffect(() => { window.scrollTo(0, 0); }, [path]);
+  const wide = useLocation().pathname === '/invest';
 
   if (adding) return <FamilyStart onCancel={() => setAdding(false)} />;
 
-  const main = [
+  const tabs = [
     { to: '/', label: 'Home', icon: House, end: true },
     { to: '/chores', label: 'Chores', icon: ClipboardCheck },
-    { to: '/store', label: 'Store', icon: ShoppingBag, badge: handOver },
+    { to: '/store', label: 'Store', icon: ShoppingBag, badge: isParent ? home?.to_hand_over_count ?? 0 : 0 },
     { to: '/invest', label: 'Invest', icon: TrendingUp },
     ...(isParent ? [{ to: '/kids', label: 'Kids', icon: Users }] : []),
-  ];
-  const secondary = [
-    ...(isParent ? [{ to: '/register', label: 'Register', icon: Store }] : []),
     { to: '/notifications', label: 'Alerts', icon: Bell, badge: unread },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
-      <a href="#main" className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
-        Skip to content
-      </a>
-
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-line px-3 py-5 lg:flex">
-        <Link to="/" className="flex items-center gap-2 px-2.5" aria-label="kinomy home">
-          <Wordmark />
-        </Link>
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-6 border-r border-divider px-4 py-6 lg:flex">
+        <div className="px-3"><Wordmark /></div>
         <FamilySwitcher onAdd={() => setAdding(true)} />
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
-          {main.map((t) => <SideLink key={t.to} {...t} />)}
-        </nav>
-        <nav aria-label="More" className="mt-auto flex flex-col gap-0.5">
-          {secondary.map((t) => <SideLink key={t.to} {...t} />)}
-          <p className="mt-3 px-2.5 text-[12px] leading-snug text-muted">Simulated money. Nothing here is real cash.</p>
+        <nav className="flex flex-col gap-1">
+          {tabs.map((t) => (
+            <NavLink key={t.to} to={t.to} end={t.end}
+              className={({ isActive }) => `flex items-center gap-3 rounded-field px-3 py-2.5 text-[15px] font-semibold transition ${isActive ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface hover:text-ink'}`}>
+              <t.icon className="size-5" />
+              <span className="flex-1">{t.label}</span>
+              {t.badge > 0 && <Badge n={t.badge} />}
+            </NavLink>
+          ))}
         </nav>
       </aside>
 
-      <div className="flex min-h-dvh min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-bg/90 px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 backdrop-blur-md lg:hidden">
-          <Link to="/" aria-label="kinomy home" className="shrink-0"><Mascot pose="peeking" size={40} eager /></Link>
-          <div className="min-w-0 flex-1"><FamilySwitcher onAdd={() => setAdding(true)} compact /></div>
-          <HeaderIcon to="/notifications" label={unread ? `Alerts, ${unread} new` : 'Alerts'} icon={Bell} badge={unread} />
-          <HeaderIcon to="/settings" label="Settings" icon={Settings} />
+      <div className="flex min-h-dvh flex-col">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-bg/85 px-5 py-3 backdrop-blur lg:hidden">
+          <Wordmark className="text-[24px]" />
+          <div className="w-56"><FamilySwitcher onAdd={() => setAdding(true)} compact /></div>
         </header>
-
-        <main id="main" className={`mx-auto w-full min-w-0 flex-1 px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 ${wide ? 'lg:px-4 lg:pt-4 lg:pb-6' : 'max-w-[1080px] lg:px-10 lg:pt-9 lg:pb-14'}`}>
-          {children}
-        </main>
-
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-line bg-bg/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
-          {main.map((t) => (
+        <main className={`mx-auto w-full flex-1 px-5 pt-4 pb-28 ${wide ? 'lg:px-4 lg:pt-4 lg:pb-6' : 'max-w-5xl lg:px-10 lg:pt-10 lg:pb-12'}`}>{children}</main>
+        <nav className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-divider bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+          {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end}
-              className={({ isActive }) => `relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${isActive ? 'text-ink' : 'text-muted hover:text-ink-2'}`}>
-              {({ isActive }) => (
-                <>
-                  <span aria-hidden className={`absolute top-0 h-0.5 w-8 rounded-b-full transition-colors ${isActive ? 'bg-accent' : 'bg-transparent'}`} />
-                  <t.icon className="size-[22px]" strokeWidth={isActive ? 2.25 : 1.9} />
-                  {t.label}
-                  {t.badge > 0 && <span className="absolute top-1.5 left-1/2 ml-2"><Badge n={t.badge} /></span>}
-                </>
-              )}
+              className={({ isActive }) => `relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${isActive ? 'text-ink' : 'text-muted'}`}>
+              <t.icon className="size-[22px]" />
+              {t.label}
+              {t.badge > 0 && <span className="absolute top-1.5 left-1/2 ml-2"><Badge n={t.badge} /></span>}
             </NavLink>
           ))}
         </nav>
@@ -88,94 +64,47 @@ export default function Shell({ children }) {
   );
 }
 
-/** Bo's head and the lowercase wordmark: the brand lockup. */
-export function Wordmark({ size = 'md' }) {
-  const big = size === 'lg';
-  return (
-    <span className="flex items-center gap-2">
-      <Mascot pose="peeking" size={big ? 44 : 34} eager />
-      <span className={`display ${big ? 'text-[27px]' : 'text-[22px]'}`}>kinomy</span>
-    </span>
-  );
-}
-
-function SideLink({ to, label, icon: Icon, badge, end }) {
-  return (
-    <NavLink to={to} end={end}
-      className={({ isActive }) => `group flex h-9 items-center gap-3 rounded-sm px-2.5 text-[14px] font-semibold transition-colors ${isActive ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface hover:text-ink'}`}>
-      {({ isActive }) => (
-        <>
-          <Icon className={`size-[18px] ${isActive ? 'text-accent-text' : ''}`} strokeWidth={2} />
-          <span className="flex-1">{label}</span>
-          {badge > 0 && <Badge n={badge} />}
-        </>
-      )}
-    </NavLink>
-  );
-}
-
-function HeaderIcon({ to, label, icon: Icon, badge = 0 }) {
-  return (
-    <NavLink to={to} aria-label={label} title={label}
-      className={({ isActive }) => `relative grid size-10 shrink-0 place-items-center rounded-md transition-colors ${isActive ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:bg-surface-2'}`}>
-      <Icon className="size-[20px]" />
-      {badge > 0 && <span aria-hidden className="absolute top-1.5 right-1.5 size-2 rounded-full bg-accent ring-2 ring-bg" />}
-    </NavLink>
-  );
-}
-
 function Badge({ n }) {
-  return <span className="money grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">{n > 99 ? '99+' : n}</span>;
+  return <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white">{n > 99 ? '99+' : n}</span>;
 }
 
-/** Switch between families (each has separate money), or join or start another. */
+/** Switch between families (each has separate money), or join/start another. */
 function FamilySwitcher({ onAdd, compact = false }) {
   const { memberships, current, switchFamily } = useFamily();
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-
-  // Close on Escape or a click outside; return focus to the button.
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); ref.current?.querySelector('button')?.focus(); } };
-    const onDown = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('pointerdown', onDown);
-    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
-  }, [open]);
-
-  const role = current?.role === 'parent' ? 'Parent' : 'Teen';
   return (
-    <div ref={ref} className="relative">
+    <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
-        className={`flex w-full items-center gap-2.5 rounded-md text-left transition-colors hover:bg-surface-2 ${compact ? 'h-10 px-2' : 'border border-line bg-surface p-2.5'}`}>
-        {!compact && <Avatar name={current?.family_name} size={32} />}
-        <span className="flex min-w-0 flex-1 flex-col leading-tight">
-          <span className="truncate text-[14px] font-semibold">{current?.family_name} family</span>
-          <span className="truncate text-[12px] text-muted">${current?.handle} · {role}</span>
+        className={`flex w-full items-center gap-3 rounded-field bg-surface text-left transition hover:bg-surface-2 ${compact ? 'px-2.5 py-1.5' : 'p-3'}`}>
+        <Avatar name={current?.family_name} size={compact ? 28 : 36} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[15px] font-semibold">{current?.family_name}</span>
+          {!compact && <span className="truncate text-[13px] text-muted">${current?.handle} · {current?.role}</span>}
         </span>
         <ChevronsUpDown className="size-4 shrink-0 text-muted" />
       </button>
       {open && (
-        <div role="menu" className="animate-pop absolute top-full left-0 z-30 mt-1.5 w-full min-w-64 overflow-hidden rounded-md border border-line-strong bg-surface py-1 shadow-lift">
-          <p className="px-3 pt-1.5 pb-1 text-[12px] font-semibold text-muted">Your families</p>
-          {memberships.map((m) => (
-            <button key={m.membership_id} role="menuitemradio" aria-checked={m.family_id === current?.family_id} type="button"
-              onClick={() => { setOpen(false); switchFamily(m.family_id); }}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-surface-2">
-              <Avatar name={m.family_name} size={28} />
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="truncate text-[14px] font-semibold">{m.family_name}</span>
-                <span className="text-[12px] text-muted">${m.handle} · {m.role === 'parent' ? 'Parent' : 'Teen'}</span>
-              </span>
-              {m.family_id === current?.family_id && <Check className="size-4 text-accent-text" />}
+        <>
+          <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />
+          <div role="menu" className="animate-pop absolute inset-x-0 top-full z-30 mt-2 min-w-56 overflow-hidden rounded-field bg-surface-2 py-1 shadow-2xl shadow-black/50">
+            {memberships.map((m) => (
+              <button key={m.membership_id} role="menuitem" type="button"
+                onClick={() => { setOpen(false); switchFamily(m.family_id); }}
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5">
+                <Avatar name={m.family_name} size={28} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-semibold">{m.family_name}</span>
+                  <span className="text-[12px] text-muted">${m.handle} · {m.role}</span>
+                </span>
+                {m.family_id === current?.family_id && <Check className="size-4 text-accent-text" />}
+              </button>
+            ))}
+            <button role="menuitem" type="button" onClick={() => { setOpen(false); onAdd(); }}
+              className="flex w-full items-center gap-3 border-t border-divider px-3 py-2.5 text-left text-[15px] font-semibold text-accent-text hover:bg-white/5">
+              <Plus className="size-5" /> Join or start a family
             </button>
-          ))}
-          <button role="menuitem" type="button" onClick={() => { setOpen(false); onAdd(); }}
-            className="mt-1 flex w-full items-center gap-2.5 border-t border-line px-3 py-2.5 text-left text-[14px] font-semibold text-accent-text hover:bg-surface-2">
-            <Plus className="size-4" /> Join or start a family
-          </button>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

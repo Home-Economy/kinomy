@@ -24,7 +24,7 @@ export default function DeskLayout({ familyId, panels, focused, onFocus, onPanel
     <div className={`grid h-full min-h-0 gap-2 ${grid}`}>
       {panels.map((p, i) => (
         <div key={i} onPointerDownCapture={() => onFocus(i)}
-          className={`relative min-h-0 rounded-lg ring-2 ${panels.length > 1 && focused === i ? 'ring-accent/70' : 'ring-transparent'}`}>
+          className={`relative min-h-0 rounded-tile ring-2 ${panels.length > 1 && focused === i ? 'ring-accent/70' : 'ring-transparent'}`}>
           {panels.length > 1 && (
             <span className="pointer-events-none absolute right-16 top-2 z-10 rounded bg-bg/70 px-1.5 text-[12px] font-semibold">{p.symbol}</span>
           )}

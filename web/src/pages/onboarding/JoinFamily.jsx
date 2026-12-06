@@ -41,7 +41,7 @@ export default function JoinFamily({ token, onDone }) {
     <OnboardingLayout>
       <form onSubmit={submit} className="flex flex-col gap-5">
         <div className="flex flex-col gap-2">
-          <h1 className="title text-[28px] lg:text-[32px]">Join a family</h1>
+          <h1 className="display text-[32px]">Join a family</h1>
           <p className="text-[15px] text-muted">How should this family see you? Each family has its own name, handle, PIN and money.</p>
         </div>
         <TextInput label="Your name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus autoComplete="given-name" />

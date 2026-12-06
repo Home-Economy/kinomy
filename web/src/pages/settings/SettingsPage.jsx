@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useClerk } from '@clerk/react';
-import { ChevronRight, KeyRound, LogOut, UserCog, UserPlus } from 'lucide-react';
+import { KeyRound, LogOut, UserCog, UserPlus } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
-import { Avatar, Button, ErrorText, Field, PageHeader, Section, Segmented, TextInput } from '../../components/ui.jsx';
-import { getAppearance, setAppearance } from '../../lib/appearance.js';
+import { Avatar, Button, Card, ErrorText, Field, TextInput } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
 import { formatRate } from '../../lib/money.js';
 import { useAction } from '../../lib/useAction.js';
@@ -16,34 +15,27 @@ export default function SettingsPage() {
   const [modal, setModal] = useState(null); // pin | invite
 
   return (
-    <div className="flex max-w-[640px] flex-col gap-8">
-      <PageHeader title="Settings" />
-      <div className="flex items-center gap-4">
-        <Avatar name={current.display_name} size={52} />
-        <div className="min-w-0">
-          <p className="truncate text-[18px] font-semibold">{current.display_name}</p>
-          <p className="truncate text-[14px] text-muted">${current.handle} · {isParent ? 'Parent' : 'Teen'} in the {current.family_name} family</p>
+    <div className="flex flex-col gap-6">
+      <h1 className="display text-[34px] lg:text-[40px]">Settings</h1>
+      <Card className="flex items-center gap-4">
+        <Avatar name={current.display_name} size={56} />
+        <div className="flex-1">
+          <p className="text-[20px] font-semibold">{current.display_name}</p>
+          <p className="text-[15px] text-muted">${current.handle} · {isParent ? 'Parent' : 'Kid'} in {current.family_name}</p>
         </div>
-      </div>
+      </Card>
 
-      <Section title="Security" boxed>
-        <ul className="divide-y divide-line px-2 pb-2">
-          <Item icon={KeyRound} label="Change PIN" hint={`The PIN you use in the ${current.family_name} family`} onClick={() => setModal('pin')} />
-          <Item icon={UserCog} label="Account" hint="Sign-in methods, password and devices" onClick={() => clerk.openUserProfile()} />
-        </ul>
-      </Section>
+      {isParent && home && <FamilySettings family={home.family} />}
 
-      <Appearance />
+      <Card className="flex flex-col gap-2">
+        <h2 className="section-label mb-1">You</h2>
+        <Item icon={KeyRound} label="Change PIN" hint={`Your PIN in ${current.family_name}`} onClick={() => setModal('pin')} />
+        {isParent && <Item icon={UserPlus} label="Invite a parent" hint="They get the same unlimited family bank" onClick={() => setModal('invite')} />}
+        <Item icon={UserCog} label="Account" hint="Sign-in methods, password and devices" onClick={() => clerk.openUserProfile()} />
+        <Item icon={LogOut} label="Sign out" onClick={signOut} />
+      </Card>
 
-      {isParent && home && <FamilySettings family={home.family} onInvite={() => setModal('invite')} />}
-
-      <Section boxed>
-        <ul className="px-2 py-2">
-          <Item icon={LogOut} label="Sign out" onClick={signOut} danger />
-        </ul>
-      </Section>
-
-      <p className="text-[13px] text-muted">kinomy uses simulated money only. Nothing here is, or can become, real money.</p>
+      <p className="text-center text-[13px] text-muted">kinomy uses pretend money only. Nothing here is real money.</p>
 
       {modal === 'pin' && <ChangePinModal onClose={() => setModal(null)} />}
       {modal === 'invite' && <InviteModal fixedKind="parent" onClose={() => setModal(null)} />}
@@ -51,38 +43,21 @@ export default function SettingsPage() {
   );
 }
 
-function Appearance() {
-  const [value, setValue] = useState(getAppearance);
+function Item({ icon: Icon, label, hint, onClick }) {
   return (
-    <Section title="Appearance" boxed>
-      <div className="flex flex-col gap-2 px-5 pt-1 pb-5">
-        <Segmented label="Theme" value={value} onChange={(v) => { setValue(v); setAppearance(v); }}
-          options={[['night', 'Night'], ['paper', 'Paper'], ['system', 'Match device']]} />
-        <p className="text-[13px] text-muted">Saved on this device.</p>
-      </div>
-    </Section>
-  );
-}
-
-function Item({ icon: Icon, label, hint, onClick, danger }) {
-  return (
-    <li>
-      <button type="button" onClick={onClick}
-        className={`flex w-full items-center gap-3 rounded-md px-3 py-3 text-left transition-colors hover:bg-surface-2 ${danger ? 'text-loss' : ''}`}>
-        <Icon className={`size-5 shrink-0 ${danger ? '' : 'text-ink-2'}`} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold">{label}</span>
-          {hint && <span className="block text-[13px] text-muted">{hint}</span>}
-        </span>
-        {!danger && <ChevronRight className="size-4 text-muted" />}
-      </button>
-    </li>
+    <button type="button" onClick={onClick} className="flex items-center gap-3 rounded-field px-2 py-2.5 text-left transition hover:bg-surface-2">
+      <span className="grid size-10 place-items-center rounded-full bg-surface-2"><Icon className="size-5" /></span>
+      <span className="flex-1">
+        <span className="block text-[16px] font-semibold">{label}</span>
+        {hint && <span className="block text-[13px] text-muted">{hint}</span>}
+      </span>
+    </button>
   );
 }
 
 const ZONES = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
-function FamilySettings({ family, onInvite }) {
+function FamilySettings({ family }) {
   const { familyId, refresh, bootstrap } = useFamily();
   const [name, setName] = useState(family.name);
   const [timezone, setTimezone] = useState(family.timezone);
@@ -104,11 +79,12 @@ function FamilySettings({ family, onInvite }) {
   }
 
   return (
-    <Section title="Family and money rules" boxed>
-      <form onSubmit={save} className="flex flex-col gap-5 px-5 pt-2 pb-5">
+    <Card>
+      <form onSubmit={save} className="flex flex-col gap-5">
+        <h2 className="section-label">Family</h2>
         <TextInput label="Family name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-        <Field label="Savings interest (yearly)" hint={`Now ${formatRate(family.savings_rate_bps)}. Worked out daily on each kid’s savings, paid on the 1st of the month.`}>
-          <div className="field flex items-center gap-1 focus-within:border-accent-text focus-within:ring-3 focus-within:ring-accent-soft">
+        <Field label="Savings interest (yearly)" hint={`Now ${formatRate(family.savings_rate_bps)}. Calculated daily, paid on the 1st of each month.`}>
+          <div className="field flex items-center gap-1 focus-within:ring-2">
             <input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d.]/g, ''))} className="w-full bg-transparent outline-none tabular-nums" />
             <span className="text-muted">%</span>
           </div>
@@ -119,11 +95,8 @@ function FamilySettings({ family, onInvite }) {
           </select>
         </Field>
         <ErrorText error={error} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button variant="quiet" onClick={onInvite}><UserPlus className="size-4" /> Invite another parent</Button>
-          <Button type="submit" busy={busy} disabled={!changed || !name.trim() || !validRate}>{saved ? 'Saved' : 'Save changes'}</Button>
-        </div>
+        <Button type="submit" busy={busy} disabled={!changed || !name.trim() || !validRate}>{saved ? 'Saved' : 'Save'}</Button>
       </form>
-    </Section>
+    </Card>
   );
 }

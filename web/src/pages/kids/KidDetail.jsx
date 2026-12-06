@@ -53,7 +53,7 @@ export default function KidDetail({ kid, onClose, onChanged }) {
 function Row({ icon: Icon, label, hint, onClick, danger, busy }) {
   return (
     <button type="button" onClick={onClick} disabled={busy}
-      className={`flex items-center gap-3 rounded-md bg-surface-2 px-4 py-3 text-left transition hover:bg-surface-3 disabled:opacity-60 ${danger ? 'text-loss' : ''}`}>
+      className={`flex items-center gap-3 rounded-field bg-surface-2 px-4 py-3 text-left transition hover:bg-[#2c3449] disabled:opacity-60 ${danger ? 'text-loss' : ''}`}>
       <Icon className="size-5 shrink-0" />
       <span className="flex-1">
         <span className="block text-[15px] font-semibold">{label}</span>
@@ -96,15 +96,15 @@ function Allowance({ kid, onChanged }) {
     <section className="flex flex-col gap-3">
       <h3 className="section-label">Allowance</h3>
       {!editing ? (
-        <div className="flex items-center gap-3 rounded-md bg-surface-2 px-4 py-3">
+        <div className="flex items-center gap-3 rounded-field bg-surface-2 px-4 py-3">
           <div className="flex-1">
             <p className="text-[15px] font-semibold">{a ? allowanceText(a) : 'No allowance'}</p>
             {a && <p className="text-[13px] text-muted">Next: {plainDate(a.next_run_on)}</p>}
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>{a ? 'Change' : 'Set up'}</Button>
+          <Button variant="ghost" className="h-9 px-3 text-[15px]" onClick={() => setEditing(true)}>{a ? 'Change' : 'Set up'}</Button>
         </div>
       ) : (
-        <form onSubmit={save} className="flex flex-col gap-4 rounded-lg bg-surface-2/50 p-4">
+        <form onSubmit={save} className="flex flex-col gap-4 rounded-tile bg-surface-2/50 p-4">
           <AmountInput value={amount} onChange={setAmount} autoFocus />
           <Segmented label="How often" value={frequency} onChange={setFrequency}
             options={[['weekly', 'Weekly'], ['biweekly', 'Every 2 weeks'], ['monthly', 'Monthly']]} />
@@ -144,7 +144,7 @@ function Controls({ kid, onChanged }) {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="section-label">Controls</h3>
-      <div className="rounded-md bg-surface-2 px-4 py-2">
+      <div className="rounded-field bg-surface-2 px-4 py-2">
         <Toggle label="Freeze wallet" checked={kid.frozen} disabled={busy}
           onChange={(frozen) => run(async () => { await rpc('set_frozen', { family_id: familyId, membership_id: kid.membership_id, frozen }); onChanged(); })} />
         <p className="pb-1 text-[13px] text-muted">A frozen wallet can still receive and save, but can&rsquo;t pay anyone.</p>
@@ -159,13 +159,13 @@ function Controls({ kid, onChanged }) {
         </div>
         <Button type="submit" variant="secondary" disabled={!limitChanged || (limit !== '' && limitCents == null)} className="mb-[26px]">Save</Button>
       </form>
-      <div className="flex items-center gap-3 rounded-md bg-surface-2 px-4 py-3">
+      <div className="flex items-center gap-3 rounded-field bg-surface-2 px-4 py-3">
         <RotateCcw className="size-5 shrink-0" />
         <div className="flex-1">
           <p className="text-[15px] font-semibold">{!kid.has_pin ? 'No PIN set yet' : locked ? 'PIN locked (too many tries)' : 'PIN'}</p>
           <p className="text-[13px] text-muted">Resetting asks {kid.display_name} to choose a new one.</p>
         </div>
-        <Button variant="ghost" size="sm" disabled={!kid.has_pin}
+        <Button variant="ghost" className="h-9 px-3 text-[15px]" disabled={!kid.has_pin}
           onClick={() => confirm(`Reset ${kid.display_name}'s PIN?`) && run(async () => {
             await rpc('reset_member_pin', { family_id: familyId, membership_id: kid.membership_id });
             onChanged();
