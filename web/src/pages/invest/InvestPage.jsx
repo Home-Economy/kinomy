@@ -9,16 +9,22 @@ import KidInvesting from '../kids/KidInvesting.jsx';
 import DeskLayout, { LayoutPicker } from './DeskLayout.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import MobileInvest from './MobileInvest.jsx';
-import OrderPanel from './OrderPanel.jsx';
+import OrderTicket from './ticket/OrderTicket.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
+import { TradeAuthProvider } from './TradeAuth.jsx';
 import Watchlist from './Watchlist.jsx';
 import { useInvest, useIsDesktop, useOrderHistory } from './useInvest.js';
 
 export default function InvestPage() {
-  const { isParent } = useFamily();
-  return isParent ? <ParentInvest /> : <KidInvest />;
+  const { isParent, familyId } = useFamily();
+  if (isParent) return <ParentInvest />;
+  return (
+    <TradeAuthProvider familyId={familyId}>
+      <KidInvest />
+    </TradeAuthProvider>
+  );
 }
 
 function ParentInvest() {
@@ -71,6 +77,7 @@ function KidInvest() {
   const saveTimer = useRef(null);
   const { run, error: actionError } = useAction();
   const [cancelingId, setCancelingId] = useState(null);
+  const [tradeError, setTradeError] = useState(null);
 
   // The saved desk layout, once the watchlist and status are in.
   const ready = Boolean(data.portfolio);
@@ -139,6 +146,7 @@ function KidInvest() {
           </div>
           <div className="min-h-0 flex-1">
             <DeskLayout familyId={familyId} panels={layout.panels.slice(0, layout.count)} focused={layout.focused}
+              tradeContext={{ familyId, portfolio: data.portfolio, openOrders: data.openOrders, reload: data.reload, onError: setTradeError }}
               onFocus={(i) => { if (i !== layout.focused) update((l) => ({ ...l, focused: i })); }}
               onPanelChange={(i, changes) => update((l) => ({
                 ...l, panels: l.panels.map((p, j) => (j === i ? { ...p, ...changes } : p)),
@@ -146,10 +154,10 @@ function KidInvest() {
           </div>
         </div>
         <div className="min-h-0 overflow-y-auto rounded-tile bg-surface p-4">
-          <OrderPanel familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => data.reload()} />
+          <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => { setTradeError(null); data.reload(); }} />
         </div>
       </div>
-      <ErrorText error={actionError} />
+      <ErrorText error={actionError ?? tradeError} />
       <BottomTabs familyId={familyId} data={data} onSymbol={setSymbol} onCancel={cancel} cancelingId={cancelingId} />
     </div>
   );

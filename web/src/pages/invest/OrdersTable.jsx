@@ -8,6 +8,7 @@ const STATUS = { open: 'Open', filled: 'Filled', canceled: 'Canceled', expired: 
 const REASON = {
   insufficient_funds: 'not enough cash', insufficient_position: 'not enough shares', trading_disabled: 'trading off',
   margin_call: 'margin call', canceled_by_parent: 'by a parent', member_removed: 'removed', expired: 'after 30 days',
+  oco: 'other exit filled', replaced: 'new exits set', position_closed: 'position closed',
 };
 
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });

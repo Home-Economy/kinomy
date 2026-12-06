@@ -67,7 +67,7 @@ export async function syncCoinbase(log = console.log) {
       kind: 'crypto',
       exchange: 'COINBASE',
       fractionable: true,
-      shortable: false,
+      shortable: true,
       tradable: true,
       feed: 'coinbase',
       vendor_symbol: p.id,
