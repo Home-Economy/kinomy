@@ -59,7 +59,7 @@ export function useTicket({ familyId, symbol, portfolio }) {
     if (!inst) return s === 'buy';
     if (s === 'buy') return pos?.side !== 'short';
     if (s === 'sell') return pos?.side === 'long';
-    if (s === 'short') return isStock && inst.shortable && portfolio.controls.shorting_enabled && pos?.side !== 'long';
+    if (s === 'short') return inst.shortable && portfolio.controls.shorting_enabled && pos?.side !== 'long';
     return pos?.side === 'short';
   });
   const effSide = sides.includes(side) ? side : sides[0];
@@ -67,7 +67,8 @@ export function useTicket({ familyId, symbol, portfolio }) {
   const long = effSide === 'buy' || effSide === 'sell';
   const dollarsOk = (effSide === 'buy' || effSide === 'sell') && inst?.fractionable !== false;
   const effUnit = dollarsOk ? unit : 'shares';
-  const wholeOnly = effSide === 'short' || effSide === 'cover' || inst?.fractionable === false;
+  // Stock shorts are whole shares; coins short and cover in fractions like buys.
+  const wholeOnly = (isStock && (effSide === 'short' || effSide === 'cover')) || inst?.fractionable === false;
 
   const entry = type === 'market' ? null : (plan?.entry ?? '');
   const lastPrice = live?.price ?? inst?.price ?? null;
