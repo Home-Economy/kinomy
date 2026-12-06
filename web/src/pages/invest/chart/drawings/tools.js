@@ -355,6 +355,9 @@ export class DrawingManager {
     const p = this.pending;
     if (!p) return;
     const shape = SHAPES[p.type];
+    if (shape.create && p.points.length === 1) {
+      p.points = shape.create(p.points[0], { shiftBars: (t, n) => this.timeForLogical(this.logicalForTime(t) + n) });
+    }
     if (shape.points === 'free') {
       const xy = p.points.map((q) => this.toXY(q));
       if (xy.every(Boolean)) p.points = simplify(xy, 1.5).map((i) => p.points[i]).slice(0, 200);

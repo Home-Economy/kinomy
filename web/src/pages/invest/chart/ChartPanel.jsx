@@ -10,6 +10,7 @@ import { rpc } from '../../../lib/api.js';
 import { RANGES, changePct, fetchBars, formatPct, formatPrice, tone, usePrice } from '../../../lib/market.js';
 import { ema, macd, rsi, sma, volume } from './indicators.js';
 import { DrawingManager } from './drawings/tools.js';
+import './drawings/toolset.js';
 import { TradeOverlay } from './trading/TradeOverlay.js';
 import DrawingToolbar from './DrawingToolbar.jsx';
 import IndicatorMenu from './IndicatorMenu.jsx';
