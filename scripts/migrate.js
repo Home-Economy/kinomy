@@ -37,9 +37,23 @@ export async function migrate(databaseUrl = process.env.DATABASE_URL || DEFAULT_
   }
 }
 
+// Production: give the API role its login password (migrations create it
+// NOLOGIN). Runs every time, so changing KINOMY_API_PASSWORD rotates it.
+export async function setApiPassword(password, databaseUrl = process.env.DATABASE_URL || DEFAULT_URL) {
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query(`ALTER ROLE kinomy_api WITH LOGIN PASSWORD ${client.escapeLiteral(password)}`);
+  } finally {
+    await client.end();
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  migrate().catch((err) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  migrate()
+    .then(() => process.env.KINOMY_API_PASSWORD && setApiPassword(process.env.KINOMY_API_PASSWORD))
+    .catch((err) => {
+      console.error(err.message);
+      process.exit(1);
+    });
 }

@@ -4,13 +4,14 @@
 # Variables: deploy/.env.example. Setup and first deploy: deploy/README.md.
 services:
   db:
-    build: ./db/docker
+    build:
+      context: ./db/docker
+      target: prod
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       POSTGRES_DB: kinomy
-      KINOMY_API_PASSWORD: ${KINOMY_API_PASSWORD:?set KINOMY_API_PASSWORD}
     command:
       - postgres
       - -c
@@ -21,16 +22,14 @@ services:
       - cron.timezone=UTC
     volumes:
       - kinomy-db:/var/lib/postgresql/data
-      # Replaces the image's dev init.sql (dev passwords, test database).
-      - ./db/docker/prod-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d kinomy"]
       interval: 5s
       timeout: 3s
       retries: 30
 
-  # Applies new migrations as the superuser, then exits. The API and the market
-  # service start only after it succeeds.
+  # Applies new migrations as the superuser, sets kinomy_api's password, then
+  # exits. The API and the market service start only after it succeeds.
   migrate:
     build: &app-build
       context: .
@@ -41,6 +40,7 @@ services:
     restart: "no"
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/kinomy
+      KINOMY_API_PASSWORD: ${KINOMY_API_PASSWORD:?set KINOMY_API_PASSWORD}
     depends_on:
       db:
         condition: service_healthy

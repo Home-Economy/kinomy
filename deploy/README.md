@@ -5,7 +5,7 @@
 | Service   | What it does                                                        | Copies |
 |-----------|---------------------------------------------------------------------|--------|
 | `db`      | Postgres 17 with pg_cron (the `db/docker` image)                    | 1      |
-| `migrate` | Applies new `db/migrations` as the superuser, then exits            | one-shot |
+| `migrate` | Applies new `db/migrations` as the superuser, sets the API role's password, then exits | one-shot |
 | `api`     | Express API, realtime socket and the built web app on port 8787     | 1      |
 | `market`  | Streams Alpaca/Coinbase trades and fills orders                     | exactly 1 |
 
@@ -15,8 +15,8 @@ and blocks the release, so the old containers keep running.
 ## Coolify
 
 1. New resource → Docker Compose → this repo, compose file `docker-compose.prod.yml`.
-2. Paste the variables from `deploy/.env.example`, with real values. `POSTGRES_PASSWORD` and
-   `KINOMY_API_PASSWORD` only take effect when the database volume is first created.
+2. Paste the variables from `deploy/.env.example`, with real values. `POSTGRES_PASSWORD` only takes
+   effect when the database volume is first created; `KINOMY_API_PASSWORD` is applied on every deploy.
 3. Give the `api` service the domain `https://api.kinomy.jiayangchen.com` (port 8787). That's the
    host the Android release build calls. The other services get no domain.
 4. Deploy.
