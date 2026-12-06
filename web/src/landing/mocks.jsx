@@ -7,17 +7,17 @@ import { CASH, CHORES, SAVINGS, SAVINGS_RATE, STORE, WEEK, signed, usd } from '.
 export function Preview({ label, className = '', theme = 'night', children }) {
   return (
     <div role="img" aria-label={label} data-theme={theme}
-      className={`relative overflow-hidden bg-bg text-ink select-none ${className}`}>
+      className={`relative overflow-hidden bg-bg font-sans text-[15px] text-ink select-none ${className}`}>
       <div aria-hidden className="contents">{children}</div>
     </div>
   );
 }
 
 /** A phone outline, sized by its parent's width. */
-export function Phone({ label, children, className = '' }) {
+export function Phone({ label, children, className = '', frame = 'bg-navy', theme }) {
   return (
-    <div className={`rounded-[44px] bg-navy p-[9px] shadow-[0_40px_80px_-30px_rgb(16_27_54/0.55)] ${className}`}>
-      <Preview label={label} className="aspect-[9/19] rounded-[36px]">
+    <div className={`rounded-[44px] p-[9px] shadow-[0_40px_80px_-30px_rgb(16_27_54/0.55)] ${frame} ${className}`}>
+      <Preview label={label} theme={theme} className="aspect-[9/19] rounded-[36px]">
         <div className="flex h-7 items-center justify-between px-6 pt-1 text-[11px] font-semibold">
           <span className="money">9:41</span>
           <span className="h-[18px] w-[70px] rounded-full bg-black" />

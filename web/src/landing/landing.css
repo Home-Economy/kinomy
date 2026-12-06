@@ -16,6 +16,12 @@
   font-display: swap;
 }
 @font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree-latin.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
   font-family: 'Bricolage';
   src: url('/fonts/bricolage-latin.woff2') format('woff2');
   font-weight: 400 800;
@@ -71,10 +77,10 @@
   --k-ink: #171b28;
   --k-ink-2: #3b4153;
   --k-muted: #646b7c;
-  --k-accent: #315cec;
-  --k-accent-hover: #2449d4;
-  --k-accent-text: #2a52dd;
-  --k-accent-soft: rgb(49 92 236 / 0.1);
+  --k-accent: #069c1d;
+  --k-accent-hover: #058a19;
+  --k-accent-text: #05841a;
+  --k-accent-soft: rgb(8 194 37 / 0.12);
   --k-on-accent: #ffffff;
   --k-gain: #0d7d4c;
   --k-gain-soft: rgb(13 125 76 / 0.1);
@@ -127,12 +133,20 @@
   --color-cobalt: #315cec;
   --color-bo: #d9833f;
   --color-paper: #f8f7f2;
+  /* The public site's look: one green, one yellow, near-black ink on a soft grey page. */
+  --color-leaf: #08c225;
+  --color-leaf-deep: #069c1d;
+  --color-sun: #fbcf00;
+  --color-soot: #282828;
+  --color-mist: #f5f5f7;
+  --color-pebble: #ebebee;
   --color-white: #ffffff;
   --color-black: #000000;
   --color-transparent: transparent;
   --color-current: currentColor;
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-figtree: 'Figtree', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Bricolage', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   /* Radius scale: small controls get small corners, sheets get big ones. */
@@ -152,6 +166,7 @@
   --animate-shake: shake 0.36s ease-in-out;
   --animate-land: land 0.5s var(--ease-out) both;
   --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-marquee: marquee 60s linear infinite;
 
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes pop { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
@@ -161,6 +176,7 @@
     60% { opacity: 1; transform: translateY(1px); }
     100% { opacity: 1; transform: none; }
   }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
   @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
@@ -172,7 +188,7 @@
 @layer base {
   html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
   body {
-    @apply bg-bg text-ink font-sans min-h-dvh text-[15px] leading-[1.5];
+    @apply bg-mist text-soot font-figtree min-h-dvh text-[17px] leading-[1.5];
     font-feature-settings: 'cv11' 1, 'ss03' 1;
   }
   h1, h2, h3 { text-wrap: balance; }
@@ -221,6 +237,14 @@
 }
 @utility eyebrow {
   @apply text-[12px] font-semibold tracking-[0.06em] uppercase text-muted;
+}
+
+/* Big, tight, bold headings in the public site's style. */
+@utility headline {
+  font-family: var(--font-figtree);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
 }
 
 /* ---------- Controls ---------- */

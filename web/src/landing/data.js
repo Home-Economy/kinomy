@@ -68,3 +68,23 @@ export const LINKS = {
   issues: 'https://github.com/Home-Economy/kinomy/issues',
   docs: 'https://github.com/Home-Economy/kinomy#readme',
 };
+
+/** Every answer is something the code does today. See README and docs/decisions.md. */
+export const FAQ = [
+  ['Is this real money?',
+    'No. kinomy dollars only exist inside your family’s economy. There are no bank links, no cards, and no way to cash out. In the investing part, the prices are real; the money is not.'],
+  ['How does a family economy work?',
+    'A parent is the family bank, with an unlimited balance. Money enters when a parent pays an allowance, approves a chore, or sends some. Teens keep it in Cash, Savings and Investing, pay each other, and buy from the family store, and store money goes back to the bank.'],
+  ['What can parents control?',
+    'Allowances (weekly, every other week or monthly), chores and their prices, the family’s savings rate, a daily sending limit per kid, freezing a wallet, what the store sells and for how much, and per-kid investing settings: trading on or off, shorting on or off, and a cap. Parents can also show sign-in codes, reset PINs and remove a kid.'],
+  ['Can siblings pay each other?',
+    'Yes. Teens can send money to each other and request it, with a note. Each payment needs the sender’s PIN and counts toward their daily limit if a parent set one.'],
+  ['How does simulated investing work?',
+    'Teens buy and sell real crypto at live prices with kinomy money from their Cash. Stocks and ETFs aren’t switched on for every family yet. Orders can be market, limit or stop, and gains and losses land back in Cash. If a price feed goes quiet, nothing fills on stale prices, and the app says prices are delayed.'],
+  ['Which devices can I use?',
+    'The web app works in any modern browser, on phones, tablets and computers. A tablet can run the family register in its browser. Native iPhone and Android apps are in development and aren’t in the app stores yet.'],
+  ['What happens when I join another family?',
+    'Each family is a separate economy, with its own balances, history and PIN. Switch between them from the family menu. Money can’t move from one family to another.'],
+  ['How do you handle family data?',
+    'The database only shows each family its own data. Teens join without an email address. Chore photos are re-encoded with location data removed, and only your family can see them. Removing a kid deletes their personal data; the money they had goes back to the family bank.'],
+];
