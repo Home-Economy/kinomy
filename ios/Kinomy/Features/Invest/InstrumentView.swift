@@ -79,7 +79,7 @@ struct InstrumentView: View {
       stat("Type", d.kind == .crypto ? "Crypto" : d.kind == .etf ? "ETF" : "Stock")
       if let ex = d.exchange { stat("Exchange", ex) }
       stat("Fractional", d.fractionable ? "Yes" : "Whole shares only")
-      if d.kind != .crypto { stat("Can short", d.shortable ? "Yes" : "No") }
+      stat("Can short", d.shortable ? "Yes" : "No")
     }
   }
 
@@ -122,7 +122,7 @@ struct InstrumentView: View {
 
   private func availableSides(_ d: InstrumentDetail) -> [OrderSide] {
     let pos = d.position
-    let shorting = portfolio?.controls.shortingEnabled == true && d.kind != .crypto && d.shortable
+    let shorting = portfolio?.controls.shortingEnabled == true && d.shortable
     return OrderSide.allCases.filter { side in
       switch side {
       case .buy: pos?.isShort != true
