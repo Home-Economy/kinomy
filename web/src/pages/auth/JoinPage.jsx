@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import AuthLayout from './AuthLayout.jsx';
-import { Button, ErrorText, Spinner, TextInput, pillClass } from '../../components/ui.jsx';
+import { Button, ErrorText, Spinner, TextInput, buttonClass } from '../../components/ui.jsx';
 import { HandleInput } from '../../components/HandleInput.jsx';
 import { api } from '../../lib/api.js';
 import { clearPendingInvite } from '../../lib/pendingInvite.js';
@@ -56,8 +56,8 @@ export default function JoinPage() {
       <div className="flex flex-col gap-5">
         <h1 className="display text-[32px]">Join {preview.family_name}</h1>
         <p className="text-[15px] text-muted">You&rsquo;ve been invited as a parent. Create an account or sign in, and you&rsquo;ll join right after.</p>
-        <Link to="/sign-up" className={pillClass('primary')}>Create an account</Link>
-        <Link to="/sign-in" className={pillClass('secondary')}>I have an account</Link>
+        <Link to="/sign-up" className={buttonClass('primary', 'lg')}>Create an account</Link>
+        <Link to="/sign-in" className={buttonClass('secondary', 'lg')}>I have an account</Link>
       </div>
     );
   } else {

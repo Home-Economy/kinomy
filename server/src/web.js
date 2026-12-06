@@ -58,11 +58,16 @@ export function webRouter() {
     setHeaders: (res, file) => {
       // Vite fingerprints assets; the HTML pages must always be fresh.
       if (file.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+      // Fonts and Bo art keep their names across releases: cache a week, then revalidate.
+      else if (/[\\/](fonts|bo|og)[\\/]/.test(file)) res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
     },
   }));
   const page = (file) => (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(DIST, file));
   router.get('/', page('index.html'));
-  router.get(['/app', '/app/*'], (req, res, next) => (req.accepts('html') ? page('app/index.html')(req, res) : next()));
+  // The signed-in app is never for search engines.
+  router.get(['/app', '/app/*'], (req, res, next) => (req.accepts('html')
+    ? page('app/index.html')(req, res.set('X-Robots-Tag', 'noindex, nofollow'))
+    : next()));
   router.get('*', (req, res, next) => {
     if (NOT_WEB.test(req.path) || !req.accepts('html')) return next();
     if (LEGACY_APP.test(req.path)) return res.redirect(301, `/app${req.originalUrl}`);

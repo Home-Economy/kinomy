@@ -162,7 +162,7 @@ export default function OrderPanel({ familyId, symbol, portfolio, onPlaced }) {
                 <input inputMode="decimal" className="field tabular-nums" placeholder="0" value={qty}
                   onChange={(e) => setQty(wholeOnly ? sanitizeDecimal(e.target.value, 0).replace('.', '') : sanitizeDecimal(e.target.value, 8))} />
                 {(effSide === 'sell' || effSide === 'cover') && ownedQty && (
-                  <Button variant="secondary" className="h-auto px-3 text-[14px]" onClick={() => setQty(ownedQty)}>All</Button>
+                  <Button variant="secondary" size="sm" onClick={() => setQty(ownedQty)}>All</Button>
                 )}
               </div>
             </Field>

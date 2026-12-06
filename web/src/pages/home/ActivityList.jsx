@@ -1,7 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight, ShoppingBag, Undo2, TrendingDown, TrendingUp } from 'lucide-react';
-import { Avatar, Button, Card, EmptyState } from '../../components/ui.jsx';
-import { formatMoney } from '../../lib/money.js';
-import { relative } from '../../lib/dates.js';
+import { Avatar, Button, EmptyState, Glyph, Money, Section } from '../../components/ui.jsx';
 
 const ICONS = {
   savings_deposit: Landmark,
@@ -54,7 +52,7 @@ function title(item, isParent) {
 }
 
 function subtitle(item, isParent) {
-  const when = relative(item.created_at);
+  const when = new Date(item.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const label = {
     payment: item.memo ?? 'Payment',
     parent_send: item.memo ?? 'Payment',
@@ -79,37 +77,66 @@ export function ActivityRow({ item, isParent }) {
     ?? (item.direction === 'in' ? ArrowDownLeft : item.direction === 'out' ? ArrowUpRight : ArrowLeftRight);
   const person = ['payment', 'request_payment', 'parent_send'].includes(item.kind)
     ? (item.direction === 'out' ? item.to : item.from) : null;
-  const amount = item.direction === 'in' ? `+${formatMoney(item.amount_cents)}`
-    : item.direction === 'out' ? `-${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
+  const cents = item.direction === 'in' ? item.amount_cents : item.direction === 'out' ? -item.amount_cents : null;
+  const tone = item.kind === 'chore_payout' || item.kind === 'allowance' || item.kind === 'interest' ? 'gain' : 'neutral';
   return (
     <li className="flex items-center gap-3 py-3">
       {person && item.direction !== 'other'
-        ? <Avatar name={person.display_name} size={40} />
-        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-[18px]" /></span>}
+        ? <Avatar name={person.display_name} size={36} />
+        : <Glyph icon={Icon} tone={tone} />}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] font-semibold">{title(item, isParent)}</p>
-        <p className="truncate text-[14px] text-muted">{subtitle(item, isParent)}</p>
+        <p className="truncate text-[15px] font-semibold leading-snug">{title(item, isParent)}</p>
+        <p className="truncate text-[13px] leading-snug text-muted">{subtitle(item, isParent)}</p>
       </div>
-      <span className={`text-[16px] font-semibold tabular-nums ${item.direction === 'in' ? 'text-gain' : 'text-ink'}`}>{amount}</span>
+      {cents == null
+        ? <Money cents={item.amount_cents} className="text-[15px] font-semibold text-ink-2" />
+        : <Money cents={cents} signed className="text-[15px] font-semibold" />}
     </li>
   );
 }
 
+/** "Today", "Yesterday", "Monday", or "Nov 28". */
+function dayLabel(date) {
+  const d = new Date(date);
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((start(new Date()) - start(d)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return d.toLocaleDateString('en-US', { weekday: 'long' });
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+}
+
+function byDay(items) {
+  const groups = [];
+  for (const item of items) {
+    const label = dayLabel(item.created_at);
+    if (groups.at(-1)?.label !== label) groups.push({ label, items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return groups;
+}
+
 export default function ActivityList({ items, isParent, hasMore, onMore }) {
   return (
-    <Card>
-      <h2 className="section-label mb-1">Activity</h2>
+    <Section title={isParent ? 'Family activity' : 'Activity'}>
       {items.length === 0 ? (
-        <EmptyState pose="tossing" title="Nothing here yet"
-          body={isParent ? 'Send some money or post a chore to get started.' : 'Do a chore or ask for your allowance.'} />
+        <div className="rounded-lg border border-line bg-surface">
+          <EmptyState pose="tossing" title="Nothing’s moved yet"
+            body={isParent ? 'Send an allowance or post a chore, and every payment shows up here.' : 'When you get paid, spend or save, it shows up here.'} />
+        </div>
       ) : (
-        <>
-          <ul className="divide-y divide-divider">
-            {items.map((item) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} />)}
-          </ul>
-          {hasMore && <div className="pt-3 text-center"><Button variant="ghost" onClick={onMore}>Show more</Button></div>}
-        </>
+        <div className="flex flex-col gap-4">
+          {byDay(items).map((g) => (
+            <div key={g.label}>
+              <h3 className="py-1.5 text-[12px] font-semibold text-muted">{g.label}</h3>
+              <ul className="divide-y divide-line border-t border-line">
+                {g.items.map((item) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} />)}
+              </ul>
+            </div>
+          ))}
+          {hasMore && <div className="text-center"><Button variant="quiet" size="sm" onClick={onMore}>Show earlier</Button></div>}
+        </div>
       )}
-    </Card>
+    </Section>
   );
 }

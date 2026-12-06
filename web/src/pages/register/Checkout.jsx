@@ -116,8 +116,8 @@ export default function Checkout({ args, onBack, onPaid, onStale }) {
       {step === 'choose' && (
         <div className="flex flex-col gap-3">
           <ErrorText error={error} />
-          <Button className="h-16 text-[18px]" onClick={() => start('scan')}><ScanLine className="size-6" /> Scan pay code</Button>
-          <Button variant="secondary" className="h-16 text-[18px]" onClick={() => start('pick')}><Send className="size-6" /> Send a request</Button>
+          <Button size="lg" onClick={() => start('scan')}><ScanLine className="size-6" /> Scan pay code</Button>
+          <Button variant="secondary" size="lg" onClick={() => start('pick')}><Send className="size-6" /> Send a request</Button>
           <p className="text-center text-[14px] text-muted">The kid opens Home → Pay at the store to show a code.</p>
         </div>
       )}

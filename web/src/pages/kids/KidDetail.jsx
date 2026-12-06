@@ -101,7 +101,7 @@ function Allowance({ kid, onChanged }) {
             <p className="text-[15px] font-semibold">{a ? allowanceText(a) : 'No allowance'}</p>
             {a && <p className="text-[13px] text-muted">Next: {plainDate(a.next_run_on)}</p>}
           </div>
-          <Button variant="ghost" className="h-9 px-3 text-[15px]" onClick={() => setEditing(true)}>{a ? 'Change' : 'Set up'}</Button>
+          <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>{a ? 'Change' : 'Set up'}</Button>
         </div>
       ) : (
         <form onSubmit={save} className="flex flex-col gap-4 rounded-tile bg-surface-2/50 p-4">
@@ -165,7 +165,7 @@ function Controls({ kid, onChanged }) {
           <p className="text-[15px] font-semibold">{!kid.has_pin ? 'No PIN set yet' : locked ? 'PIN locked (too many tries)' : 'PIN'}</p>
           <p className="text-[13px] text-muted">Resetting asks {kid.display_name} to choose a new one.</p>
         </div>
-        <Button variant="ghost" className="h-9 px-3 text-[15px]" disabled={!kid.has_pin}
+        <Button variant="ghost" size="sm" disabled={!kid.has_pin}
           onClick={() => confirm(`Reset ${kid.display_name}'s PIN?`) && run(async () => {
             await rpc('reset_member_pin', { family_id: familyId, membership_id: kid.membership_id });
             onChanged();

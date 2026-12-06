@@ -7,27 +7,32 @@ import './index.css';
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
-// Clerk's prebuilt screens in Cobalt.
+// Clerk's prebuilt screens, drawn from the same tokens as the app (both themes).
 const appearance = {
   variables: {
-    colorPrimary: '#3366FF',
-    colorPrimaryForeground: '#FFFFFF',
-    colorBackground: '#161A26',
-    colorForeground: '#F4F6FB',
-    colorMutedForeground: '#98A0B3',
-    colorInput: '#232A3B',
-    colorInputForeground: '#F4F6FB',
-    colorNeutral: '#F4F6FB',
-    colorDanger: '#F87171',
-    colorBorder: '#232A3B',
+    colorPrimary: 'var(--k-accent)',
+    colorPrimaryForeground: 'var(--k-on-accent)',
+    colorBackground: 'var(--k-surface)',
+    colorForeground: 'var(--k-ink)',
+    colorMutedForeground: 'var(--k-muted)',
+    colorMuted: 'var(--k-surface-2)',
+    colorInput: 'var(--k-bg)',
+    colorInputForeground: 'var(--k-ink)',
+    colorNeutral: 'var(--k-ink)',
+    colorDanger: 'var(--k-loss)',
+    colorSuccess: 'var(--k-gain)',
+    colorBorder: 'var(--k-line-strong)',
+    colorRing: 'var(--k-accent-text)',
     fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
-    borderRadius: '16px',
+    fontSize: '15px',
+    borderRadius: '12px',
   },
   elements: {
-    cardBox: { boxShadow: 'none', borderRadius: '28px' },
-    formButtonPrimary: { borderRadius: '999px', height: '46px', fontSize: '16px', color: '#FFFFFF' },
-    socialButtonsBlockButton: { border: '1px solid #232A3B' },
-    footer: { background: '#161A26' },
+    cardBox: { boxShadow: 'none', borderRadius: '18px', border: '1px solid var(--k-line)' },
+    formButtonPrimary: { height: '44px', fontSize: '15px', fontWeight: 600, boxShadow: 'none' },
+    headerTitle: { fontFamily: 'Bricolage, Inter, sans-serif', fontWeight: 700, fontSize: '24px', letterSpacing: '-0.02em' },
+    socialButtonsBlockButton: { border: '1px solid var(--k-line-strong)' },
+    footer: { background: 'var(--k-surface)' },
   },
 };
 

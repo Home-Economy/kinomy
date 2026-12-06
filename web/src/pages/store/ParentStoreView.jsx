@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowDown, ArrowUp, Plus, Store } from 'lucide-react';
-import { Button, Card, EmptyState, ErrorText, IconButton, pillClass, Segmented, Spinner } from '../../components/ui.jsx';
+import { Button, Card, EmptyState, ErrorText, IconButton, buttonClass, Segmented, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
 import { formatMoney } from '../../lib/money.js';
 import { relative } from '../../lib/dates.js';
@@ -24,7 +24,7 @@ export default function ParentStoreView({ store }) {
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between gap-4">
         <h1 className="display text-[34px]">Store</h1>
-        <Link to="/register" className={pillClass('primary', 'h-12')}><Store className="size-5" /> Open register</Link>
+        <Link to="/register" className={buttonClass('primary', 'md')}><Store className="size-5" /> Open register</Link>
       </header>
       <Segmented label="Section" value={tab} onChange={setTab} options={[
         ['handover', pending ? `To hand over (${pending})` : 'To hand over'],
@@ -61,7 +61,7 @@ function HandOver({ sales, onChanged }) {
           {sales.map((s) => (
             <SaleRow key={s.sale_id} sale={s} onClick={() => setOpen(s)}
               sub={`${s.kid.display_name} · ${formatMoney(s.total_cents)} · ${relative(s.paid_at)}`}
-              right={<Button className="h-10 px-4 text-[15px]" onClick={handOver(s)}>Handed over</Button>} />
+              right={<Button size="sm" onClick={handOver(s)}>Handed over</Button>} />
           ))}
         </ul>
       )}
@@ -89,7 +89,7 @@ function Items({ items, onChanged }) {
     <Card className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <h2 className="section-label">Items</h2>
-        <Button variant="ghost" className="h-10 px-3" onClick={() => setEditing('new')}><Plus className="size-5" /> Add</Button>
+        <Button variant="ghost" size="sm" onClick={() => setEditing('new')}><Plus className="size-5" /> Add</Button>
       </div>
       <ErrorText error={error} />
       {items.length === 0 ? (

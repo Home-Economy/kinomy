@@ -63,11 +63,11 @@ export default function ChoresPage() {
 
   function action(o) {
     if (isParent) {
-      return o.status === 'submitted' ? <Button className="h-10 px-4 text-[15px]" onClick={() => setReviewing(o)}>Review</Button> : null;
+      return o.status === 'submitted' ? <Button size="sm" onClick={() => setReviewing(o)}>Review</Button> : null;
     }
-    if (o.status === 'open' && !o.assignee) return <Button variant="secondary" className="h-10 px-4 text-[15px]" onClick={() => claim(o)}>Claim</Button>;
+    if (o.status === 'open' && !o.assignee) return <Button variant="secondary" size="sm" onClick={() => claim(o)}>Claim</Button>;
     if (ACTIVE.includes(o.status) && o.assignee?.membership_id === myId) {
-      return <Button className="h-10 px-4 text-[15px]" onClick={() => setSubmitting(o)}>Done</Button>;
+      return <Button size="sm" onClick={() => setSubmitting(o)}>Done</Button>;
     }
     return null;
   }

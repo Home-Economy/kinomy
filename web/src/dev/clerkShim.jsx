@@ -1,4 +1,5 @@
 // Development only: stands in for @clerk/react when the dev server runs with
+/* eslint-disable react-refresh/only-export-components */
 // VITE_DEV_AUTH=1 (see vite.config.js). The API must run with KINOMY_DEV_AUTH=1,
 // which trusts the X-Dev-User header; the server refuses that mode in production.
 // Pick the user with ?dev_user=demo_sam (remembered), or ?dev_user= to sign out.

@@ -1,69 +1,265 @@
 @import 'tailwindcss';
 
-/* Cobalt: the same tokens as ios/Kinomy/Theme/Theme.swift. */
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Bricolage'; src: url('/fonts/BricolageGrotesque-ExtraBold.ttf') format('truetype'); font-weight: 800; font-display: swap; }
+/*
+ * kinomy design tokens. See docs/design-system.md.
+ *
+ * Two themes share one set of semantic names:
+ *   - "night" (default): the dark-first app, the Cobalt scheme the native apps use.
+ *   - "paper": warm off-white. The public site always uses it; the app can opt in
+ *     (Settings → Appearance), which sets data-theme on <html>.
+ * Components only ever use the semantic names (bg, surface, ink, muted, accent,
+ * gain, loss, ...), never raw hex values.
+ */
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/inter-latin.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Bricolage';
+  src: url('/fonts/bricolage-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 75% 100%;
+  font-display: swap;
+}
+
+@custom-variant paper (&:where([data-theme='paper'], [data-theme='paper'] *));
+
+:root {
+  /* night */
+  --k-bg: #0d111b;
+  --k-surface: #151a26;
+  --k-surface-2: #1d2331;
+  --k-surface-3: #262d3e;
+  --k-line: #232a39;
+  --k-line-strong: #323a4d;
+  --k-control-line: #5f6982; /* 3:1 against surfaces, for input outlines */
+  --k-ink: #f3f4f8;
+  --k-ink-2: #c4c9d5;
+  --k-muted: #8f98ac;
+  --k-accent: #315cec;
+  --k-accent-hover: #4a70f2;
+  --k-accent-text: #8ea8ff;
+  --k-accent-soft: rgb(49 92 236 / 0.16);
+  --k-on-accent: #ffffff;
+  --k-gain: #3fd68f;
+  --k-gain-soft: rgb(63 214 143 / 0.13);
+  --k-loss: #ff7b7b;
+  --k-loss-soft: rgb(255 123 123 / 0.13);
+  --k-warn: #f2b544;
+  --k-warn-soft: rgb(242 181 68 / 0.14);
+  --k-caramel: #e0914f;
+  --k-caramel-soft: rgb(217 131 63 / 0.16);
+  --k-gold: #eac261;
+  --k-cream: #fff3d6;
+  --k-scrim: rgb(5 8 15 / 0.66);
+  --k-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 24px 48px -24px rgb(0 0 0 / 0.6);
+  --k-chart-grid: #1c2230;
+  --k-chart-text: #8f98ac;
+  color-scheme: dark;
+}
+
+[data-theme='paper'] {
+  --k-bg: #f8f7f2;
+  --k-surface: #ffffff;
+  --k-surface-2: #f1efe7;
+  --k-surface-3: #e8e5db;
+  --k-line: #e5e2d7;
+  --k-line-strong: #d3cfc1;
+  --k-control-line: #8e8979;
+  --k-ink: #171b28;
+  --k-ink-2: #3b4153;
+  --k-muted: #646b7c;
+  --k-accent: #315cec;
+  --k-accent-hover: #2449d4;
+  --k-accent-text: #2a52dd;
+  --k-accent-soft: rgb(49 92 236 / 0.1);
+  --k-on-accent: #ffffff;
+  --k-gain: #0d7d4c;
+  --k-gain-soft: rgb(13 125 76 / 0.1);
+  --k-loss: #c23434;
+  --k-loss-soft: rgb(194 52 52 / 0.09);
+  --k-warn: #8f5a00;
+  --k-warn-soft: rgb(234 194 97 / 0.25);
+  --k-caramel: #a95b1c;
+  --k-caramel-soft: rgb(217 131 63 / 0.14);
+  --k-gold: #d9a93a;
+  --k-cream: #fff3d6;
+  --k-scrim: rgb(23 27 40 / 0.4);
+  --k-shadow: 0 1px 2px rgb(23 27 40 / 0.04), 0 18px 40px -24px rgb(23 27 40 / 0.22);
+  --k-chart-grid: #eeebe2;
+  --k-chart-text: #646b7c;
+  color-scheme: light;
+}
 
 @theme {
-  --color-bg: #0b0d14;
-  --color-surface: #161a26;
-  --color-surface-2: #232a3b;
-  --color-divider: #1f2533;
-  --color-ink: #f4f6fb;
-  --color-muted: #98a0b3;
-  --color-accent: #3366ff;
-  --color-accent-hover: #4a78ff;
-  --color-accent-text: #7b9bff;
-  --color-caramel: #d9833f;
-  --color-gain: #34d399;
-  --color-loss: #f87171;
+  --color-*: initial;
+  --color-bg: var(--k-bg);
+  --color-surface: var(--k-surface);
+  --color-surface-2: var(--k-surface-2);
+  --color-surface-3: var(--k-surface-3);
+  --color-line: var(--k-line);
+  --color-line-strong: var(--k-line-strong);
+  --color-control: var(--k-control-line);
+  --color-divider: var(--k-line);
+  --color-ink: var(--k-ink);
+  --color-ink-2: var(--k-ink-2);
+  --color-muted: var(--k-muted);
+  --color-accent: var(--k-accent);
+  --color-accent-hover: var(--k-accent-hover);
+  --color-accent-text: var(--k-accent-text);
+  --color-accent-soft: var(--k-accent-soft);
+  --color-on-accent: var(--k-on-accent);
+  --color-gain: var(--k-gain);
+  --color-gain-soft: var(--k-gain-soft);
+  --color-loss: var(--k-loss);
+  --color-loss-soft: var(--k-loss-soft);
+  --color-warn: var(--k-warn);
+  --color-warn-soft: var(--k-warn-soft);
+  --color-caramel: var(--k-caramel);
+  --color-caramel-soft: var(--k-caramel-soft);
+  --color-gold: var(--k-gold);
+  --color-cream: var(--k-cream);
+  --color-scrim: var(--k-scrim);
+  /* Fixed brand colors, the same in both themes. */
+  --color-navy: #101b36;
+  --color-cobalt: #315cec;
+  --color-bo: #d9833f;
+  --color-paper: #f8f7f2;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
 
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Bricolage', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-  --radius-card: 28px;
-  --radius-tile: 22px;
-  --radius-field: 16px;
+  /* Radius scale: small controls get small corners, sheets get big ones. */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  /* Old names, kept so nothing breaks while screens move over. */
+  --radius-field: 12px;
+  --radius-tile: 16px;
+  --radius-card: 18px;
 
-  --animate-rise: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-pop: pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-shake: shake 0.4s ease-in-out;
+  --shadow-lift: var(--k-shadow);
 
-  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  @keyframes pop { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-rise: rise 0.26s var(--ease-out) both;
+  --animate-pop: pop 0.2s var(--ease-out) both;
+  --animate-sheet: sheet 0.26s var(--ease-out) both;
+  --animate-shake: shake 0.36s ease-in-out;
+  --animate-land: land 0.5s var(--ease-out) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+  @keyframes sheet { from { opacity: 0.4; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+  @keyframes land {
+    0% { opacity: 0; transform: translateY(-10px) scale(0.98); }
+    60% { opacity: 1; transform: translateY(1px); }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
-    20%, 60% { transform: translateX(-8px); }
-    40%, 80% { transform: translateX(8px); }
+    20%, 60% { transform: translateX(-7px); }
+    40%, 80% { transform: translateX(7px); }
   }
 }
 
 @layer base {
-  html { color-scheme: dark; -webkit-font-smoothing: antialiased; }
-  body { @apply bg-bg text-ink font-sans min-h-dvh; font-feature-settings: 'tnum' 1, 'cv11' 1; }
-  :focus-visible { @apply outline-2 outline-offset-2 outline-accent-text; }
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+  body {
+    @apply bg-bg text-ink font-sans min-h-dvh text-[15px] leading-[1.5];
+    font-feature-settings: 'cv11' 1, 'ss03' 1;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--k-accent-text); outline-offset: 2px; border-radius: 4px; }
   button { cursor: pointer; }
   button:disabled { cursor: default; }
+  ::selection { background: var(--k-accent-soft); }
+  dialog::backdrop { background: var(--k-scrim); }
 }
 
+/* ---------- Type ---------- */
+
+/* Bricolage display: headlines, page titles, big balances. */
 @utility display {
   font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+  font-weight: 750;
+  font-stretch: 92%;
+  letter-spacing: -0.028em;
+  line-height: 1.02;
+}
+@utility title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-stretch: 96%;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+/* Money: tabular so digits never shift as values change. */
+@utility money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  letter-spacing: -0.01em;
+}
+@utility money-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-stretch: 90%;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+/* A quiet group label: sentence case, not shouty caps. */
+@utility section-label {
+  @apply text-[13px] font-semibold text-muted;
+}
+@utility eyebrow {
+  @apply text-[12px] font-semibold tracking-[0.06em] uppercase text-muted;
 }
 
-@utility section-label {
-  @apply text-[13px] font-semibold uppercase tracking-[0.05em] text-muted;
-}
+/* ---------- Controls ---------- */
 
 @utility field {
-  @apply w-full rounded-field bg-surface-2 px-4 py-3 text-[16px] text-ink placeholder:text-muted/70 outline-none ring-accent-text transition focus:ring-2;
+  @apply w-full rounded-md border border-control bg-bg px-3.5 py-2.5 text-[16px] text-ink placeholder:text-muted outline-none transition-[border-color,box-shadow] duration-150 focus:border-accent-text focus:ring-3 focus:ring-accent-soft;
+}
+
+/* The receipt edge: a torn, perforated bottom. Used for confirmations and statements. */
+@utility receipt-edge {
+  --tooth: 10px;
+  mask: radial-gradient(circle at 50% 100%, transparent calc(var(--tooth) / 2 - 0.5px), #000 calc(var(--tooth) / 2)) 50% 100% / var(--tooth) var(--tooth) repeat-x,
+    linear-gradient(#000, #000) top / 100% calc(100% - var(--tooth) / 2 + 0.5px) no-repeat;
+}
+/* Dotted leader between a label and an amount, as on a receipt. */
+@utility leader {
+  @apply flex-1 self-end border-b border-dotted border-line-strong mb-[0.35em] mx-2 min-w-4;
+}
+
+@utility skeleton {
+  background: linear-gradient(90deg, var(--k-surface-2) 0%, var(--k-surface-3) 50%, var(--k-surface-2) 100%);
+  background-size: 200% 100%;
+  @apply animate-shimmer rounded-sm;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -132,7 +132,7 @@ function CartPanel({ cart, dispatch, mode, total, onCharge }) {
         <span className="text-[17px] font-semibold">Total</span>
         <span className="display text-[40px] tabular-nums">{formatMoney(total)}</span>
       </div>
-      <Button className="h-14 text-[18px]" disabled={!(total > 0)} onClick={onCharge}>Charge {formatMoney(total)}</Button>
+      <Button size="lg" disabled={!(total > 0)} onClick={onCharge}>Charge {formatMoney(total)}</Button>
       {mode === 'items' && cart.lines.length > 0 && (
         <Button variant="ghost" onClick={() => dispatch({ type: 'clear' })}>Clear cart</Button>
       )}
