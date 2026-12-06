@@ -10,6 +10,7 @@ import { rpc } from '../../../lib/api.js';
 import { RANGES, changePct, fetchBars, formatPct, formatPrice, tone, usePrice } from '../../../lib/market.js';
 import { ema, macd, rsi, sma, volume } from './indicators.js';
 import { DrawingManager } from './drawings/tools.js';
+import { TradeOverlay } from './trading/TradeOverlay.js';
 import DrawingToolbar from './DrawingToolbar.jsx';
 import IndicatorMenu from './IndicatorMenu.jsx';
 
@@ -50,7 +51,7 @@ function saveDrawings(key, symbol, draft) {
   return save;
 }
 
-export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, className = '' }) {
+export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, trade = null, className = '' }) {
   const { userId } = useAuth();
   const box = useRef(null);
   const chartRef = useRef(null);
@@ -58,6 +59,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const volRef = useRef(null);
   const extraRef = useRef([]);
   const drawRef = useRef(null);
+  const tradeRef = useRef(null);
   const retryDrawings = useRef(null);
   const liveBars = useRef([]); // the bars plus live updates, for the last candle
   const [rangeLocal, setRangeLocal] = useState('1D');
@@ -83,11 +85,15 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     });
     chartRef.current = chart;
     candleRef.current = candle;
+    // Before the drawing tools, so its pointer handlers run first.
+    tradeRef.current = new TradeOverlay({ chart, series: candle, container: box.current });
     chart.subscribeCrosshairMove((p) => {
       const d = p?.seriesData?.get(candle);
       setLegend(d && d.open != null ? d : null);
     });
     return () => {
+      tradeRef.current?.destroy();
+      tradeRef.current = null;
       chart.remove();
       chartRef.current = null;
       candleRef.current = null;
@@ -225,6 +231,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     const panes = chart.panes();
     for (let i = 1; i < panes.length; i++) panes[i].setHeight(110);
     drawRef.current?.setBars(liveBars.current);
+    tradeRef.current?.setBars(liveBars.current);
     chart.timeScale().fitContent();
   }, [bars, indicators]);
 
@@ -248,6 +255,14 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     if (bucket === last.time) lb[lb.length - 1] = bar;
     else lb.push(bar);
   }, [live, bars]);
+
+  // The trade overlay follows the desk's orders, the ticket's draft and the price.
+  useEffect(() => {
+    tradeRef.current?.setState({
+      plan: trade?.plan ?? null, live: trade?.live ?? null, orders: trade?.orders ?? [],
+      last: live?.price ?? null, handlers: trade?.handlers ?? {},
+    });
+  }, [trade, live]);
 
   const first = bars?.[0];
   const shown = legend ?? bars?.at(-1);

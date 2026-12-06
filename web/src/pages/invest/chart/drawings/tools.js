@@ -15,6 +15,7 @@ import { HorizontalLine } from './HorizontalLine.js';
 import { Ray } from './Ray.js';
 import { Rectangle } from './Rectangle.js';
 import { FibRetracement } from './FibRetracement.js';
+import { logicalForTime, timeForLogical } from './geometry.js';
 
 export const SHAPES = Object.fromEntries([TrendLine, HorizontalLine, Ray, Rectangle, FibRetracement].map((s) => [s.type, s]));
 export const TOOL_TYPES = Object.keys(SHAPES);
@@ -125,31 +126,11 @@ export class DrawingManager {
   // Coordinates ---------------------------------------------------------------------------
 
   logicalForTime(time) {
-    const b = this.bars;
-    if (!b.length) return null;
-    if (b.length === 1) return 0;
-    const step = (i) => b[Math.min(i + 1, b.length - 1)].time - b[Math.max(i, 0) === b.length - 1 ? i - 1 : i].time || 1;
-    if (time <= b[0].time) return (time - b[0].time) / (b[1].time - b[0].time || 1);
-    const last = b.length - 1;
-    if (time >= b[last].time) return last + (time - b[last].time) / (b[last].time - b[last - 1].time || 1);
-    let lo = 0;
-    let hi = last;
-    while (hi - lo > 1) {
-      const mid = (lo + hi) >> 1;
-      if (b[mid].time <= time) lo = mid; else hi = mid;
-    }
-    return lo + (time - b[lo].time) / step(lo);
+    return logicalForTime(this.bars, time);
   }
 
   timeForLogical(logical) {
-    const b = this.bars;
-    if (!b.length) return null;
-    if (b.length === 1) return b[0].time;
-    const last = b.length - 1;
-    if (logical <= 0) return Math.round(b[0].time + logical * (b[1].time - b[0].time));
-    if (logical >= last) return Math.round(b[last].time + (logical - last) * (b[last].time - b[last - 1].time));
-    const i = Math.floor(logical);
-    return Math.round(b[i].time + (logical - i) * (b[i + 1].time - b[i].time));
+    return timeForLogical(this.bars, logical);
   }
 
   toXY(p) {
