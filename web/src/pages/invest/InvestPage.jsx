@@ -9,7 +9,7 @@ import KidInvesting from '../kids/KidInvesting.jsx';
 import DeskLayout, { LayoutPicker } from './DeskLayout.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import MobileInvest from './MobileInvest.jsx';
-import OrderPanel from './OrderPanel.jsx';
+import OrderTicket from './ticket/OrderTicket.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
@@ -152,7 +152,7 @@ function KidInvest() {
           </div>
         </div>
         <div className="min-h-0 overflow-y-auto rounded-tile bg-surface p-4">
-          <OrderPanel familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => data.reload()} />
+          <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => data.reload()} />
         </div>
       </div>
       <ErrorText error={actionError} />

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { Card, Modal } from '../../components/ui.jsx';
 import ChartPanel from './chart/ChartPanel.jsx';
-import OrderPanel from './OrderPanel.jsx';
+import OrderTicket from './ticket/OrderTicket.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
 import OrdersTable from './OrdersTable.jsx';
@@ -44,7 +44,7 @@ export default function MobileInvest({ familyId, data, symbol, onSymbol, onCance
       </Card>
       {trading && (
         <Modal open onClose={() => setTrading(false)} title={`Trade ${symbol}`}>
-          <OrderPanel familyId={familyId} symbol={symbol} portfolio={portfolio} />
+          <OrderTicket familyId={familyId} symbol={symbol} portfolio={portfolio} />
         </Modal>
       )}
     </div>
