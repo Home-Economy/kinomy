@@ -77,6 +77,8 @@ export const FUNCTIONS = {
   instrument: ['family_id', 'symbol'],
   place_order: ['family_id', 'symbol', 'side', 'type', 'amount_cents', 'quantity', 'limit_price', 'stop_price', 'pin', 'idempotency_key'],
   cancel_order: ['family_id', 'order_id'],
+  unlock_trading: ['family_id', 'pin'],
+  lock_trading: ['family_id', 'unlock_token'],
   orders: ['family_id', 'kid_id', 'status', 'before_seq', 'limit'],
   portfolio: ['family_id'],
   kid_portfolio: ['family_id', 'kid_id'],

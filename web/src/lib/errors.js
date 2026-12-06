@@ -68,6 +68,7 @@ const MESSAGES = {
   invalid_order: 'Check the order details.',
   instrument_not_found: "Couldn't find that stock or coin.",
   kid_only: 'Only kids can trade.',
+  unlock_expired: 'Your trading unlock ran out. Enter your PIN again.',
   market_data_unavailable: "Charts aren't available right now.",
 };
 
