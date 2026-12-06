@@ -56,10 +56,11 @@ services:
       CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:?set CLERK_SECRET_KEY}
       CLERK_WEBHOOK_SIGNING_SECRET: ${CLERK_WEBHOOK_SIGNING_SECRET:-}
-      BUNNY_STORAGE_ZONE: ${BUNNY_STORAGE_ZONE:?set BUNNY_STORAGE_ZONE}
-      BUNNY_STORAGE_KEY: ${BUNNY_STORAGE_KEY:?set BUNNY_STORAGE_KEY}
-      BUNNY_STORAGE_HOST: ${BUNNY_STORAGE_HOST:-storage.bunnycdn.com}
+      LOCAL_STORAGE_DIR: /app/data/uploads
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    volumes:
+      # Chore and store photos.
+      - kinomy-uploads:/app/data/uploads
     expose:
       - "8787"
     healthcheck:
@@ -91,3 +92,4 @@ services:
 
 volumes:
   kinomy-db:
+  kinomy-uploads:

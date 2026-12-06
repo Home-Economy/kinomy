@@ -46,7 +46,7 @@ the "counter", and the parent always knows what they owe a kid and what was sold
   the same transaction it's added in; the migration runner must allow that (separate migration file or commit).
 - Realtime and push are driven by `internal.notify` (writes a notification and `pg_notify`s). The register and the
   kid's pay-code screen need to react within a second or two, so sale state changes must emit events too.
-- Photos: the chore-photo pipeline (Multer → Sharp re-encode to JPEG, EXIF stripped → BunnyCDN, served through the
+- Photos: the chore-photo pipeline (Multer → Sharp re-encode to JPEG, EXIF stripped → server disk, served through the
   API after a visibility check) already exists in `server/src/routes/photos.js`.
 - **NFC card IDs are not secret.** A card's UID can be read by any phone and some cards can be cloned. For pretend
   money that's acceptable, but it's why NFC taps are capped and freezable rather than trusted.

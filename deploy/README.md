@@ -34,5 +34,5 @@ Without Coolify: `docker compose -f docker-compose.prod.yml --env-file deploy/.e
   connection it exits with code 1 and the restart policy brings it back. Don't scale it.
 - Stocks are off per family. Turn them on for the owner's family only (Alpaca's free feed terms):
   `docker compose -f docker-compose.prod.yml exec db psql -U postgres -d kinomy -c "UPDATE families SET stocks_enabled = true WHERE id = '<family uuid>';"`
-- BunnyCDN storage is required: without it photos land on the container's disk and vanish on redeploy.
+- Photos live in the `kinomy-uploads` volume on the server. Back it up along with the database.
 - Point the Clerk webhook at `https://api.kinomy.jiayangchen.com/webhooks/clerk`.

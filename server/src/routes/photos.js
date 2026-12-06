@@ -40,7 +40,7 @@ photosRouter.post('/families/:familyId/chore-occurrences/:occurrenceId/photo', u
       .toBuffer();
 
     const photoPath = `chores/${familyId}/${occurrenceId}/${randomUUID()}.jpg`;
-    await putFile(photoPath, jpeg, 'image/jpeg');
+    await putFile(photoPath, jpeg);
     res.json({ ok: true, photo_path: photoPath });
   } catch (err) {
     next(err);

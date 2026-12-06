@@ -15,7 +15,7 @@ The owner chose to build without Supabase. Mapping:
 | Realtime | WebSocket from Express, fed by Postgres `LISTEN/NOTIFY` |
 | Edge Functions (Clerk webhook, password reset, sign-out-all, push) | Express routes and a worker |
 | pg_cron | pg_cron (unchanged), calling plain SQL job functions that tests can call directly |
-| Storage (chore photos) | BunnyCDN |
+| Storage (chore photos) | Server disk (Docker volume), served through the API |
 | supabase-swift / supabase-kt | Plain HTTP clients (URLSession / Ktor) talking to the Express API |
 
 ## 2026-12-03: Defaults confirmed with the owner

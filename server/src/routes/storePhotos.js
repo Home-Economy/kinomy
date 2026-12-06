@@ -36,7 +36,7 @@ storePhotosRouter.post('/families/:familyId/store-items/photo', upload.single('p
       .toBuffer();
 
     const photoPath = `store/${familyId.toLowerCase()}/${randomUUID()}.jpg`;
-    await putFile(photoPath, jpeg, 'image/jpeg');
+    await putFile(photoPath, jpeg);
     res.json({ ok: true, photo_path: photoPath });
   } catch (err) {
     next(err);

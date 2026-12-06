@@ -28,6 +28,8 @@ COPY server/src server/src
 COPY scripts/migrate.js scripts/
 COPY db/migrations db/migrations
 COPY --from=web /app/web/dist web/dist
+# Photo storage; a fresh named volume copies this ownership.
+RUN mkdir -p data/uploads && chown -R node:node data
 USER node
 EXPOSE 8787
 CMD ["node", "server/src/index.js"]
