@@ -71,7 +71,7 @@ export default function RegisterPage() {
           {mode === 'keypad' ? (
             <Keypad cents={cents} onChange={setCents} note={note} onNote={setNote} />
           ) : !data ? (error ? <ErrorText error={error} /> : <div className="grid place-items-center py-24"><Spinner /></div>)
-            : data.items.length === 0 ? <EmptyState title="No items yet" body="Add items in Store → Items, or use the keypad." />
+            : data.items.length === 0 ? <EmptyState pose="thinking" title="No items yet" body="Add items in Store → Items, or use the keypad." />
               : (
                 <ul className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3">
                   {data.items.map((item) => {

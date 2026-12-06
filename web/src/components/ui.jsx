@@ -79,8 +79,12 @@ export function Avatar({ name = '?', size = 40, className = '' }) {
   );
 }
 
-export function Mascot({ size = 120, className = '' }) {
-  return <img src="/bo.svg" width={size} height={size} alt="" className={className} />;
+// Bo the bull. Brand moments only, never on money-critical screens.
+// Art lives in /bo/<pose>.webp (built by scripts/bo-assets.mjs). Every pose is
+// square except "peeking", Bo's head, which is wider than tall; size is its width.
+export function Mascot({ pose = 'waving', size = 120, alt = '', className = '' }) {
+  const height = pose === 'peeking' ? Math.round((size * 345) / 512) : size;
+  return <img src={`/bo/${pose}.webp`} width={size} height={height} alt={alt} draggable={false} className={`select-none ${className}`} />;
 }
 
 export function Field({ label, hint, children }) {
@@ -163,10 +167,10 @@ export function Modal({ open, onClose, title, children, wide = false }) {
   );
 }
 
-export function EmptyState({ title, body, children }) {
+export function EmptyState({ title, body, pose = 'sleeping', children }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <Mascot size={88} />
+      <Mascot pose={pose} size={96} />
       <p className="text-[17px] font-semibold">{title}</p>
       {body && <p className="max-w-sm text-[15px] text-muted">{body}</p>}
       {children}

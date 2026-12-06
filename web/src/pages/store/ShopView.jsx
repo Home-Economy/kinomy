@@ -22,7 +22,7 @@ export default function ShopView({ store }) {
         <p className="text-[15px] text-muted">You have <span className="font-semibold text-ink tabular-nums">{formatMoney(home.balances.cash_cents)}</span></p>
       </header>
       {data.items.length === 0 ? (
-        <Card><EmptyState title="The store is empty" body="Ask a parent to add something to buy." /></Card>
+        <Card><EmptyState pose="shrug" title="The store is empty" body="Ask a parent to add something to buy." /></Card>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {data.items.map((item) => (

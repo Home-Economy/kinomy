@@ -82,7 +82,7 @@ export default function ChoresPage() {
 
       {!anything && (
         <Card>
-          <EmptyState title={isParent ? 'No chores yet' : 'Nothing to do right now'}
+          <EmptyState pose="chores" title={isParent ? 'No chores yet' : 'Nothing to do right now'}
             body={isParent ? 'Post one, and your kids can claim it, do it and get paid when you approve.' : 'When a parent posts a chore, it shows up here.'} />
         </Card>
       )}

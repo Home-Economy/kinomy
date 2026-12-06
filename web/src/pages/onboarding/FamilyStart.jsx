@@ -34,7 +34,7 @@ export default function FamilyStart({ onCancel }) {
     body = (
       <div className="flex flex-col gap-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Mascot size={110} />
+          <Mascot pose="waving" size={130} />
           <h1 className="display text-[34px]">Let&rsquo;s get you a family</h1>
           <p className="text-[15px] text-muted">Parents start a family. Everyone else joins one with an invite.</p>
         </div>

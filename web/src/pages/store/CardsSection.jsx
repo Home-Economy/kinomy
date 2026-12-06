@@ -13,7 +13,7 @@ export default function CardsSection({ cards, onChanged }) {
     <Card>
       <h2 className="section-label mb-1">Cards</h2>
       {cards.length === 0 ? (
-        <EmptyState title="No cards yet"
+        <EmptyState pose="card" title="No cards yet"
           body="Kids can tap an NFC card or sticker on your iPhone to pay. Add cards from the iPhone app: Store → Cards." />
       ) : (
         <ul className="divide-y divide-divider">

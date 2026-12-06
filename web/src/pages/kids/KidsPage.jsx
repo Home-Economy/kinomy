@@ -28,7 +28,7 @@ export default function KidsPage() {
       </div>
       <ErrorText error={error} />
       {!kids ? (!error && <div className="grid place-items-center py-24"><Spinner /></div>) : kids.length === 0 ? (
-        <Card><EmptyState title="No kids yet" body="Show them an invite code. They set up their own name, handle and PIN."><Button onClick={() => setInviting(true)}>Add a kid</Button></EmptyState></Card>
+        <Card><EmptyState pose="waving" title="No kids yet" body="Show them an invite code. They set up their own name, handle and PIN."><Button onClick={() => setInviting(true)}>Add a kid</Button></EmptyState></Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {kids.map((k) => (

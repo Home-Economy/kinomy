@@ -27,7 +27,7 @@ export default function SignedInApp() {
     return (
       <div className="grid min-h-dvh place-items-center p-6">
         <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-          <Mascot size={96} />
+          <Mascot pose="shrug" size={110} />
           <h1 className="display text-[28px]">Couldn&rsquo;t load kinomy</h1>
           <ErrorText error={family.failure} />
           <Button onClick={() => family.bootstrap()}>Try again</Button>

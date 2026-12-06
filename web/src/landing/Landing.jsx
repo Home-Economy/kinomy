@@ -30,7 +30,7 @@ export default function Landing() {
 function Wordmark({ className = '' }) {
   return (
     <a href="/" className={`flex items-center gap-2.5 ${className}`} aria-label="kinomy home">
-      <img src="/bo.svg" width={30} height={30} alt="" />
+      <img src="/bo/peeking.webp" width={44} height={30} alt="" draggable={false} />
       <span className="display text-[26px]">kinomy</span>
     </a>
   );
@@ -434,7 +434,7 @@ function Closing() {
     <section className="border-t border-divider">
       <div className="mx-auto flex max-w-[1200px] flex-col items-start gap-8 px-5 py-20 sm:px-8 md:flex-row md:items-center md:justify-between lg:py-28">
         <div className="flex items-center gap-6">
-          <img src="/bo.svg" width={96} height={96} alt="Bo the bull, kinomy's mascot" className="shrink-0" />
+          <img src="/bo/cheer.webp" width={128} height={128} alt="Bo the bull, kinomy's mascot" draggable={false} className="shrink-0" />
           <div className="flex flex-col gap-2">
             <h2 className="display text-[36px] sm:text-[44px]">Open your family&rsquo;s bank.</h2>
             <p className="text-[17px] text-muted">Make a family, invite your teens, and set the first allowance. It takes a few minutes.</p>

@@ -46,7 +46,7 @@ export default function SalesList() {
       )}
       <ErrorText error={error} />
       {!page ? <div className="grid place-items-center py-10"><Spinner /></div>
-        : page.items.length === 0 ? <EmptyState title="No sales yet" body="Sales from the shop and the register show up here." />
+        : page.items.length === 0 ? <EmptyState pose="saving" title="No sales yet" body="Sales from the shop and the register show up here." />
           : (
             <>
               <ul className="divide-y divide-divider">

@@ -93,7 +93,7 @@ function Items({ items, onChanged }) {
       </div>
       <ErrorText error={error} />
       {items.length === 0 ? (
-        <EmptyState title="Nothing for sale yet" body="Add treats, screen time or privileges, and price them in kinomy dollars.">
+        <EmptyState pose="thinking" title="Nothing for sale yet" body="Add treats, screen time or privileges, and price them in kinomy dollars.">
           <Button onClick={() => setEditing('new')}><Plus className="size-5" /> Add an item</Button>
         </EmptyState>
       ) : (

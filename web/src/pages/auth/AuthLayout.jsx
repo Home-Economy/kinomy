@@ -12,7 +12,7 @@ export default function AuthLayout({ children }) {
       {/* A plain link: the landing page at / is outside the app's router. */}
       <header className="relative mx-auto flex w-full max-w-[1080px] items-center px-5 py-5 sm:px-8">
         <a href="/" className="flex items-center gap-2.5" aria-label="kinomy home">
-          <Mascot size={30} />
+          <Mascot pose="peeking" size={44} />
           <Wordmark className="text-[26px]" />
         </a>
       </header>

@@ -100,7 +100,7 @@ export default function ActivityList({ items, isParent, hasMore, onMore }) {
     <Card>
       <h2 className="section-label mb-1">Activity</h2>
       {items.length === 0 ? (
-        <EmptyState title="Nothing here yet"
+        <EmptyState pose="tossing" title="Nothing here yet"
           body={isParent ? 'Send some money or post a chore to get started.' : 'Do a chore or ask for your allowance.'} />
       ) : (
         <>
