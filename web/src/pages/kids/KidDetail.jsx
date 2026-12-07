@@ -185,7 +185,7 @@ function LoginCode({ kid }) {
   const create = () => run(async () => setCode(await rpc('create_kid_login_code', { family_id: familyId, kid_id: kid.membership_id })));
   return (
     <div className="flex flex-col gap-5">
-      {code && <QrPanel qrValue={`kinomy://kid-login?code=${code.code}`} link={`${location.origin}/app/kid-login?code=${code.code}`} expiresAt={code.expires_at} />}
+      {code && <QrPanel qrValue={`kinomy://kid-login?code=${code.code}`} link={`${location.origin}/app/kid-login?code=${code.code}`} expiresAt={code.expires_at} onExpire={create} />}
       <p className="text-center text-[15px] text-muted">
         {kid.display_name} scans this with the kinomy app (&ldquo;I&rsquo;m a kid&rdquo;), or opens the link on a computer. It works once, for 10 minutes. A new code replaces the old one.
       </p>

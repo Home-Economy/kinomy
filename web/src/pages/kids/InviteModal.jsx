@@ -22,12 +22,16 @@ export default function InviteModal({ fixedKind, onClose }) {
     return () => { live = false; };
   }, [familyId, kind, request]);
 
+  // Swap an expired code in place, unless the parent has moved on to another one.
+  const refresh = () => rpc('create_invite', { family_id: familyId, kind }).then(
+    (r) => setInvite((cur) => (cur?.request === request ? { ...r, request } : cur)));
+
   return (
     <Modal open onClose={onClose} title={kind === 'kid' ? 'Add a kid' : 'Invite a parent'}>
       <div className="flex flex-col gap-5">
         {!fixedKind && <Segmented label="Who" value={kind} onChange={setKind} options={[['kid', 'Kid'], ['parent', 'Parent']]} />}
         {invite?.request === request ? (
-          <QrPanel qrValue={`kinomy://join?token=${invite.token}`} link={`${location.origin}/app/join?token=${invite.token}`} expiresAt={invite.expires_at} />
+          <QrPanel qrValue={`kinomy://join?token=${invite.token}`} link={`${location.origin}/app/join?token=${invite.token}`} expiresAt={invite.expires_at} onExpire={refresh} />
         ) : error?.request === request ? <ErrorText error={error.err} /> : <div className="grid h-72 place-items-center"><Spinner /></div>}
         <p className="text-center text-[15px] text-muted">
           {kind === 'kid'
