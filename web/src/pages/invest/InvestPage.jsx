@@ -6,6 +6,7 @@ import { rpc } from '../../lib/api.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import KidInvesting from '../kids/KidInvesting.jsx';
+import DealClosed from './DealClosed.jsx';
 import DeskLayout, { LayoutPicker } from './DeskLayout.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import MobileInvest from './MobileInvest.jsx';
@@ -13,6 +14,10 @@ import OrderPanel from './OrderPanel.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
+import SimpleInvest from './SimpleInvest.jsx';
+import ModeSwitch from './ModeSwitch.jsx';
+import { useInvestMode } from './mode.js';
+import { useClosedDeals } from './useClosedDeals.js';
 import Watchlist from './Watchlist.jsx';
 import { useInvest, useIsDesktop, useOrderHistory } from './useInvest.js';
 
@@ -71,6 +76,8 @@ function KidInvest() {
   const saveTimer = useRef(null);
   const { run, error: actionError } = useAction();
   const [cancelingId, setCancelingId] = useState(null);
+  const mode = useInvestMode();
+  const [deal, nextDeal] = useClosedDeals(mode === 'advanced');
 
   // The saved desk layout, once the watchlist and status are in.
   const ready = Boolean(data.portfolio);
@@ -113,19 +120,28 @@ function KidInvest() {
     );
   }
 
+  if (mode === 'simple') {
+    return <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} />;
+  }
+
+  const celebration = deal && <DealClosed key={deal.id} order={deal} onDone={nextDeal} />;
+  const modeSwitch = <ModeSwitch mode="advanced" />;
+
   if (!desktop) {
     return (
       <>
         <ErrorText error={actionError} />
         <MobileInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol}
-          onCancel={cancel} cancelingId={cancelingId} />
+          onCancel={cancel} cancelingId={cancelingId} headerActions={modeSwitch} />
+        {celebration}
       </>
     );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} />
+      {celebration}
+      <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} actions={modeSwitch} />
       <div className="grid h-[calc(100dvh-170px)] min-h-[520px] grid-cols-[240px_minmax(0,1fr)_320px] gap-3">
         <div className="flex min-h-0 flex-col rounded-tile bg-surface p-3">
           <p className="section-label mb-2">Watchlist</p>

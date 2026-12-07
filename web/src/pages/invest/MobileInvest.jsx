@@ -11,12 +11,12 @@ import OrdersTable from './OrdersTable.jsx';
 import Watchlist from './Watchlist.jsx';
 import Leaderboard from './Leaderboard.jsx';
 
-export default function MobileInvest({ familyId, data, symbol, onSymbol, onCancel, cancelingId }) {
+export default function MobileInvest({ familyId, data, symbol, onSymbol, onCancel, cancelingId, headerActions }) {
   const [trading, setTrading] = useState(false);
   const { portfolio, status, watchlist, setWatchlist, openOrders } = data;
   return (
     <div className="flex flex-col gap-4">
-      <PortfolioHeader familyId={familyId} portfolio={portfolio} status={status} />
+      <PortfolioHeader familyId={familyId} portfolio={portfolio} status={status} actions={headerActions} />
       <div className="h-[360px]">
         <ChartPanel familyId={familyId} symbol={symbol} drawingsEnabled={false} />
       </div>
@@ -44,7 +44,7 @@ export default function MobileInvest({ familyId, data, symbol, onSymbol, onCance
       </Card>
       {trading && (
         <Modal open onClose={() => setTrading(false)} title={`Trade ${symbol}`}>
-          <OrderPanel familyId={familyId} symbol={symbol} portfolio={portfolio} />
+          <OrderPanel familyId={familyId} symbol={symbol} portfolio={portfolio} onPlaced={() => data.reload()} />
         </Modal>
       )}
     </div>
