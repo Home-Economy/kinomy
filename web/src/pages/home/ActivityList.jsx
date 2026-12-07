@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleMinus, Landmark, Percent, BadgeCheck, UserX, ArrowLeftRight, ShoppingBag, Undo2, TrendingDown, TrendingUp } from 'lucide-react';
 import { Avatar, Button, Card, EmptyState } from '../../components/ui.jsx';
-import { formatMoney } from '../../lib/money.js';
+import { MINUS, formatMoney } from '../../lib/money.js';
 import { relative } from '../../lib/dates.js';
 
 const ICONS = {
@@ -80,14 +80,14 @@ export function ActivityRow({ item, isParent }) {
   const person = ['payment', 'request_payment', 'parent_send'].includes(item.kind)
     ? (item.direction === 'out' ? item.to : item.from) : null;
   const amount = item.direction === 'in' ? `+${formatMoney(item.amount_cents)}`
-    : item.direction === 'out' ? `-${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
+    : item.direction === 'out' ? `${MINUS}${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
   return (
     <li className="flex items-center gap-3 py-3">
       {person && item.direction !== 'other'
         ? <Avatar name={person.display_name} size={40} />
-        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-[18px]" /></span>}
+        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><Icon className="size-[18px]" /></span>}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] font-semibold">{title(item, isParent)}</p>
+        <p className="truncate text-[15px] font-semibold">{title(item, isParent)}</p>
         <p className="truncate text-[14px] text-muted">{subtitle(item, isParent)}</p>
       </div>
       <span className={`text-[16px] font-semibold tabular-nums ${item.direction === 'in' ? 'text-gain' : 'text-ink'}`}>{amount}</span>

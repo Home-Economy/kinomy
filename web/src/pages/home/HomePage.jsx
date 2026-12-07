@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, ScanLine, Snowflake, TrendingUp } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
-import { Card, ErrorText, Spinner } from '../../components/ui.jsx';
+import { Card, ErrorText, Money, Spinner, pillClass } from '../../components/ui.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import { rpc } from '../../lib/api.js';
 import PayCodeModal from '../store/PayCodeModal.jsx';
@@ -39,9 +39,10 @@ export default function HomePage() {
         <p className="text-[15px] text-muted">Hi, {home.me.display_name}</p>
         {isParent ? <ParentBalance home={home} /> : <KidBalance home={home} onSavings={() => setSavings(true)} />}
         <div className="grid grid-cols-2 gap-3">
-          {actions.map(([mode, label, Icon]) => (
+          {/* One primary action; the second is secondary so blue means "the main thing". */}
+          {actions.map(([mode, label, Icon], i) => (
             <button key={mode} type="button" onClick={() => setFlow(mode)} disabled={!isParent && home.me.frozen && mode === 'pay'}
-              className="flex h-14 items-center justify-center gap-2 rounded-full bg-accent text-[17px] font-semibold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:bg-surface-2 disabled:text-muted">
+              className={pillClass(i === 0 ? 'primary' : 'secondary', 'h-14 text-[17px]')}>
               <Icon className="size-5" /> {label}
             </button>
           ))}
@@ -49,7 +50,7 @@ export default function HomePage() {
         {!isParent && (
           <button type="button" disabled={home.me.frozen}
             onClick={() => { setPayCodeError(null); newPayCode().catch(setPayCodeError); }}
-            className="-mt-2 flex h-12 items-center justify-center gap-2 rounded-full bg-surface text-[16px] font-semibold text-accent-text transition hover:bg-surface-2 active:scale-[0.98] disabled:text-muted">
+            className={pillClass('ghost', '-mt-2 disabled:text-muted')}>
             <ScanLine className="size-5" /> Pay at the store
           </button>
         )}
@@ -77,7 +78,7 @@ function KidBalance({ home, onSavings }) {
     <>
       <Card className="relative overflow-hidden bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
         <p className="section-label text-white/70">Cash</p>
-        <p className="display mt-2 text-[56px] tabular-nums sm:text-[64px]">{formatMoney(cash)}</p>
+        <p className="display mt-2 text-[56px] sm:text-[64px]"><Money cents={cash} /></p>
         {week != null && week !== 0 && (
           <p className={`mt-1 text-[15px] font-semibold ${week > 0 ? 'text-gain' : 'text-loss'}`}>{signedMoney(week)} this week</p>
         )}
@@ -88,8 +89,8 @@ function KidBalance({ home, onSavings }) {
         )}
       </Card>
       <button type="button" onClick={onSavings}
-        className="flex items-center gap-4 rounded-tile bg-surface p-4 text-left transition hover:bg-surface-2">
-        <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Landmark className="size-5" /></span>
+        className="flex items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-4 text-left ring-1 ring-inset ring-edge transition hover:bg-surface-2">
+        <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><Landmark className="size-5" /></span>
         <span className="flex-1">
           <span className="block text-[14px] text-muted">Savings</span>
           <span className="block text-[20px] font-semibold tabular-nums">{formatMoney(saved)}</span>
@@ -105,8 +106,8 @@ function KidBalance({ home, onSavings }) {
 function InvestingCard({ investing }) {
   const change = investing.day_change_cents ?? 0;
   return (
-    <Link to="/invest" className="-mt-2 flex items-center gap-4 rounded-tile bg-surface p-4 transition hover:bg-surface-2">
-      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><TrendingUp className="size-5" /></span>
+    <Link to="/invest" className="-mt-2 flex items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-4 ring-1 ring-inset ring-edge transition hover:bg-surface-2">
+      <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><TrendingUp className="size-5" /></span>
       <span className="flex-1">
         <span className="block text-[14px] text-muted">Investing</span>
         <span className="block text-[20px] font-semibold tabular-nums">{formatMoney(investing.value_cents)}</span>

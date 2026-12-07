@@ -278,7 +278,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const pct = useMemo(() => (shown && first ? changePct(shown.close, first.open) : null), [shown, first]);
 
   return (
-    <div className={`flex h-full min-h-0 flex-col overflow-hidden rounded-tile bg-surface ${className}`}>
+    <div className={`flex h-full min-h-0 flex-col overflow-hidden rounded-tile bg-surface ring-1 ring-inset ring-edge ${className}`}>
       <div className="flex flex-wrap items-center gap-1 border-b border-divider px-2 py-1.5">
         <div className="flex gap-0.5" role="radiogroup" aria-label="Chart range">
           {RANGES.map((r) => (

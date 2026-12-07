@@ -49,7 +49,7 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol, dealOpe
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="section-label">Your investments</p>
-          <p className="display mt-1 text-[48px] tabular-nums sm:text-[56px]"><RollingNumber value={value} format={formatMoney} pulse /></p>
+          <p className="display mt-1 text-[48px] tabular-nums sm:text-[56px]"><RollingNumber value={value} format={formatMoney} pulse splitCents /></p>
           <p className={`mt-1 flex items-center gap-1 text-[16px] font-semibold tabular-nums ${tone(day)}`}>
             {day >= 0 ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
             <RollingNumber value={day} format={signedMoney} />{dayPct != null && <>&nbsp;(<RollingNumber value={dayPct} format={formatPct} />)</>}

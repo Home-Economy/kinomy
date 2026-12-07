@@ -152,7 +152,7 @@ function KidInvest() {
       {celebration}
       <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} actions={modeSwitch} />
       <div className="grid h-[calc(100dvh-170px)] min-h-[520px] grid-cols-[240px_minmax(0,1fr)_320px] gap-3">
-        <div className="flex min-h-0 flex-col rounded-tile bg-surface p-3">
+        <div className="flex min-h-0 flex-col rounded-tile bg-surface ring-1 ring-inset ring-edge p-3">
           <p className="section-label mb-2">Watchlist</p>
           <Watchlist familyId={familyId} items={data.watchlist} onChange={data.setWatchlist}
             selected={focusedSymbol} onSelect={setSymbol} />
@@ -170,7 +170,7 @@ function KidInvest() {
               }))} />
           </div>
         </div>
-        <div className="min-h-0 overflow-y-auto rounded-tile bg-surface p-4">
+        <div className="min-h-0 overflow-y-auto rounded-tile bg-surface ring-1 ring-inset ring-edge p-4">
           <OrderPanel familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => data.reload()} />
         </div>
       </div>
@@ -185,7 +185,7 @@ const TABS = [['positions', 'Positions'], ['orders', 'Orders'], ['history', 'His
 function BottomTabs({ familyId, data, onSymbol, onCancel, cancelingId }) {
   const [tab, setTab] = useState('positions');
   return (
-    <div className="rounded-tile bg-surface p-4">
+    <div className="rounded-tile bg-surface ring-1 ring-inset ring-edge p-4">
       <div className="mb-3 flex gap-1 border-b border-divider" role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}

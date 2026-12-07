@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-export default function RollingNumber({ value, format = String, pulse = false, className = '', prefix = null, suffix = null }) {
+export default function RollingNumber({ value, format = String, pulse = false, className = '', prefix = null, suffix = null, splitCents = false }) {
   const text = Number.isFinite(value) ? format(value) : format(value ?? 0);
   const prev = useRef(value);
   const [flash, setFlash] = useState(null); // 'up' | 'down'
@@ -26,18 +26,24 @@ export default function RollingNumber({ value, format = String, pulse = false, c
   }, [value, pulse]);
 
   const chars = [...text];
+  // splitCents: everything from the decimal point on steps down (.money-fraction).
+  const dot = splitCents ? text.lastIndexOf('.') : -1;
   const tone = flash === 'up' ? 'text-gain' : flash === 'down' ? 'text-loss' : '';
   return (
     <span className={`rolling inline-flex items-baseline whitespace-pre tabular-nums transition-colors duration-700 ${tone} ${className}`}>
       <span className="sr-only">{text}</span>
       {prefix}
-      <span aria-hidden="true" className="inline-flex">
-        {chars.map((c, i) => {
-          const key = chars.length - i; // from the right
-          return DIGITS.includes(c)
-            ? <Digit key={`d${key}`} digit={Number(c)} />
-            : <span key={`s${key}`} className="rolling-char">{c}</span>;
-        })}
+      <span aria-hidden="true" className="inline-flex items-baseline">
+        {(dot < 0 ? [chars] : [chars.slice(0, dot), chars.slice(dot)]).map((part, p) => (
+          <span key={p} className={`inline-flex ${p ? 'money-fraction' : ''}`}>
+            {part.map((c, i) => {
+              const key = chars.length - (p ? dot + i : i); // from the right
+              return DIGITS.includes(c)
+                ? <Digit key={`d${key}`} digit={Number(c)} />
+                : <span key={`s${key}`} className="rolling-char">{c}</span>;
+            })}
+          </span>
+        ))}
       </span>
       {suffix}
     </span>

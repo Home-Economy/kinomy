@@ -6,8 +6,8 @@ export default function ItemTile({ familyId, item, onClick, badge }) {
   const soldOut = item.stock === 0;
   return (
     <button type="button" onClick={onClick} disabled={soldOut}
-      className="group relative flex flex-col overflow-hidden rounded-tile bg-surface text-left transition hover:bg-surface-2 active:scale-[0.98] disabled:cursor-default disabled:opacity-45 disabled:active:scale-100">
-      <ItemArt familyId={familyId} item={item} className="aspect-square w-full group-hover:bg-[#2c3449]" />
+      className="group relative flex flex-col overflow-hidden rounded-tile bg-surface ring-1 ring-inset ring-edge text-left transition hover:bg-surface-2 active:scale-[0.98] disabled:cursor-default disabled:opacity-45 disabled:active:scale-100">
+      <ItemArt familyId={familyId} item={item} className="aspect-square w-full group-hover:bg-surface-3" />
       <span className="flex flex-col gap-0.5 p-3">
         <span className="truncate text-[15px] font-semibold">{item.name}</span>
         <span className="flex items-baseline justify-between gap-2">

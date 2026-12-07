@@ -18,10 +18,10 @@ export default function PortfolioHeader({ familyId, portfolio, status, compact =
   }
   const delayed = status && (status.stock_feed_stale || status.crypto_feed_stale);
   return (
-    <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-tile bg-surface px-5 py-4'}`}>
+    <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-tile bg-surface ring-1 ring-inset ring-edge px-5 py-4 ring-1 ring-inset ring-edge'}`}>
       <div>
         <p className="section-label">Investing</p>
-        <p className="display text-[34px] tabular-nums"><RollingNumber value={value} format={formatMoney} pulse /></p>
+        <p className="display text-[34px] tabular-nums"><RollingNumber value={value} format={formatMoney} pulse splitCents /></p>
       </div>
       <Stat label="Today" value={<RollingNumber value={day} format={signedMoney} />} className={tone(day)} />
       <Stat label="Buying power" value={formatMoney(portfolio.buying_power_cents)} />

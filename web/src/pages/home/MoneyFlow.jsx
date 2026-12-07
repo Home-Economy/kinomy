@@ -92,7 +92,7 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
             <div className="flex flex-wrap gap-2">
               {people.map((p) => (
                 <button key={p.membership_id} type="button" onClick={() => setTo(p.membership_id)} aria-pressed={to === p.membership_id}
-                  className={`flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-[15px] font-semibold transition ${to === p.membership_id ? 'bg-accent text-white' : 'bg-surface-2 hover:bg-[#2c3449]'}`}>
+                  className={`flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-[15px] font-semibold transition ${to === p.membership_id ? 'bg-accent text-white' : 'bg-surface-2 hover:bg-surface-3'}`}>
                   <Avatar name={p.display_name} size={30} />
                   <span>{p.display_name}</span>
                   <span className={to === p.membership_id ? 'text-white/70' : 'text-muted'}>${p.handle}</span>

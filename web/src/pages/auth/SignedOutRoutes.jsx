@@ -25,7 +25,7 @@ function Welcome() {
 
 function Choice({ to, icon: Icon, title, body }) {
   return (
-    <Link to={to} className="flex items-center gap-4 rounded-tile bg-surface p-4 transition hover:bg-surface-2">
+    <Link to={to} className="flex items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-4 transition hover:bg-surface-2">
       <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-5" /></span>
       <span className="flex flex-col">
         <span className="text-[17px] font-semibold">{title}</span>

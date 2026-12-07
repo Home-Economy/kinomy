@@ -106,7 +106,7 @@ export default function Checkout({ args, onBack, onPaid, onStale }) {
       {step !== 'paid' && (
         <div className="flex items-center gap-3">
           <button type="button" onClick={step === 'choose' ? onBack : step === 'waiting' ? cancel : () => setStep('choose')}
-            className="grid size-10 place-items-center rounded-full bg-surface-2 hover:bg-[#2c3449]" aria-label="Back">
+            className="grid size-10 place-items-center rounded-full bg-surface-2 hover:bg-surface-3" aria-label="Back">
             <ArrowLeft className="size-5" />
           </button>
           <p className="display text-[32px] tabular-nums">{formatMoney(args.amount_cents)}</p>
@@ -136,7 +136,7 @@ export default function Checkout({ args, onBack, onPaid, onStale }) {
           <ErrorText error={error} />
           {kids.map((k) => (
             <button key={k.membership_id} type="button" disabled={busy} onClick={() => request(k)}
-              className="flex items-center gap-3 rounded-tile bg-surface p-3 text-left transition hover:bg-surface-2 disabled:opacity-50">
+              className="flex items-center gap-3 rounded-tile bg-surface ring-1 ring-inset ring-edge p-3 text-left transition hover:bg-surface-2 disabled:opacity-50">
               <Avatar name={k.display_name} size={44} />
               <span className="flex-1 text-[17px] font-semibold">{k.display_name}</span>
               <span className="text-[14px] text-muted">${k.handle}</span>
@@ -179,7 +179,7 @@ function RequestWait({ sale, onPaid, onClosed, onCancel }) {
   }, [familyId, sale.sale_id, version, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="flex flex-col items-center gap-4 rounded-tile bg-surface p-8 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-8 text-center">
       <Avatar name={sale.kid.display_name} size={72} />
       <p className="text-[20px] font-semibold">Waiting for {sale.kid.display_name}&hellip;</p>
       <p className="text-[15px] text-muted">They&rsquo;ll get &ldquo;Pay {formatMoney(sale.total_cents)}?&rdquo; on their phone.</p>
