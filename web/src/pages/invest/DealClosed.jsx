@@ -1,9 +1,9 @@
-// Advanced mode's "deal closed" moment: when a sell or cover fills, a
-// full-screen card counts up what the deal made, with confetti and falling
-// coins for a win and a calmer card for a loss. Fills are spotted by
-// comparing recent finished orders across realtime refreshes, so a limit
-// order that fills while the kid is looking at the desk celebrates too
-// (see useClosedDeals.js).
+// The "deal closed" moment when a sell or cover fills (spotted by
+// useClosedDeals.js, so a limit order that fills later celebrates too).
+// Simple mode: DealClosed, a card that counts up what the deal made, with
+// confetti and falling coins for a win and a calmer card for a loss.
+// Advanced mode: DealToast, a small overlay that shows the result with a
+// confetti burst and goes away by itself after a few seconds.
 import { useEffect, useRef, useState } from 'react';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { Button, Mascot } from '../../components/ui.jsx';
@@ -90,7 +90,7 @@ export default function DealClosed({ order, onDone }) {
           ))}
         </div>
       )}
-      <div className={`deal-card relative w-[min(92vw,420px)] rounded-card bg-surface px-7 pt-6 pb-7 text-center ${win ? 'deal-card-win' : loss ? 'deal-card-loss' : ''}`}>
+      <div className="deal-card relative w-[min(92vw,420px)] rounded-card bg-surface px-7 pt-6 pb-7 text-center">
         {win && (
           <div aria-hidden className="pointer-events-none absolute left-1/2 top-[42%]">
             {CONFETTI.map((c, i) => (
@@ -104,7 +104,6 @@ export default function DealClosed({ order, onDone }) {
         <p className="mt-1 text-[15px] text-muted">{action} @ {formatPrice(order.fill_price)}</p>
 
         <div className="relative my-4">
-          {win && <span aria-hidden className="deal-glow absolute inset-0 m-auto size-40 rounded-full" />}
           <p className={`display relative text-[64px] leading-none tabular-nums ${win ? 'text-gain' : loss ? 'text-loss' : 'text-ink'} ${done ? 'deal-pop' : ''}`}
             aria-live="polite" aria-label={`${pnl >= 0 ? 'Made' : 'Lost'} ${formatMoney(Math.abs(pnl))}`}>
             {shown > 0 ? '+' : shown < 0 ? '-' : ''}{formatMoney(Math.abs(shown))}
@@ -140,6 +139,65 @@ function Bar({ label, cents, width, tone, grow }) {
       <div className="h-2.5 overflow-hidden rounded-full bg-bg">
         <div className={`h-full rounded-full ${tone} ${grow ? 'deal-bar' : ''}`} style={{ width: `${Math.max(width * 100, 3)}%` }} />
       </div>
+    </div>
+  );
+}
+
+const TOAST_MS = 4500;
+
+/** Advanced mode: a short-lived result overlay with a confetti burst on a win. */
+export function DealToast({ order, onDone }) {
+  const pnl = order.pnl_cents;
+  const basis = order.pnl_basis_cents || 0;
+  const win = pnl > 0;
+  const loss = pnl < 0;
+  const pct = basis > 0 ? (pnl / basis) * 100 : null;
+  const [shown] = useCountUp(pnl, 900);
+  const [paused, setPaused] = useState(false);
+  const doneRef = useRef(onDone);
+  useEffect(() => { doneRef.current = onDone; }, [onDone]);
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const t = setTimeout(() => doneRef.current(), TOAST_MS);
+    return () => clearTimeout(t);
+  }, [paused]);
+
+  const qty = formatQty(order.fill_quantity);
+  const action = order.side === 'cover' ? `Covered ${qty} ${order.symbol}` : `Sold ${qty} ${order.symbol}`;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-6 z-50 flex justify-center px-4">
+      {win && (
+        <div aria-hidden className="absolute left-1/2 top-10">
+          {CONFETTI.map((c, i) => (
+            <span key={i} className="deal-confetti absolute"
+              style={{ '--dx': c.dx, '--dy': c.dy, '--rot': c.rot, animationDelay: c.delay, width: c.w, height: c.round ? c.w : c.h, background: c.color, borderRadius: c.round ? '999px' : '2px' }} />
+          ))}
+        </div>
+      )}
+      <button type="button" role="status" onClick={() => doneRef.current()}
+        onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+        aria-label={`${action}. ${pnl >= 0 ? 'Made' : 'Lost'} ${formatMoney(Math.abs(pnl))}. Dismiss.`}
+        className="deal-toast pointer-events-auto relative flex items-center gap-4 overflow-hidden rounded-tile border border-divider bg-surface px-5 py-3.5 text-left shadow-2xl">
+        <span className={`grid size-10 shrink-0 place-items-center rounded-full ${win ? 'bg-gain/15 text-gain' : loss ? 'bg-loss/15 text-loss' : 'bg-surface-2 text-muted'}`}>
+          {loss ? <TrendingDown className="size-5" /> : <TrendingUp className="size-5" />}
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[13px] text-muted">{action} @ {formatPrice(order.fill_price)}</span>
+          <span className="flex items-baseline gap-2">
+            <span className={`display text-[28px] tabular-nums ${win ? 'text-gain' : loss ? 'text-loss' : 'text-ink'}`}>
+              {shown > 0 ? '+' : shown < 0 ? '-' : ''}{formatMoney(Math.abs(shown))}
+            </span>
+            {pct != null && (
+              <span className={`text-[14px] font-semibold tabular-nums ${win ? 'text-gain' : loss ? 'text-loss' : 'text-muted'}`}>
+                {pct > 0 ? '+' : ''}{pct.toFixed(Math.abs(pct) < 10 ? 2 : 1)}%
+              </span>
+            )}
+          </span>
+        </span>
+        <span aria-hidden className={`deal-toast-timer absolute inset-x-0 bottom-0 h-0.5 origin-left ${win ? 'bg-gain' : loss ? 'bg-loss' : 'bg-accent'}`}
+          style={{ animationDuration: `${TOAST_MS}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
+      </button>
     </div>
   );
 }

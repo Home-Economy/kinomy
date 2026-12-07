@@ -6,7 +6,7 @@ import { rpc } from '../../lib/api.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import KidInvesting from '../kids/KidInvesting.jsx';
-import DealClosed from './DealClosed.jsx';
+import DealClosed, { DealToast } from './DealClosed.jsx';
 import DeskLayout, { LayoutPicker } from './DeskLayout.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import MobileInvest from './MobileInvest.jsx';
@@ -81,7 +81,7 @@ function KidInvest() {
   const { run, error: actionError } = useAction();
   const [cancelingId, setCancelingId] = useState(null);
   const mode = useInvestMode();
-  const [deal, nextDeal] = useClosedDeals(mode === 'advanced');
+  const [deal, nextDeal] = useClosedDeals(true);
 
   // The saved desk layout, once the watchlist and status are in.
   const ready = Boolean(data.portfolio);
@@ -125,10 +125,15 @@ function KidInvest() {
   }
 
   if (mode === 'simple') {
-    return <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} />;
+    return (
+      <>
+        <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} />
+        {deal && <DealClosed key={deal.id} order={deal} onDone={nextDeal} />}
+      </>
+    );
   }
 
-  const celebration = deal && <DealClosed key={deal.id} order={deal} onDone={nextDeal} />;
+  const celebration = deal && <DealToast key={deal.id} order={deal} onDone={nextDeal} />;
   const modeSwitch = <ModeSwitch mode="advanced" />;
 
   if (!desktop) {

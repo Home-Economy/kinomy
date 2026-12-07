@@ -1,6 +1,6 @@
 // Simple or Advanced investing, remembered on this device. Simple is the
 // buy-and-hold view (balance, one chart, Buy and Sell); Advanced is the
-// trading desk with order types, shorts and the closed-deal celebration.
+// trading desk with order types and shorts. Both celebrate closed deals.
 import { useSyncExternalStore } from 'react';
 
 const KEY = 'kinomy.investMode';
