@@ -24,11 +24,11 @@ export default function KidLoginPage() {
 
   return (
     <AuthLayout>
-      <form onSubmit={submit} className="flex flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <h1 className="display text-[32px]">Kid sign-in</h1>
-          <p className="text-[15px] text-muted">
-            Ask a parent to open <b className="text-ink">Kids → your name → Sign-in code</b> and send you the link,
+      <form onSubmit={submit} className="flex flex-col gap-5 rounded-card border border-line bg-surface p-6 sm:p-7">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="display text-[28px]">Kid sign-in</h1>
+          <p className="text-[14px] text-muted">
+            Ask a parent to open <b className="font-semibold text-ink">Kids → your name → Sign-in code</b> and send you the link,
             or paste the code here. It works once, for 10 minutes.
           </p>
         </div>
@@ -36,9 +36,9 @@ export default function KidLoginPage() {
           autoComplete="one-time-code" spellCheck={false} placeholder="Paste the code or link" autoFocus />
         <ErrorText error={error} />
         <Button type="submit" busy={busy} disabled={code.trim().length < 16}>Sign in</Button>
-        <p className="text-center text-[14px] text-muted">
+        <p className="text-center text-[13px] text-muted">
           New to kinomy? Open your parent&rsquo;s invite link, or scan it with the phone app.{' '}
-          <Link to="/" className="text-accent-text">Back</Link>
+          <Link to="/" className="font-medium text-accent-text hover:underline">Back</Link>
         </p>
       </form>
     </AuthLayout>

@@ -5,13 +5,13 @@ import { sanitizeAmount } from '../lib/money.js';
 
 const BUTTON = {
   primary: 'bg-accent text-white hover:bg-accent-hover disabled:bg-surface-2 disabled:text-muted',
-  secondary: 'bg-surface-2 text-ink hover:bg-[#2c3449] disabled:text-muted',
-  danger: 'bg-loss/15 text-loss hover:bg-loss/25 disabled:text-muted',
+  secondary: 'border border-line bg-surface-2 text-ink hover:border-line-strong hover:bg-surface-3 disabled:text-muted',
+  danger: 'border border-loss/25 bg-loss/12 text-loss hover:bg-loss/20 disabled:text-muted',
   ghost: 'text-accent-text hover:bg-surface-2',
 };
 
 export const pillClass = (variant = 'primary', className = '') =>
-  `inline-flex h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold transition active:scale-[0.98] ${BUTTON[variant]} ${className}`;
+  `inline-flex min-h-[44px] items-center justify-center gap-2 rounded-field px-4 py-2 text-[15px] font-semibold transition active:scale-[0.99] ${BUTTON[variant]} ${className}`;
 
 /** A pill button. If onClick returns a promise, it shows a spinner until it settles. */
 export function Button({ variant = 'primary', className = '', onClick, busy: busyProp, disabled, children, ...rest }) {
@@ -41,14 +41,14 @@ export function Button({ variant = 'primary', className = '', onClick, busy: bus
 export function IconButton({ label, className = '', children, ...rest }) {
   return (
     <button type="button" aria-label={label} title={label} {...rest}
-      className={`grid size-10 place-items-center rounded-full bg-surface-2 text-ink transition hover:bg-[#2c3449] ${className}`}>
+      className={`grid size-9 place-items-center rounded-field border border-line bg-surface-2 text-ink transition hover:border-line-strong hover:bg-surface-3 ${className}`}>
       {children}
     </button>
   );
 }
 
 export function Card({ className = '', children, ...rest }) {
-  return <section {...rest} className={`rounded-card bg-surface p-5 ${className}`}>{children}</section>;
+  return <section {...rest} className={`rounded-card border border-line bg-surface p-5 ${className}`}>{children}</section>;
 }
 
 export function Spinner({ className = '' }) {
@@ -65,15 +65,16 @@ export function ErrorText({ error, className = '' }) {
   return <p role="alert" className={`text-[15px] font-medium text-loss ${className}`}>{msg}</p>;
 }
 
+const AVATAR_SWATCHES = ['#2c52c9', '#b8652a', '#246b52', '#475569', '#2b6b84', '#7a5230'];
+
 export function Avatar({ name = '?', size = 40, className = '' }) {
   const initial = name.trim().charAt(0).toUpperCase() || '?';
-  // A stable hue per name, kept in cool blues/violets so it fits Cobalt.
   let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  const hue = 200 + (h % 80);
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const bg = AVATAR_SWATCHES[h % AVATAR_SWATCHES.length];
   return (
     <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${className}`}
-      style={{ width: size, height: size, fontSize: size * 0.42, background: `hsl(${hue} 70% 45%)` }}>
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.42), background: bg }}>
       {initial}
     </span>
   );
@@ -117,10 +118,10 @@ export function AmountInput({ label = 'Amount', value, onChange, autoFocus, hint
 
 export function Segmented({ value, onChange, options, label }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-full bg-surface-2 p-1">
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-field border border-line bg-bg p-1">
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`h-9 rounded-full text-[14px] font-semibold transition ${value === v ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`}>
+          className={`min-h-8 rounded-[7px] px-2.5 py-1 text-[13px] font-semibold transition ${value === v ? 'bg-surface-2 text-ink shadow-xs ring-1 ring-line-strong' : 'text-muted hover:text-ink'}`}>
           {text}
         </button>
       ))}
@@ -153,14 +154,14 @@ export function Modal({ open, onClose, title, children, wide = false }) {
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose?.(); }}
       onClick={(e) => { if (e.target === ref.current) onClose?.(); }}
-      className={`m-0 mt-auto w-full max-w-none rounded-t-card bg-surface p-0 text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:m-auto ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} sm:rounded-card`}>
+      className={`m-0 mt-auto w-full max-w-none rounded-t-card border border-line bg-surface p-0 text-ink shadow-2xl shadow-black/60 backdrop:bg-black/65 backdrop:backdrop-blur-[2px] sm:m-auto ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} sm:rounded-card`}>
       {open && (
         <div className="animate-pop flex max-h-[90dvh] flex-col">
-          <header className="flex items-center justify-between gap-4 px-6 pt-5 pb-2">
-            <h2 className="display text-[24px]">{title}</h2>
-            {onClose && <IconButton label="Close" onClick={onClose}><X className="size-5" /></IconButton>}
+          <header className="flex items-center justify-between gap-4 border-b border-divider px-6 py-4">
+            <h2 className="display text-[22px]">{title}</h2>
+            {onClose && <IconButton label="Close" onClick={onClose}><X className="size-4" /></IconButton>}
           </header>
-          <div className="overflow-y-auto px-6 pt-2 pb-6">{children}</div>
+          <div className="overflow-y-auto px-6 py-5">{children}</div>
         </div>
       )}
     </dialog>

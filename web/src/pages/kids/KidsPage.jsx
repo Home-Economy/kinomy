@@ -22,40 +22,61 @@ export default function KidsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="display text-[34px] lg:text-[40px]">Kids</h1>
-        <Button onClick={() => setInviting(true)}><Plus className="size-5" /> Add a kid</Button>
-      </div>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="display text-[32px] lg:text-[36px]">Kids</h1>
+          <p className="mt-1 text-[14px] text-muted">Allowances, spending limits, investing caps and sign-in codes.</p>
+        </div>
+        <Button onClick={() => setInviting(true)}><Plus className="size-4" /> Add a kid</Button>
+      </header>
       <ErrorText error={error} />
+
       {!kids ? (!error && <div className="grid place-items-center py-24"><Spinner /></div>) : kids.length === 0 ? (
-        <Card><EmptyState pose="waving" title="No kids yet" body="Show them an invite code. They set up their own name, handle and PIN."><Button onClick={() => setInviting(true)}>Add a kid</Button></EmptyState></Card>
+        <Card>
+          <EmptyState pose="waving" title="No kids yet" body="Show them an invite code. They set up their own name, handle and PIN.">
+            <Button onClick={() => setInviting(true)}>Add a kid</Button>
+          </EmptyState>
+        </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {kids.map((k) => (
-            <button key={k.membership_id} type="button" onClick={() => setOpenId(k.membership_id)}
-              className="animate-rise flex flex-col gap-4 rounded-card bg-surface p-5 text-left transition hover:bg-[#1b2030]">
-              <div className="flex items-center gap-3">
-                <Avatar name={k.display_name} size={48} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[18px] font-semibold">{k.display_name}</p>
-                  <p className="text-[14px] text-muted">${k.handle}</p>
+          {kids.map((k) => {
+            const locked = k.pin_locked_until && new Date(k.pin_locked_until) > new Date();
+            const hasMeta = k.allowance || k.frozen || locked || !k.has_pin;
+            return (
+              <button
+                key={k.membership_id}
+                type="button"
+                onClick={() => setOpenId(k.membership_id)}
+                className="group animate-rise flex flex-col overflow-hidden rounded-card border border-line bg-surface text-left transition hover:border-line-strong"
+              >
+                <div className="flex items-center gap-3.5 px-5 py-4">
+                  <Avatar name={k.display_name} size={44} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[17px] font-semibold text-ink">{k.display_name}</p>
+                    <p className="text-[13px] text-muted">${k.handle}</p>
+                  </div>
+                  <ChevronRight className="size-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
                 </div>
-                <ChevronRight className="size-5 text-muted" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Stat label="Cash" value={formatMoney(k.cash_cents)} />
-                <Stat label="Savings" value={formatMoney(k.savings_cents)} />
-              </div>
-              <div className="flex flex-wrap gap-2 text-[13px] font-semibold">
-                {k.allowance && <Chip icon={CalendarDays}>{allowanceText(k.allowance)}</Chip>}
-                {k.frozen && <Chip icon={Snowflake} tone="text-accent-text">Frozen</Chip>}
-                {k.pin_locked_until && new Date(k.pin_locked_until) > new Date() && <Chip icon={Lock} tone="text-loss">PIN locked</Chip>}
-                {!k.has_pin && <Chip icon={Lock} tone="text-caramel">No PIN yet</Chip>}
-              </div>
-            </button>
-          ))}
+
+                <div className="grid grid-cols-2 divide-x divide-divider border-t border-divider bg-bg/35">
+                  <Stat label="Cash" value={formatMoney(k.cash_cents)} />
+                  <Stat label="Savings" value={formatMoney(k.savings_cents)} />
+                </div>
+
+                {hasMeta && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-divider px-5 py-3 text-[13px] font-medium">
+                    {k.allowance && <Meta icon={CalendarDays}>{allowanceText(k.allowance)}</Meta>}
+                    {k.frozen && <Meta icon={Snowflake} tone="text-caramel">Frozen</Meta>}
+                    {locked && <Meta icon={Lock} tone="text-loss">PIN locked</Meta>}
+                    {!k.has_pin && <Meta icon={Lock} tone="text-caramel">No PIN yet</Meta>}
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
+
       {inviting && <InviteModal fixedKind="kid" onClose={() => { setInviting(false); load(); }} />}
       {open && <KidDetail kid={open} onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
@@ -64,13 +85,13 @@ export default function KidsPage() {
 
 function Stat({ label, value }) {
   return (
-    <div className="rounded-field bg-surface-2 px-4 py-3">
-      <p className="text-[13px] text-muted">{label}</p>
-      <p className="text-[20px] font-semibold tabular-nums">{value}</p>
+    <div className="px-5 py-3.5">
+      <p className="text-[12px] font-medium text-muted">{label}</p>
+      <p className="mt-0.5 text-[20px] font-semibold tracking-[-0.02em] tabular-nums text-ink">{value}</p>
     </div>
   );
 }
 
-function Chip({ icon: Icon, tone = 'text-muted', children }) {
-  return <span className={`inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 ${tone}`}><Icon className="size-3.5" />{children}</span>;
+function Meta({ icon: Icon, tone = 'text-muted', children }) {
+  return <span className={`inline-flex items-center gap-1.5 ${tone}`}><Icon className="size-3.5 shrink-0" />{children}</span>;
 }

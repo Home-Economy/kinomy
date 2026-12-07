@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Globe, Heart, Menu, Plus, Smartphone, X } from 'lucide-react';
 import { CASH, CHORES, FAQ, LINKS, SAVINGS, SAVINGS_RATE, WEEK, signed, usd } from './data.js';
-import {
-  ChoresPanel, ControlsPanel, DeskPreview, ParentScreen, PaySheet, Phone, Preview, SavingsSheet, StoreGrid, WalletScreen,
-} from './mocks.jsx';
+import { BentoShot, PhoneShot } from './Screens.jsx';
 
 /* kinomy's public site at /. The app itself lives at /app. */
 
@@ -48,7 +46,7 @@ function Container({ className = '', children }) {
 }
 
 const pill = {
-  dark: 'inline-flex h-14 min-w-[180px] items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#26304d] to-navy px-8 text-[18px] font-bold text-white transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] sm:h-[68px] sm:min-w-[204px] sm:text-[21px]',
+  dark: 'inline-flex h-14 min-w-[180px] items-center justify-center gap-2 rounded-full bg-navy px-8 text-[18px] font-bold text-white transition-[transform,background-color] duration-200 hover:scale-[1.03] hover:bg-[#192647] active:scale-[0.98] sm:h-[68px] sm:min-w-[204px] sm:text-[21px]',
   light: 'inline-flex h-14 min-w-[180px] items-center justify-center gap-2 rounded-full bg-surface-2 px-8 text-[18px] font-bold text-ink transition-[transform,background-color] duration-200 hover:scale-[1.03] hover:bg-surface-3 active:scale-[0.98] sm:h-[68px] sm:min-w-[204px] sm:text-[21px]',
 };
 
@@ -149,14 +147,52 @@ function Nav() {
 /* ---------- hero ---------- */
 
 const FAN = [
-  { key: 'wallet', rot: '-rotate-[7deg] translate-y-8', chip: '+$15 allowance', chipRot: '-rotate-6', hide: 'hidden md:block',
-    label: "Example: Sam's wallet, with $14.50 in cash, $5.00 in savings and this week's activity.", screen: <WalletScreen /> },
-  { key: 'chores', rot: 'rotate-[3deg]', chip: 'chores pay', chipRot: 'rotate-3', hide: '',
-    label: "Example: the Park family's chore list, with two chores waiting for review.", screen: <ChoresPanel /> },
-  { key: 'store', rot: '-rotate-[2deg] -translate-y-3', chip: 'family store', chipRot: '-rotate-3', hide: '',
-    label: "Example: the Park family's store, with snacks, screen time and picking Friday dinner.", screen: <StoreGrid /> },
-  { key: 'savings', rot: 'rotate-[6deg] translate-y-10', chip: `${SAVINGS_RATE} interest`, chipRot: 'rotate-6', hide: 'hidden md:block',
-    label: "Example: Sam's savings, $5.00 earning 4.00% a year.", screen: <SavingsSheet /> },
+  {
+    key: 'wallet',
+    src: '/screens/wallet.webp',
+    width: 780,
+    height: 1480,
+    rot: '-rotate-[6deg] translate-y-6 z-10',
+    chip: '+$15 allowance',
+    chipRot: '-rotate-3',
+    hide: '',
+    priority: 'high',
+    label: "Sam's wallet in kinomy, showing $14.50 in cash, $5.00 in savings, investing, and Pay and Request buttons.",
+  },
+  {
+    key: 'chores',
+    src: '/screens/chores.webp',
+    width: 860,
+    height: 1632,
+    rot: '-rotate-[1.5deg] z-20',
+    chip: 'chores pay',
+    chipRot: 'rotate-2',
+    hide: '',
+    priority: 'high',
+    label: "The Park family's chores screen, with Mow the front lawn ready to review and Walk Biscuit coming up.",
+  },
+  {
+    key: 'store',
+    src: '/screens/store.webp',
+    width: 860,
+    height: 1632,
+    rot: 'rotate-[2deg] -translate-y-1 z-20',
+    chip: 'family store',
+    chipRot: '-rotate-2',
+    hide: 'hidden md:block',
+    label: "The Park family's store, with snacks, extra screen time, picking Friday dinner, and skipping a chore.",
+  },
+  {
+    key: 'savings',
+    src: '/screens/savings.webp',
+    width: 780,
+    height: 1480,
+    rot: 'rotate-[6deg] translate-y-7 z-10',
+    chip: `${SAVINGS_RATE} interest`,
+    chipRot: 'rotate-3',
+    hide: 'hidden md:block',
+    label: "Sam's savings sheet, showing $5.00 in savings earning 4.00% a year and moving $5.00 from cash.",
+  },
 ];
 
 function Hero() {
@@ -175,12 +211,20 @@ function Hero() {
         <a href={LINKS.kidLogin} className="mt-5 text-[16px] font-semibold text-muted underline-offset-4 hover:underline">I&rsquo;m a teen with a code</a>
       </Container>
 
-      <div className="relative mx-auto mt-16 flex max-w-[1320px] justify-center px-4 pb-10 sm:mt-20">
-        <Bo pose="waving" size={150} eager className="absolute top-[-118px] left-[4%] z-10 hidden w-[120px] xl:block xl:w-[150px]" />
+      <div className="relative mx-auto mt-16 flex max-w-[1320px] items-start justify-center px-4 pb-14 sm:mt-20">
+        <Bo pose="waving" size={148} eager className="absolute top-[-104px] left-[2%] z-30 hidden w-[118px] xl:block xl:w-[148px]" />
         {FAN.map((f) => (
-          <figure key={f.key} className={`relative -mx-3 w-[230px] shrink-0 rounded-[34px] bg-white p-2 shadow-[0_24px_60px_-24px_rgb(0_0_0/0.3)] sm:w-[280px] lg:w-[300px] ${f.rot} ${f.hide}`}>
-            <Preview theme="paper" label={f.label} className="h-[330px] rounded-[28px] text-left sm:h-[400px]">{f.screen}</Preview>
-            <figcaption className={`absolute -bottom-4 left-5 flex items-center gap-1.5 rounded-full bg-accent py-1.5 pr-4 pl-3 text-[16px] font-bold text-white shadow-[0_6px_16px_-6px_rgb(49_92_236/0.6)] ${f.chipRot}`}>
+          <figure key={f.key} className={`relative -mx-2 w-[198px] shrink-0 transition-transform duration-300 ease-out hover:z-30 hover:-translate-y-2 sm:-mx-1 sm:w-[232px] md:w-[196px] lg:mx-0.5 lg:w-[258px] xl:w-[272px] ${f.rot} ${f.hide}`}>
+            <PhoneShot
+              src={f.src}
+              width={f.width}
+              height={f.height}
+              alt={f.label}
+              eager
+              priority={f.priority}
+              screenClass="aspect-[390/740]"
+            />
+            <figcaption className={`absolute -bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-accent py-1.5 pr-4 pl-3 text-[15px] font-bold whitespace-nowrap text-white shadow-[0_8px_20px_-6px_rgb(49_92_236/0.65)] ring-[3px] ring-bg sm:text-[16px] ${f.chipRot}`}>
               <Heart aria-hidden className="size-4 fill-current" />{f.chip}
             </figcaption>
           </figure>
@@ -194,18 +238,75 @@ function Hero() {
 /* ---------- bento ---------- */
 
 const BENTO = [
-  { title: 'Chores that pay', sub: 'Post a chore, set a price, approve it with your PIN', span: 'lg:col-span-5', max: 'max-w-[420px]',
-    label: 'Example: chores waiting for a parent to review.', screen: <ChoresPanel /> },
-  { title: 'Real prices, pretend money', sub: 'Buy and sell at live market prices with kinomy dollars', span: 'lg:col-span-7', max: 'max-w-[640px]',
-    label: 'Illustration: the trading desk, with a price chart and an order ticket.', screen: <DeskPreview /> },
-  { title: 'A family store', sub: 'Snacks, screen time, picking Friday dinner', span: 'lg:col-span-7', max: 'max-w-[460px]',
-    label: "Example: the Park family's store.", screen: <StoreGrid /> },
-  { title: 'Savings that grow', sub: 'Interest at the rate you pick, paid on the 1st', span: 'lg:col-span-5', max: 'max-w-[400px]',
-    label: 'Example: moving $5.00 into savings.', screen: <SavingsSheet /> },
-  { title: 'Pay each other', sub: 'Siblings send and request money, with a note', span: 'lg:col-span-5', max: 'max-w-[400px]',
-    label: 'Example: Sam sending Jamie $3.00 for a movie ticket.', screen: <PaySheet /> },
-  { title: 'You’re the bank', sub: 'Allowances, limits and investing caps, kid by kid', span: 'lg:col-span-7', max: 'max-w-[460px]',
-    label: "Example: a parent's controls for Sam.", screen: <ControlsPanel /> },
+  {
+    title: 'Chores that pay',
+    sub: 'Post a chore, set a price, approve it with your PIN',
+    span: 'lg:col-span-5',
+    max: 'max-w-[440px]',
+    height: 'h-[320px] lg:h-[360px]',
+    src: '/screens/bento-chores.webp',
+    width: 1080,
+    heightPx: 1000,
+    label: 'The Chores screen showing Mow the front lawn ready for a parent to review and Walk Biscuit coming up.',
+  },
+  {
+    title: 'Real prices, pretend money',
+    sub: 'Buy and sell at live market prices with kinomy dollars',
+    span: 'lg:col-span-7',
+    max: 'max-w-[680px]',
+    height: 'h-[320px] lg:h-[360px]',
+    src: '/screens/bento-desk.webp',
+    width: 2120,
+    heightPx: 1236,
+    label: 'The kinomy investing desk with a live Bitcoin candlestick chart, watchlist, and $5.00 simulated buy order.',
+  },
+  {
+    title: 'A family store',
+    sub: 'Snacks, screen time, picking Friday dinner',
+    span: 'lg:col-span-7',
+    max: 'max-w-[680px]',
+    height: 'aspect-[1800/840]',
+    src: '/screens/bento-store.webp',
+    width: 1800,
+    heightPx: 840,
+    label: "The Park family's store showing snacks, extra screen time, picking Friday dinner, and skipping a chore.",
+  },
+  {
+    title: 'Savings that grow',
+    sub: 'Interest at the rate you pick, paid on the 1st',
+    span: 'lg:col-span-5',
+    max: 'max-w-[330px]',
+    height: 'h-[370px] lg:h-[420px]',
+    surface: 'bg-[#161a26]',
+    src: '/screens/bento-savings.webp',
+    width: 780,
+    heightPx: 1026,
+    label: 'The Savings sheet showing $5.00 earning 4.00% a year and moving $5.00 from cash to savings.',
+  },
+  {
+    title: 'Pay each other',
+    sub: 'Siblings send and request money, with a note',
+    span: 'lg:col-span-5',
+    max: 'max-w-[375px]',
+    height: 'h-[370px] lg:h-[405px]',
+    surface: 'bg-[#161a26]',
+    src: '/screens/bento-pay.webp',
+    width: 920,
+    heightPx: 1004,
+    label: 'The Pay sheet with Sam sending Jamie $3.00 with the note Movie ticket.',
+  },
+  {
+    title: 'You’re the bank',
+    sub: 'Allowances, limits and investing caps, kid by kid',
+    span: 'lg:col-span-7',
+    max: 'max-w-[520px]',
+    height: 'h-[370px] lg:h-[405px]',
+    surface: 'bg-[#161a26]',
+    src: '/screens/bento-controls.webp',
+    width: 1200,
+    heightPx: 1080,
+    label: "Parent controls for Sam, showing a $15.00 Friday allowance, wallet freeze toggle, and $20 daily sending limit.",
+  },
 ];
 
 function Bento() {
@@ -217,10 +318,14 @@ function Bento() {
             <h2 className="headline text-[30px] tracking-[-0.035em] lg:text-[38px]">{b.title}</h2>
             <p className="mt-2.5 text-[16px] text-muted lg:text-[17px]">{b.sub}</p>
             <div className="mt-8 flex flex-1 items-end justify-center lg:mt-10">
-              <Preview theme="paper" label={b.label}
-                className={`h-[300px] w-full rounded-t-[26px] border border-b-0 border-line text-left shadow-[0_-10px_40px_-20px_rgb(0_0_0/0.18)] lg:h-[330px] ${b.max}`}>
-                {b.screen}
-              </Preview>
+              <BentoShot
+                src={b.src}
+                width={b.width}
+                height={b.heightPx}
+                alt={b.label}
+                surface={b.surface}
+                className={`w-full ${b.height} ${b.max}`}
+              />
             </div>
           </article>
         ))}
@@ -256,7 +361,6 @@ function NoRealMoney() {
     <section aria-labelledby="real-title" className="mt-28 sm:mt-40">
       <Container>
         <div className="relative grid items-center gap-12 overflow-hidden rounded-[40px] bg-accent px-6 pt-14 sm:px-12 lg:grid-cols-2 lg:rounded-[60px] lg:px-16 lg:pt-0">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(255_255_255/0.22),transparent_45%),radial-gradient(circle_at_100%_100%,rgb(0_0_0/0.12),transparent_50%)]" />
           <div className="relative flex flex-col items-start gap-4 lg:py-20">
             <h2 id="real-title" className="sr-only">No real money</h2>
             {[['No bank account', '-rotate-2'], ['No card', 'rotate-2 ml-4'], ['No real money', '-rotate-1']].map(([t, r]) => (
@@ -268,10 +372,13 @@ function NoRealMoney() {
             </p>
           </div>
           <div className="relative mx-auto w-full max-w-[400px] self-end">
-            <Phone theme="paper" className="relative mx-auto -mb-24 w-[min(300px,72vw)]"
-              label="Example: the Park family bank on Alex's phone, with two chores to review and both kids' balances.">
-              <ParentScreen />
-            </Phone>
+            <PhoneShot
+              src="/screens/parent.webp"
+              width={780}
+              height={1640}
+              alt="The Park family bank on Alex's phone, showing unlimited bank balance, Send and Charge buttons, and family activity."
+              className="relative mx-auto -mb-24 w-[min(300px,72vw)]"
+            />
             <Bo pose="saving" size={170} className="absolute bottom-6 -left-6 w-[120px] sm:-left-14 sm:w-[170px]" />
           </div>
         </div>
@@ -345,7 +452,6 @@ function SamsWeek() {
       </Container>
       <Container className="mt-10">
         <div className="group relative overflow-hidden rounded-[40px] bg-accent pt-24 pb-16 lg:rounded-[60px]">
-          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_80%_0%,rgb(255_255_255/0.2),transparent_45%)]" />
           <ul aria-label="Sam's week, oldest first" className="relative flex w-max animate-marquee gap-8 pl-8 group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused]">
             {WEEK.map((w) => <WeekCard key={w.id} w={w} />)}
             {WEEK.map((w) => <WeekCard key={`${w.id}-again`} w={w} />)}

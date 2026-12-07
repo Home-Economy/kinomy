@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { House, Ticket } from 'lucide-react';
+import { ChevronRight, House, Ticket } from 'lucide-react';
 import OnboardingLayout from './OnboardingLayout.jsx';
 import JoinFamily from './JoinFamily.jsx';
 import { Button, ErrorText, Mascot, TextInput } from '../../components/ui.jsx';
@@ -49,12 +49,16 @@ export default function FamilyStart({ onCancel }) {
 
 function Option({ icon: Icon, title, body, onClick }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-4 rounded-tile bg-surface p-4 text-left transition hover:bg-surface-2">
-      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-5" /></span>
-      <span className="flex flex-col">
-        <span className="text-[17px] font-semibold">{title}</span>
-        <span className="text-[14px] text-muted">{body}</span>
+    <button type="button" onClick={onClick}
+      className="group flex items-center gap-3.5 rounded-tile border border-line bg-surface p-4 text-left transition hover:border-line-strong hover:bg-surface-2">
+      <span className="grid size-10 shrink-0 place-items-center rounded-field border border-line bg-surface-2 text-muted group-hover:text-ink">
+        <Icon className="size-[18px]" />
       </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[16px] font-semibold text-ink">{title}</span>
+        <span className="block text-[13px] text-muted">{body}</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink" />
     </button>
   );
 }

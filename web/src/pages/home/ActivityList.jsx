@@ -80,36 +80,40 @@ export function ActivityRow({ item, isParent }) {
   const person = ['payment', 'request_payment', 'parent_send'].includes(item.kind)
     ? (item.direction === 'out' ? item.to : item.from) : null;
   const amount = item.direction === 'in' ? `+${formatMoney(item.amount_cents)}`
-    : item.direction === 'out' ? `-${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
+    : item.direction === 'out' ? `−${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
   return (
-    <li className="flex items-center gap-3 py-3">
+    <li className="flex items-center gap-3.5 py-3">
       {person && item.direction !== 'other'
-        ? <Avatar name={person.display_name} size={40} />
-        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-[18px]" /></span>}
+        ? <Avatar name={person.display_name} size={38} />
+        : <span className="grid size-[38px] shrink-0 place-items-center rounded-field border border-line bg-surface-2 text-muted"><Icon className="size-[17px]" /></span>}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[16px] font-semibold">{title(item, isParent)}</p>
-        <p className="truncate text-[14px] text-muted">{subtitle(item, isParent)}</p>
+        <p className="truncate text-[15px] font-semibold text-ink">{title(item, isParent)}</p>
+        <p className="truncate text-[13px] text-muted">{subtitle(item, isParent)}</p>
       </div>
-      <span className={`text-[16px] font-semibold tabular-nums ${item.direction === 'in' ? 'text-gain' : 'text-ink'}`}>{amount}</span>
+      <span className={`text-[15px] font-semibold tabular-nums ${item.direction === 'in' ? 'text-gain' : 'text-ink'}`}>{amount}</span>
     </li>
   );
 }
 
 export default function ActivityList({ items, isParent, hasMore, onMore }) {
   return (
-    <Card>
-      <h2 className="section-label mb-1">Activity</h2>
-      {items.length === 0 ? (
-        <EmptyState pose="tossing" title="Nothing here yet"
-          body={isParent ? 'Send some money or post a chore to get started.' : 'Do a chore or ask for your allowance.'} />
-      ) : (
-        <>
-          <ul className="divide-y divide-divider">
-            {items.map((item) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} />)}
-          </ul>
-          {hasMore && <div className="pt-3 text-center"><Button variant="ghost" onClick={onMore}>Show more</Button></div>}
-        </>
-      )}
+    <Card className="p-0 overflow-hidden">
+      <div className="flex items-center justify-between border-b border-divider px-5 py-3.5">
+        <h2 className="section-label">Activity</h2>
+      </div>
+      <div className="px-5 py-1">
+        {items.length === 0 ? (
+          <EmptyState pose="tossing" title="Nothing here yet"
+            body={isParent ? 'Send some money or post a chore to get started.' : 'Do a chore or ask for your allowance.'} />
+        ) : (
+          <>
+            <ul className="divide-y divide-divider">
+              {items.map((item) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} />)}
+            </ul>
+            {hasMore && <div className="py-3 text-center"><Button variant="ghost" onClick={onMore}>Show more</Button></div>}
+          </>
+        )}
+      </div>
     </Card>
   );
 }

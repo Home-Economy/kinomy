@@ -38,11 +38,16 @@ export default function SavingsModal({ onClose }) {
   return (
     <Modal open onClose={onClose} title="Savings">
       <div className="flex flex-col gap-5">
-        <div className="rounded-tile bg-[linear-gradient(135deg,#1d2e70,#161a26)] p-5">
-          <p className="section-label">In savings</p>
-          <p className="display mt-1 text-[44px] tabular-nums">{formatMoney(savings)}</p>
-          <p className="mt-1 text-[14px] text-muted">
-            Earns {formatRate(home.family.savings_rate_bps)} a year, paid monthly.
+        <div className="rounded-tile border border-line bg-bg p-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="section-label">In savings</p>
+            <span className="rounded-field border border-line bg-surface px-2 py-0.5 text-[12px] font-semibold tabular-nums text-gain">
+              {formatRate(home.family.savings_rate_bps)} / yr
+            </span>
+          </div>
+          <p className="display mt-1.5 text-[42px] tabular-nums">{formatMoney(savings)}</p>
+          <p className="mt-1.5 text-[13px] text-muted">
+            Calculated daily, paid on the 1st of each month.
             {accrued > 0 && <> About {formatMoney(Math.floor(accrued))} earned so far this month.</>}
           </p>
         </div>
