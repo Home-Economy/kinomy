@@ -12,7 +12,8 @@ export default function Shell({ children }) {
   const [adding, setAdding] = useState(false);
   const unread = home?.unread_notifications ?? 0;
   // The trading desk uses the whole width on wide screens.
-  const wide = useLocation().pathname === '/invest';
+  const { pathname } = useLocation();
+  const wide = pathname === '/invest';
 
   if (adding) return <FamilyStart onCancel={() => setAdding(false)} />;
 
@@ -61,7 +62,7 @@ export default function Shell({ children }) {
           <Wordmark className="text-[24px]" />
           <div className="w-56"><FamilySwitcher onAdd={() => setAdding(true)} compact /></div>
         </header>
-        <main className={`mx-auto w-full flex-1 px-5 pt-4 pb-28 ${wide ? 'lg:px-4 lg:pt-4 lg:pb-6' : 'max-w-5xl lg:px-10 lg:pt-10 lg:pb-12'}`}>{children}</main>
+        <main key={pathname} className={`motion-rise mx-auto w-full flex-1 px-5 pt-4 pb-28 ${wide ? 'lg:px-4 lg:pt-4 lg:pb-6' : 'max-w-5xl lg:px-10 lg:pt-10 lg:pb-12'}`}>{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-divider bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end}
@@ -78,7 +79,12 @@ export default function Shell({ children }) {
 }
 
 function Badge({ n }) {
-  return <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white">{n > 99 ? '99+' : n}</span>;
+  return (
+    <span className="relative grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white">
+      <span aria-hidden className="motion-badge-ping pointer-events-none absolute inset-0 rounded-full bg-accent" />
+      <span className="relative">{n > 99 ? '99+' : n}</span>
+    </span>
+  );
 }
 
 /** Switch between families (each has separate money), or join/start another. */

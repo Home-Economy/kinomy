@@ -9,14 +9,15 @@ struct RegisterView: View {
   @State private var store = StoreModel()
   @State private var keypad = false
   @State private var cart = RegisterCart()
-  @State private var amountText = "0"
+  @State private var keypadCents = 0
+  @State private var bump = 0
+  @State private var popTick = 0
   @State private var note = ""
   @State private var checkout: Checkout?
 
   struct Checkout: Identifiable { let id = UUID(); let args: [String: Any?]; let total: Int }
 
   private let columns = [GridItem(.adaptive(minimum: 104), spacing: Theme.Spacing.m)]
-  private var keypadCents: Int { Money.cents(fromKeypad: amountText) }
   private var total: Int { keypad ? keypadCents : cart.total }
 
   var body: some View {
@@ -38,7 +39,7 @@ struct RegisterView: View {
                    onStale: { Task { await store.load(app) } }) {
         checkout = nil
         cart.clear()
-        amountText = "0"
+        keypadCents = 0
         note = ""
       }
     }
@@ -113,12 +114,26 @@ struct RegisterView: View {
   private var keypadView: some View {
     VStack(spacing: Theme.Spacing.l) {
       Spacer()
-      Text(Money.format(keypadCents)).font(Theme.display(64)).foregroundStyle(Theme.text).monospacedDigit()
-        .contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.4)
+      Text(Money.format(keypadCents)).font(Theme.display(64))
+        .foregroundStyle(keypadCents == 0 ? Theme.muted : Theme.text).monospacedDigit()
+        .contentTransition(.numericText(value: Double(keypadCents))).lineLimit(1).minimumScaleFactor(0.4)
+        .phaseAnimator([0, 1], trigger: popTick) { view, phase in
+          view.scaleEffect(phase == 1 ? 1.045 : 1)
+        } animation: { _ in .spring(response: 0.16, dampingFraction: 0.55) }
+        .phaseAnimator([0, 1, 2], trigger: bump) { view, phase in
+          view.offset(x: phase == 1 ? -9 : phase == 2 ? 7 : 0)
+        } animation: { _ in .spring(response: 0.1, dampingFraction: 0.35) }
       TextField("", text: $note, prompt: Text("What's it for? (optional)").foregroundStyle(Theme.muted))
         .multilineTextAlignment(.center).kinomyField()
       Spacer()
-      NumberPad(allowDecimal: true) { key in withAnimation(.snappy) { apply(key) } }
+      NumberPad(
+        bottomLeft: .doubleZero,
+        onKey: { key in withAnimation(KinomyMotion.snappy) { apply(key) } },
+        onClear: {
+          guard keypadCents > 0 else { return }
+          withAnimation(KinomyMotion.snappy) { keypadCents = 0; popTick += 1 }
+        }
+      )
     }
     .padding(.horizontal, Theme.Spacing.xl)
   }
@@ -140,22 +155,25 @@ struct RegisterView: View {
   }
 
   private func apply(_ key: NumberPad.Key) {
-    var t = amountText
     switch key {
     case .digit(let d):
-      if let dot = t.firstIndex(of: "."), t.distance(from: dot, to: t.endIndex) > 2 { return }
-      if t == "0" { t = "" }
-      if t.replacingOccurrences(of: ".", with: "").count >= 6 { return }
-      t += String(d)
-    case .decimal:
-      if t.contains(".") { return }
-      t += "."
+      guard let next = Money.appendDigit(keypadCents, d, max: 100_000) else {
+        bump += 1; Haptics.error(); return
+      }
+      if next == keypadCents && d == 0 { return }
+      keypadCents = next; popTick += 1; Haptics.tap()
+    case .doubleZero:
+      guard keypadCents > 0, let next = Money.appendDoubleZero(keypadCents, max: 100_000) else {
+        if keypadCents > 0 { bump += 1; Haptics.error() }
+        return
+      }
+      keypadCents = next; popTick += 1; Haptics.tap()
     case .delete:
-      t = String(t.dropLast())
-      if t.isEmpty { t = "0" }
+      guard keypadCents > 0 else { return }
+      keypadCents = Money.dropDigit(keypadCents); popTick += 1; Haptics.tap()
+    case .decimal:
+      break
     }
-    Haptics.tap()
-    amountText = t
   }
 
   private func close() async {

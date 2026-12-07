@@ -29,9 +29,11 @@ struct PinPad: View {
       HStack(spacing: 18) {
         ForEach(0..<4, id: \.self) { i in
           Circle()
-            .fill(i < digits.count ? Theme.text : Theme.surface2)
+            .fill(i < digits.count ? Theme.accentText : Theme.surface2)
             .frame(width: 16, height: 16)
-            .animation(.spring(response: 0.2), value: digits.count)
+            .scaleEffect(i < digits.count ? 1.15 : 1)
+            .shadow(color: i < digits.count ? Theme.accent.opacity(0.45) : .clear, radius: 6)
+            .animation(KinomyMotion.pop, value: digits.count)
         }
       }
       .modifier(Shake(amount: shake))
@@ -58,7 +60,7 @@ struct PinPad: View {
           }
         case .delete:
           if !digits.isEmpty { digits.removeLast() }
-        case .decimal:
+        case .decimal, .doubleZero:
           break
         }
       }
@@ -75,33 +77,75 @@ struct PinPad: View {
 
 /// Number keypad shared by the PIN pad and the amount entry.
 struct NumberPad: View {
-  enum Key { case digit(Int), decimal, delete }
-  var allowDecimal: Bool
-  let onKey: (Key) -> Void
+  enum Key { case digit(Int), decimal, doubleZero, delete }
+  enum BottomLeft { case none, decimal, doubleZero }
 
-  private let rows: [[String]] = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".", "0", "⌫"]]
+  var bottomLeft: BottomLeft
+  let onKey: (Key) -> Void
+  var onClear: (() -> Void)? = nil
+
+  init(allowDecimal: Bool, onKey: @escaping (Key) -> Void) {
+    self.bottomLeft = allowDecimal ? .decimal : .none
+    self.onKey = onKey
+    self.onClear = nil
+  }
+
+  init(bottomLeft: BottomLeft, onKey: @escaping (Key) -> Void, onClear: (() -> Void)? = nil) {
+    self.bottomLeft = bottomLeft
+    self.onKey = onKey
+    self.onClear = onClear
+  }
+
+  private var bottomLeftLabel: String {
+    switch bottomLeft {
+    case .none: ""
+    case .decimal: "."
+    case .doubleZero: "00"
+    }
+  }
+
+  private var rows: [[String]] {
+    [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [bottomLeftLabel, "0", "⌫"]]
+  }
 
   var body: some View {
     VStack(spacing: Theme.Spacing.s) {
       ForEach(rows, id: \.self) { row in
         HStack(spacing: Theme.Spacing.s) {
           ForEach(row, id: \.self) { label in
-            Button { press(label) } label: {
-              Group {
-                if label == "⌫" {
-                  Image(systemName: "delete.left").font(.system(size: 22, weight: .medium))
-                } else {
-                  Text(label).font(Theme.body(28, weight: .medium))
-                }
+            if label == "⌫" {
+              Button { press(label) } label: {
+                Image(systemName: "delete.left")
+                  .font(.system(size: 22, weight: .medium))
+                  .foregroundStyle(Theme.text)
+                  .frame(maxWidth: .infinity, minHeight: 60)
+                  .contentShape(Rectangle())
               }
-              .foregroundStyle(Theme.text)
-              .frame(maxWidth: .infinity, minHeight: 60)
-              .contentShape(Rectangle())
+              .buttonStyle(KeyStyle())
+              .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.45)
+                  .onEnded { _ in
+                    if let onClear {
+                      Haptics.confirm()
+                      onClear()
+                    }
+                  }
+              )
+              .accessibilityLabel("Delete")
+              .accessibilityHint(onClear == nil ? "" : "Hold to clear")
+            } else {
+              Button { press(label) } label: {
+                Text(label)
+                  .font(Theme.body(label == "00" ? 24 : 28, weight: .medium))
+                  .foregroundStyle(Theme.text)
+                  .frame(maxWidth: .infinity, minHeight: 60)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(KeyStyle())
+              .opacity(label.isEmpty ? 0 : 1)
+              .disabled(label.isEmpty)
+              .accessibilityLabel(label)
             }
-            .buttonStyle(KeyStyle())
-            .opacity(label == "." && !allowDecimal ? 0 : 1)
-            .disabled(label == "." && !allowDecimal)
-            .accessibilityLabel(label == "⌫" ? "Delete" : label)
           }
         }
       }
@@ -112,6 +156,7 @@ struct NumberPad: View {
     switch label {
     case "⌫": onKey(.delete)
     case ".": onKey(.decimal)
+    case "00": onKey(.doubleZero)
     default: onKey(.digit(Int(label) ?? 0))
     }
   }
@@ -121,6 +166,8 @@ struct NumberPad: View {
       configuration.label
         .background(configuration.isPressed ? Theme.surface2 : Color.clear,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.field, style: .continuous))
+        .scaleEffect(configuration.isPressed ? 0.92 : 1)
+        .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
     }
   }
 }

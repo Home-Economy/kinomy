@@ -18,10 +18,15 @@ struct ActivitySection: View {
         }
       } else {
         LazyVStack(spacing: 0) {
-          ForEach(model.activity) { item in
+          ForEach(Array(model.activity.enumerated()), id: \.element.id) { index, item in
             ActivityRow(item: item, isParent: model.isParent)
               .padding(.horizontal, Theme.Spacing.l)
               .padding(.vertical, Theme.Spacing.m)
+              .staggeredAppear(min(index, 6))
+              .transition(.asymmetric(
+                insertion: .move(edge: .top).combined(with: .opacity),
+                removal: .opacity
+              ))
               .onAppear {
                 if item.id == model.activity.last?.id { Task { await model.loadMoreActivity() } }
               }
@@ -30,6 +35,7 @@ struct ActivitySection: View {
             }
           }
         }
+        .animation(KinomyMotion.snappy, value: model.activity.map(\.id))
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
       }
     }

@@ -14,12 +14,17 @@ struct HomeView: View {
         HomeTopBar(showNotifications: $showNotifications)
         if let home = model.home {
           BalanceCard(home: home, isParent: model.isParent) { flow = $0 }
+            .staggeredAppear(0)
           if !model.isParent {
             tiles(home)
+              .staggeredAppear(1)
             payAtStore(home)
+              .staggeredAppear(2)
           }
           RequestsSection(home: home)
+            .staggeredAppear(3)
           ActivitySection()
+            .staggeredAppear(4)
         } else {
           ProgressView().tint(Theme.muted).padding(.top, 80)
         }
@@ -57,12 +62,13 @@ struct HomeView: View {
       NavigationLink { SavingsView() } label: {
         Tile(icon: "building.columns.fill", title: "Savings",
              value: Money.format(home.balances.savingsCents ?? 0),
-             caption: home.family.savingsRateBps > 0 ? "\(Money.rate(home.family.savingsRateBps)) a year" : "Earns interest")
+             caption: home.family.savingsRateBps > 0 ? "\(Money.rate(home.family.savingsRateBps)) a year" : "Earns interest",
+             numericValue: Double(home.balances.savingsCents ?? 0))
       }
+      .buttonStyle(CardPressStyle())
       Tile(icon: "chart.line.uptrend.xyaxis", title: "Investing", value: "Soon", caption: "Coming soon")
         .opacity(0.6)
     }
-    .buttonStyle(.plain)
   }
 }
 
@@ -107,7 +113,7 @@ private struct HomeTopBar: View {
           .background(Theme.surface, in: Circle())
           .overlay(alignment: .topTrailing) {
             if (model.home?.unreadNotifications ?? 0) > 0 {
-              Circle().fill(Theme.loss).frame(width: 10, height: 10).offset(x: -2, y: 2)
+              PulseDot(color: Theme.loss, size: 10).offset(x: -2, y: 2)
             }
           }
       }
@@ -160,13 +166,23 @@ struct Tile: View {
   let title: String
   let value: String
   let caption: String
+  var numericValue: Double? = nil
 
   var body: some View {
     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
       IconCircle(systemName: icon)
       Text(title).font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.muted)
-      Text(value).font(Theme.display(24)).tracking(Theme.displayTracking(24)).foregroundStyle(Theme.text)
-        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+      Group {
+        if let numericValue {
+          Text(value)
+            .contentTransition(.numericText(value: numericValue))
+            .animation(KinomyMotion.gentle, value: numericValue)
+        } else {
+          Text(value)
+        }
+      }
+      .font(Theme.display(24)).tracking(Theme.displayTracking(24)).foregroundStyle(Theme.text)
+      .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
       Text(caption).font(Theme.body(13)).foregroundStyle(Theme.muted).lineLimit(1)
     }
     .padding(Theme.Spacing.l)

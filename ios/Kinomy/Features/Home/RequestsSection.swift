@@ -23,12 +23,20 @@ struct RequestsSection: View {
                   Text(s.title).font(Theme.body(14)).foregroundStyle(Theme.muted).lineLimit(2)
                 }
               }
-              HStack(spacing: Theme.Spacing.m) {
-                AsyncPillButton(title: "Pay") { await respondStore(s, accept: true) }
-                AsyncPillButton(title: "Decline", style: .pillSecondary) { await respondStore(s, accept: false) }
+              VStack(spacing: Theme.Spacing.s) {
+                SlideToConfirm(title: "Slide to pay \(Money.format(s.totalCents))", completedTitle: "Paying…") {
+                  await respondStore(s, accept: true)
+                }
+                Button("Decline") { Task { await respondStore(s, accept: false) } }
+                  .font(Theme.body(14, weight: .semibold)).foregroundStyle(Theme.muted)
+                  .frame(maxWidth: .infinity, minHeight: 36)
               }
             }
           }
+          .transition(.asymmetric(
+            insertion: .move(edge: .top).combined(with: .opacity),
+            removal: .scale(scale: 0.94).combined(with: .opacity)
+          ))
         }
         ForEach(home.requestsIncoming) { r in
           Card(padding: Theme.Spacing.l) {
@@ -41,12 +49,20 @@ struct RequestsSection: View {
                   if let memo = r.memo { Text(memo).font(Theme.body(14)).foregroundStyle(Theme.muted) }
                 }
               }
-              HStack(spacing: Theme.Spacing.m) {
-                AsyncPillButton(title: "Pay") { await respond(r, accept: true) }
-                AsyncPillButton(title: "Decline", style: .pillSecondary) { await respond(r, accept: false) }
+              VStack(spacing: Theme.Spacing.s) {
+                SlideToConfirm(title: "Slide to pay \(Money.format(r.amountCents))", completedTitle: "Paying…") {
+                  await respond(r, accept: true)
+                }
+                Button("Decline") { Task { await respond(r, accept: false) } }
+                  .font(Theme.body(14, weight: .semibold)).foregroundStyle(Theme.muted)
+                  .frame(maxWidth: .infinity, minHeight: 36)
               }
             }
           }
+          .transition(.asymmetric(
+            insertion: .move(edge: .top).combined(with: .opacity),
+            removal: .scale(scale: 0.94).combined(with: .opacity)
+          ))
         }
         ForEach(home.requestsOutgoing) { r in
           Card(padding: Theme.Spacing.l) {

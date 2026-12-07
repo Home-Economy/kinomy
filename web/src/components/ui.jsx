@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { errorMessage } from '../lib/errors.js';
-import { sanitizeAmount } from '../lib/money.js';
+import { parseCents } from '../lib/money.js';
 
 const BUTTON = {
   primary: 'bg-accent text-white hover:bg-accent-hover disabled:bg-surface-2 disabled:text-muted',
@@ -101,14 +101,36 @@ export function TextInput({ label, hint, ...rest }) {
   return <Field label={label} hint={hint}><input className="field" {...rest} /></Field>;
 }
 
-/** Dollar amount field; value is the text, parse with parseCents. */
+const MAX_CENTS = 999_999_999;
+
+/** Dollar amount field with cents-shifting entry (type 5 -> 0.05 -> 0.52 -> 5.25). */
 export function AmountInput({ label = 'Amount', value, onChange, autoFocus, hint }) {
+  const cents = parseCents(value) ?? 0;
+  const formatted = cents === 0 ? '' : (cents / 100).toFixed(2);
+
+  function setCents(next) {
+    const clamped = Math.min(Math.max(0, next), MAX_CENTS);
+    onChange(clamped === 0 ? '' : (clamped / 100).toFixed(2));
+  }
+
+  function handleChange(e) {
+    const digits = e.target.value.replace(/\D/g, '');
+    if (!digits) return onChange('');
+    setCents(Number(digits));
+  }
+
+  function handlePaste(e) {
+    e.preventDefault();
+    const parsed = parseCents(e.clipboardData.getData('text'));
+    if (parsed != null) setCents(parsed);
+  }
+
   return (
     <Field label={label} hint={hint}>
       <div className="field flex items-center gap-1 focus-within:ring-2">
-        <span className="text-muted">$</span>
-        <input inputMode="decimal" autoFocus={autoFocus} value={value} placeholder="0.00"
-          onChange={(e) => onChange(sanitizeAmount(e.target.value))}
+        <span className={cents > 0 ? 'text-ink' : 'text-muted'}>$</span>
+        <input inputMode="numeric" autoFocus={autoFocus} value={formatted} placeholder="0.00"
+          onChange={handleChange} onPaste={handlePaste}
           className="w-full bg-transparent outline-none tabular-nums placeholder:text-muted/70" />
       </div>
     </Field>
@@ -153,9 +175,9 @@ export function Modal({ open, onClose, title, children, wide = false }) {
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); onClose?.(); }}
       onClick={(e) => { if (e.target === ref.current) onClose?.(); }}
-      className={`m-0 mt-auto w-full max-w-none rounded-t-card bg-surface p-0 text-ink backdrop:bg-black/60 backdrop:backdrop-blur-sm sm:m-auto ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} sm:rounded-card`}>
+      className={`kinomy-dialog m-0 mt-auto w-full max-w-none rounded-t-card bg-surface p-0 text-ink sm:m-auto ${wide ? 'sm:max-w-xl' : 'sm:max-w-md'} sm:rounded-card`}>
       {open && (
-        <div className="animate-pop flex max-h-[90dvh] flex-col">
+        <div className="flex max-h-[90dvh] flex-col">
           <header className="flex items-center justify-between gap-4 px-6 pt-5 pb-2">
             <h2 className="display text-[24px]">{title}</h2>
             {onClose && <IconButton label="Close" onClick={onClose}><X className="size-5" /></IconButton>}

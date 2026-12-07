@@ -74,7 +74,7 @@ function subtitle(item, isParent) {
   return label ? `${label} · ${when}` : when;
 }
 
-export function ActivityRow({ item, isParent }) {
+export function ActivityRow({ item, isParent, index = 0 }) {
   const Icon = ICONS[item.kind]
     ?? (item.direction === 'in' ? ArrowDownLeft : item.direction === 'out' ? ArrowUpRight : ArrowLeftRight);
   const person = ['payment', 'request_payment', 'parent_send'].includes(item.kind)
@@ -82,7 +82,7 @@ export function ActivityRow({ item, isParent }) {
   const amount = item.direction === 'in' ? `+${formatMoney(item.amount_cents)}`
     : item.direction === 'out' ? `-${formatMoney(item.amount_cents)}` : formatMoney(item.amount_cents);
   return (
-    <li className="flex items-center gap-3 py-3">
+    <li className="motion-rise flex items-center gap-3 py-3" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
       {person && item.direction !== 'other'
         ? <Avatar name={person.display_name} size={40} />
         : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-[18px]" /></span>}
@@ -105,7 +105,7 @@ export default function ActivityList({ items, isParent, hasMore, onMore }) {
       ) : (
         <>
           <ul className="divide-y divide-divider">
-            {items.map((item) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} />)}
+            {items.map((item, i) => <ActivityRow key={item.transaction_id} item={item} isParent={isParent} index={i} />)}
           </ul>
           {hasMore && <div className="pt-3 text-center"><Button variant="ghost" onClick={onMore}>Show more</Button></div>}
         </>
