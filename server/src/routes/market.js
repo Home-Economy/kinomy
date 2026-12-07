@@ -1,8 +1,11 @@
 // Market data for the charts and for symbols without a live stream slot.
 //
-// GET /api/market/bars?family_id&symbol&range   -> { ok, bars: [{t, o, h, l, c, v}] }
+// GET /api/market/bars?family_id&symbol&range[&interval]
+//                                               -> { ok, bars: [{t, o, h, l, c, v}] }
 //   t is unix seconds; prices and volume are decimal strings. Proxies Alpaca
-//   (IEX) bars or Coinbase candles, cached in memory.
+//   (IEX) bars or Coinbase candles, cached in memory. With interval (5s ...
+//   1w) the bars are that size over a fitting lookback and range is ignored;
+//   5s and 15s bars are built from recorded trades.
 // GET /api/market/quote?family_id&symbol        -> api.instrument(...)
 //   Refreshes a stock's price by REST (at most every 5 s per symbol) when it
 //   isn't streaming, then returns the instrument.
@@ -27,6 +30,62 @@ const RANGES = {
   '5Y': { tf: '1Week', back: 5 * 366 * DAY, gran: DAY, cbBack: 5 * 366 * DAY },
   ALL: { tf: '1Week', back: 30 * 366 * DAY, gran: DAY, cbBack: 12 * 366 * DAY },
 };
+
+// Candle sizes. back: lookback in seconds (stocks look further back, since
+// the market is closed most of the time, then keep the latest MAX_BARS).
+// merge: combine that many vendor bars (Coinbase has no 4h or 1w candles).
+const INTERVALS = {
+  '5s': { secs: 5, back: 30 * 60, ticks: true },
+  '15s': { secs: 15, back: 90 * 60, ticks: true },
+  '1m': { secs: 60, back: 6 * 3600, tf: '1Min', gran: 60 },
+  '5m': { secs: 300, back: 1.5 * DAY, tf: '5Min', gran: 300 },
+  '15m': { secs: 900, back: 5 * DAY, tf: '15Min', gran: 900 },
+  '1h': { secs: 3600, back: 20 * DAY, tf: '1Hour', gran: 3600 },
+  '4h': { secs: 4 * 3600, back: 90 * DAY, tf: '4Hour', gran: 3600, merge: true },
+  '1d': { secs: DAY, back: 366 * DAY, tf: '1Day', gran: DAY },
+  '1w': { secs: 7 * DAY, back: 5 * 366 * DAY, tf: '1Week', gran: DAY, merge: true },
+};
+const MAX_BARS = 1500;
+const MONDAY = 4 * DAY; // the epoch was a Thursday
+
+/** Folds smaller bars into buckets of secs (weeks start on Monday, UTC). */
+function mergeBars(bars, secs) {
+  const offset = secs === 7 * DAY ? MONDAY : 0;
+  const out = [];
+  for (const b of bars) {
+    const t = Math.floor((b.t - offset) / secs) * secs + offset;
+    const cur = out.at(-1);
+    if (cur && cur.t === t) {
+      if (Number(b.h) > Number(cur.h)) cur.h = b.h;
+      if (Number(b.l) < Number(cur.l)) cur.l = b.l;
+      cur.c = b.c;
+      cur.v = String(Number(cur.v) + Number(b.v ?? 0));
+    } else {
+      out.push({ ...b, t });
+    }
+  }
+  return out;
+}
+
+async function fetchIntervalBars(inst, interval) {
+  const r = INTERVALS[interval];
+  const now = Math.floor(Date.now() / 1000);
+  const isCrypto = inst.kind === 'crypto';
+  const back = isCrypto ? r.back : Math.max(r.back * 4, 4 * DAY);
+  let bars;
+  if (r.ticks) {
+    const since = new Date((now - (isCrypto ? r.back : 2 * DAY)) * 1000).toISOString();
+    const { rows } = await asService((c) => c.query('SELECT service.tick_bars($1, $2, $3) AS bars', [inst.symbol, r.secs, since]));
+    bars = rows[0].bars;
+  } else if (isCrypto) {
+    bars = await coinbase.candles(inst.symbol, r.gran, now - back, now);
+    if (r.merge) bars = mergeBars(bars, r.secs);
+  } else {
+    if (!hasAlpaca()) throw new HttpError(503, 'market_data_unavailable');
+    bars = await alpaca.bars(inst.symbol, r.tf, new Date((now - back) * 1000).toISOString());
+  }
+  return bars.slice(-MAX_BARS);
+}
 
 // Small LRU: Map keeps insertion order; re-insert on hit.
 const CACHE_MAX = 500;
@@ -76,22 +135,27 @@ marketRouter.get('/market/bars', async (req, res, next) => {
   try {
     const range = typeof req.query.range === 'string' ? req.query.range : '1D';
     if (!Object.hasOwn(RANGES, range)) throw new HttpError(400, 'invalid_input', 'range');
+    const interval = typeof req.query.interval === 'string' && req.query.interval ? req.query.interval : null;
+    if (interval && !Object.hasOwn(INTERVALS, interval)) throw new HttpError(400, 'invalid_input', 'interval');
     const inst = await instrumentFor(req);
     if (!inst?.ok) return sendResult(res, inst);
-    const key = `${inst.symbol}:${range}`;
+    const key = interval ? `${inst.symbol}:i:${interval}` : `${inst.symbol}:${range}`;
     let bars = cached(key);
     if (!bars) {
       try {
-        bars = await fetchBars(inst, range);
+        bars = interval ? await fetchIntervalBars(inst, interval) : await fetchBars(inst, range);
       } catch (err) {
         if (err instanceof HttpError) throw err;
         console.error(`bars ${key}: ${err.message}`);
         throw new HttpError(502, 'market_data_unavailable');
       }
-      remember(key, bars, range === '1D' ? 60_000 : 3_600_000);
+      const secs = interval ? INTERVALS[interval].secs : null;
+      const ttl = secs == null ? (range === '1D' ? 60_000 : 3_600_000)
+        : secs < 60 ? 2_000 : secs < 3600 ? 15_000 : 60_000;
+      remember(key, bars, ttl);
     }
-    res.set('Cache-Control', 'private, max-age=30');
-    res.json({ ok: true, symbol: inst.symbol, range, bars });
+    res.set('Cache-Control', `private, max-age=${interval && INTERVALS[interval].secs < 60 ? 1 : 30}`);
+    res.json({ ok: true, symbol: inst.symbol, range, interval, bars });
   } catch (err) {
     next(err);
   }

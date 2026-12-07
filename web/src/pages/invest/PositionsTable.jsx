@@ -1,5 +1,6 @@
 // Open positions with live prices. Values shown here are estimates from the
 // live price (display only); the server's numbers are the record.
+import RollingNumber from '../../components/RollingNumber.jsx';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import { liveValue } from './format.js';
 import { changePct, formatPct, formatPrice, formatQty, tone, usePrices } from '../../lib/market.js';
@@ -36,12 +37,12 @@ export default function PositionsTable({ familyId, positions, onSelect, compact 
                 </td>
                 <td className="py-2.5 pr-3 text-right">{formatQty(p.quantity.replace('-', ''))}</td>
                 <td className="py-2.5 pr-3 text-right">
-                  {formatPrice(price)}
+                  <RollingNumber value={Number(price)} format={formatPrice} pulse />
                   {day != null && <span className={`block text-[12px] ${tone(day)}`}>{formatPct(day)}</span>}
                 </td>
                 {!compact && <td className="py-2.5 pr-3 text-right">{formatPrice(p.avg_cost)}</td>}
-                <td className="py-2.5 pr-3 text-right">{formatMoney(value)}</td>
-                <td className={`py-2.5 text-right font-semibold ${tone(gain)}`}>{signedMoney(gain)}</td>
+                <td className="py-2.5 pr-3 text-right"><RollingNumber value={value} format={formatMoney} pulse /></td>
+                <td className={`py-2.5 text-right font-semibold ${tone(gain)}`}><RollingNumber value={gain} format={signedMoney} /></td>
               </tr>
             );
           })}

@@ -15,17 +15,19 @@ import { useOrderHistory } from './useInvest.js';
 
 const MOBILE_TABS = [['positions', 'Positions'], ['orders', 'Orders'], ['history', 'History'], ['leaderboard', 'Ranks']];
 
-export default function MobileInvest({ familyId, data, symbol, onSymbol, panel, onPanelChange, onCancel, cancelingId }) {
+export default function MobileInvest({ familyId, data, symbol, onSymbol, panel, onPanelChange, onCancel, cancelingId, headerActions = null }) {
   const [trading, setTrading] = useState(false);
   const [tab, setTab] = useState('positions');
   const { portfolio, status, watchlist, setWatchlist, openOrders } = data;
   const trade = useChartTrade({ familyId, symbol, portfolio, openOrders, reload: data.reload, interactive: false });
   return (
     <div className="flex flex-col gap-4">
-      <PortfolioHeader familyId={familyId} portfolio={portfolio} status={status} />
+      <PortfolioHeader familyId={familyId} portfolio={portfolio} status={status} actions={headerActions} />
       <div className="h-[360px]">
         <ChartPanel familyId={familyId} symbol={symbol} showSymbol drawingsEnabled={false} trade={trade}
           range={panel?.range} onRangeChange={onPanelChange ? (range) => onPanelChange({ range }) : undefined}
+          interval={panel?.interval ?? null} onIntervalChange={onPanelChange ? (interval) => onPanelChange({ interval }) : undefined}
+          chartType={panel?.chartType} onChartTypeChange={onPanelChange ? (chartType) => onPanelChange({ chartType }) : undefined}
           indicators={panel?.indicators} onIndicatorsChange={onPanelChange ? (indicators) => onPanelChange({ indicators }) : undefined} />
       </div>
       <button type="button" onClick={() => setTrading(true)}

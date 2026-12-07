@@ -33,6 +33,8 @@ export default function DeskLayout({ familyId, panels, focused, onFocus, onPanel
           className={`relative min-h-0 rounded-tile ring-2 ${panels.length > 1 && focused === i ? 'ring-accent/70' : 'ring-transparent'}`}>
           <PanelChart tradeContext={tradeContext} familyId={familyId} symbol={p.symbol} showSymbol
             range={p.range} onRangeChange={(range) => onPanelChange(i, { range })}
+            interval={p.interval ?? null} onIntervalChange={(interval) => onPanelChange(i, { interval })}
+            chartType={p.chartType ?? 'candles'} onChartTypeChange={(chartType) => onPanelChange(i, { chartType })}
             indicators={p.indicators} onIndicatorsChange={(indicators) => onPanelChange(i, { indicators })} />
         </div>
       ))}

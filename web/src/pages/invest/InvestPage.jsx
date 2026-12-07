@@ -1,5 +1,6 @@
-// /invest. Kids get the trading desk (or MobileInvest below lg); parents get
-// the leaderboard and each kid's portfolio and controls.
+// /invest. Kids get Simple mode (balance, one chart, Buy/Sell) or Advanced
+// mode, the trading desk (MobileInvest below lg); parents get the
+// leaderboard and each kid's portfolio and controls.
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { Card, ErrorText, Modal, Spinner } from '../../components/ui.jsx';
@@ -7,6 +8,7 @@ import { rpc } from '../../lib/api.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import KidInvesting from '../kids/KidInvesting.jsx';
+import DealClosed, { DealToast } from './DealClosed.jsx';
 import DeskLayout, { LayoutPicker } from './DeskLayout.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import MobileInvest from './MobileInvest.jsx';
@@ -14,6 +16,12 @@ import OrderTicket from './ticket/OrderTicket.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
+import ModeSwitch from './ModeSwitch.jsx';
+import SimpleInvest from './SimpleInvest.jsx';
+import { isChartType } from './chart/chartTypes.js';
+import { isInterval } from './chart/intervals.js';
+import { useInvestMode } from './mode.js';
+import { useClosedDeals } from './useClosedDeals.js';
 import { TradeAuthProvider } from './TradeAuth.jsx';
 import Watchlist from './Watchlist.jsx';
 import { useInvest, useIsDesktop, useOrderHistory } from './useInvest.js';
@@ -54,7 +62,7 @@ const DEFAULT_IND = ['volume'];
 function defaultLayout(watchlist, status) {
   const base = status?.stocks_enabled ? STOCK_DEFAULTS : CRYPTO_DEFAULTS;
   const symbols = [...new Set([...watchlist.map((w) => w.symbol), ...base])].slice(0, 4);
-  return { count: 1, focused: 0, panels: symbols.map((symbol) => ({ symbol, range: '1D', indicators: DEFAULT_IND })) };
+  return { count: 1, focused: 0, panels: symbols.map((symbol) => ({ symbol, range: '1D', interval: null, chartType: 'candles', indicators: DEFAULT_IND })) };
 }
 
 /** A saved layout, if it looks right (replacing stock symbols if stocks are off). */
@@ -70,6 +78,8 @@ function validLayout(l, status, positions = []) {
     return {
       symbol,
       range: typeof p?.range === 'string' ? p.range : '1D',
+      interval: isInterval(p?.interval) ? p.interval : null,
+      chartType: isChartType(p?.chartType) ? p.chartType : 'candles',
       indicators: Array.isArray(p?.indicators) ? p.indicators.filter((x) => typeof x === 'string').slice(0, 8) : DEFAULT_IND,
     };
   });
@@ -87,6 +97,8 @@ function KidInvest() {
   const { run, error: actionError } = useAction();
   const [cancelingId, setCancelingId] = useState(null);
   const [tradeError, setTradeError] = useState(null);
+  const mode = useInvestMode();
+  const [deal, nextDeal] = useClosedDeals(true);
 
   // The saved desk layout, once the watchlist and status are in (reloaded on family switch).
   const ready = Boolean(data.portfolio && data.status);
@@ -142,6 +154,18 @@ function KidInvest() {
     );
   }
 
+  if (mode === 'simple') {
+    return (
+      <>
+        <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} dealOpen={Boolean(deal)} />
+        {deal && <DealClosed key={deal.id} order={deal} onDone={nextDeal} />}
+      </>
+    );
+  }
+
+  const celebration = deal && <DealToast key={deal.id} order={deal} onDone={nextDeal} />;
+  const modeSwitch = <ModeSwitch mode="advanced" />;
+
   if (!desktop) {
     const focusedPanel = layout.panels[layout.focused];
     return (
@@ -152,7 +176,8 @@ function KidInvest() {
           onPanelChange={(changes) => update((l) => ({
             ...l, panels: l.panels.map((p, j) => (j === l.focused ? { ...p, ...changes } : p)),
           }))}
-          onCancel={cancel} cancelingId={cancelingId} />
+          onCancel={cancel} cancelingId={cancelingId} headerActions={modeSwitch} />
+        {celebration}
       </>
     );
   }
@@ -161,7 +186,8 @@ function KidInvest() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} />
+      {celebration}
+      <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} actions={modeSwitch} />
       {bannerError && (
         <div className="flex items-center justify-between gap-3 rounded-xl bg-loss/12 px-3.5 py-2.5 ring-1 ring-loss/30">
           <ErrorText error={bannerError} />

@@ -1,6 +1,7 @@
 // The order ticket: side, type, size (with Max), exits, an estimate and one
 // button. No review step: the button places the order (the first trade in
 // 15 minutes asks for the PIN). The result shows below as it fills.
+import RollingNumber from '../../../components/RollingNumber.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ErrorText, Spinner } from '../../../components/ui.jsx';
 import { rpc } from '../../../lib/api.js';
@@ -116,7 +117,7 @@ export default function OrderTicket({ familyId, symbol, portfolio, refreshKey = 
         <UnlockChip />
       </div>
       <div className="-mt-2 flex items-baseline gap-2">
-        <span className="text-[26px] font-semibold tabular-nums tracking-tight">{formatPrice(t.lastPrice)}</span>
+        <span className="text-[26px] font-semibold tabular-nums tracking-tight"><RollingNumber value={Number(t.lastPrice)} format={formatPrice} pulse /></span>
         <span className={`text-[14px] font-semibold tabular-nums ${tone(pct)}`}>{formatPct(pct)}</span>
       </div>
       {t.pos && (
