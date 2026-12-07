@@ -1,7 +1,7 @@
 // Builds the Bo the bull art for every client from the masters in assets/bo.
 //   node scripts/bo-assets.mjs
 // Writes web/public/bo/*.webp, the iOS bo-<pose> image sets and the Android
-// bo_<pose> drawables. "peeking" (Bo's head) is cropped from the cheer pose.
+// bo_<pose> drawables, the web favicon and the iOS app icon. "peeking" (Bo's head) is cropped from the cheer pose.
 import { createRequire } from 'node:module';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -55,6 +55,23 @@ async function main() {
   const head = await load('peeking');
   await sharp(head).resize(180, 180, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png({ compressionLevel: 9 }).toFile(path.join(root, 'web/public/bo-icon.png'));
+
+  // iOS app icon: Bo's head on cobalt, opaque (iOS rejects icons with alpha).
+  // iOS rounds the corners itself, so the tile stays square.
+  const ICON_PX = 1024;
+  // The head is wider than tall: fill the width and let Bo peek up from the bottom edge.
+  const iconHead = await sharp(head).resize({ width: Math.round(ICON_PX * 0.96) }).toBuffer();
+  const { width: hw, height: hh } = await sharp(iconHead).metadata();
+  const iconSet = path.join(iosDir, 'AppIcon.appiconset');
+  await sharp({ create: { width: ICON_PX, height: ICON_PX, channels: 3, background: '#3366FF' } })
+    .composite([{ input: iconHead, left: Math.round((ICON_PX - hw) / 2), top: ICON_PX - hh }])
+    .flatten({ background: '#3366FF' })
+    .png({ compressionLevel: 9 })
+    .toFile(path.join(iconSet, 'AppIcon.png'));
+  await writeFile(path.join(iconSet, 'Contents.json'), `${JSON.stringify({
+    images: [{ filename: 'AppIcon.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }],
+    info: { author: 'xcode', version: 1 },
+  }, null, 2)}\n`);
 
   console.log(`Built ${poses.length} poses: ${poses.join(', ')}`);
 }
