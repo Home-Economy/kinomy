@@ -54,7 +54,7 @@ export default function SavingsModal({ onClose }) {
   return (
     <Modal open onClose={onClose} title="Savings">
       <div className="flex flex-col gap-5">
-        <div className="rounded-tile bg-[linear-gradient(135deg,#1d2e70,#161a26)] p-5">
+        <div className="rounded-tile bg-surface-2 p-5">
           <p className="section-label">In savings</p>
           <p className="display mt-1 text-[44px]">
             <AnimatedMoney cents={savings} />

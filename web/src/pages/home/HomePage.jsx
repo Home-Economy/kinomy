@@ -77,7 +77,7 @@ function KidBalance({ home, onSavings }) {
   const { cash_cents: cash = 0, savings_cents: saved = 0, week_change_cents: week } = home.balances;
   return (
     <>
-      <Card className="motion-rise relative overflow-hidden bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
+      <Card className="motion-rise relative overflow-hidden p-6">
         <p className="section-label text-white/70">Cash</p>
         <p className="display mt-2 text-[56px] sm:text-[64px]"><AnimatedMoney cents={cash} splitCents /></p>
         {week != null && week !== 0 && (
@@ -125,7 +125,7 @@ function InvestingCard({ investing }) {
 function ParentBalance({ home }) {
   const printed = -(home.balances.treasury_cents ?? 0);
   return (
-    <Card className="motion-rise bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
+    <Card className="motion-rise p-6">
       <p className="section-label text-white/70">Family bank</p>
       <p className="mt-1 flex items-center gap-3" aria-label="Unlimited">
         <InfinityIcon className="size-16 sm:size-20" strokeWidth={2.4} />
