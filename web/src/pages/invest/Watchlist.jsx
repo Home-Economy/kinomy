@@ -69,10 +69,10 @@ export default function Watchlist({ familyId, items, onChange, selected, onSelec
               <GripVertical className="size-4 shrink-0 cursor-grab text-muted/50" aria-hidden="true" />
               <button type="button" onClick={() => onSelect(it.symbol)} className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
                 <span className="min-w-0 flex-1">
-                  <span className="text-[14px] font-semibold">{it.symbol}</span>
+                  <span className="block truncate text-[14px] font-semibold">{it.symbol}</span>
                   <span className="block truncate text-[12px] text-muted">{it.name}</span>
                 </span>
-                <span className="text-right text-[13px] tabular-nums">
+                <span className="shrink-0 text-right text-[13px] tabular-nums">
                   <RollingNumber value={Number(price)} format={formatPrice} pulse />
                   <span className={`block text-[11px] ${tone(pct)}`}>{formatPct(pct)}</span>
                 </span>
