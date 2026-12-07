@@ -104,16 +104,18 @@ function KidInvest() {
   const ready = Boolean(data.portfolio && data.status);
   useEffect(() => {
     if (!ready || loadedFamilyRef.current === familyId) return;
-    loadedFamilyRef.current = familyId;
-    dirtyRef.current = false;
     let alive = true;
+    // Mark the family loaded only once a layout lands: if the invest data
+    // refreshes first, this run is dropped and the next one fetches again.
+    const apply = (l) => {
+      if (!alive) return;
+      loadedFamilyRef.current = familyId;
+      dirtyRef.current = false;
+      setLayout(l);
+    };
     rpc('desk_layout', {})
-      .then((r) => {
-        if (alive) setLayout(validLayout(r.layout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status));
-      })
-      .catch(() => {
-        if (alive) setLayout(defaultLayout(data.watchlist, data.status));
-      });
+      .then((r) => apply(validLayout(r.layout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status)))
+      .catch(() => apply(defaultLayout(data.watchlist, data.status)));
     return () => { alive = false; };
   }, [ready, familyId, data.watchlist, data.status, data.portfolio]);
 
