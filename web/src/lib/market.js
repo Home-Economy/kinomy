@@ -7,17 +7,21 @@ import { onPrice, subscribePrices } from './realtime.js';
 
 // symbol -> { price, time, prevClose } (strings)
 const quotes = new Map();
-const listeners = new Set();
-let version = 0;
+const versions = new Map();
+const symbolListeners = new Map(); // symbol -> Set<listener>
 
-function emit() {
-  version += 1;
-  for (const l of listeners) l();
+function notify(symbol) {
+  versions.set(symbol, (versions.get(symbol) || 0) + 1);
+  const set = symbolListeners.get(symbol);
+  if (set) for (const l of set) l();
 }
 
 onPrice((m) => {
-  quotes.set(m.symbol, { price: m.price, time: m.time, prevClose: m.prev_close ?? quotes.get(m.symbol)?.prevClose ?? null });
-  emit();
+  const cur = quotes.get(m.symbol);
+  const prevClose = m.prev_close ?? cur?.prevClose ?? null;
+  if (cur && cur.price === m.price && cur.time === m.time && cur.prevClose === prevClose) return;
+  quotes.set(m.symbol, { price: m.price, time: m.time, prevClose });
+  notify(m.symbol);
 });
 
 /** Records a quote from an API response (instrument, watchlist, search, positions), if newer. */
@@ -25,12 +29,11 @@ export function seedQuote(q) {
   if (!q?.symbol || q.price == null) return;
   const cur = quotes.get(q.symbol);
   if (cur && cur.time && q.price_time && Date.parse(cur.time) >= Date.parse(q.price_time)) return;
-  quotes.set(q.symbol, { price: q.price, time: q.price_time ?? null, prevClose: q.prev_close ?? cur?.prevClose ?? null });
-  emit();
+  const next = { price: q.price, time: q.price_time ?? null, prevClose: q.prev_close ?? cur?.prevClose ?? null };
+  if (cur && cur.price === next.price && cur.time === next.time && cur.prevClose === next.prevClose) return;
+  quotes.set(q.symbol, next);
+  notify(q.symbol);
 }
-
-const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
-const snapshot = () => version;
 
 /** Live quotes for several symbols: { [symbol]: {price, time, prevClose} }. */
 export function usePrices(familyId, symbols) {
@@ -39,12 +42,39 @@ export function usePrices(familyId, symbols) {
     if (!familyId || !key) return undefined;
     return subscribePrices(familyId, key.split(','));
   }, [familyId, key]);
-  const v = useSyncExternalStore(subscribe, snapshot);
+
+  const subscribe = useMemo(() => (listener) => {
+    if (!key) return () => {};
+    const list = key.split(',');
+    for (const s of list) {
+      let set = symbolListeners.get(s);
+      if (!set) {
+        set = new Set();
+        symbolListeners.set(s, set);
+      }
+      set.add(listener);
+    }
+    return () => {
+      for (const s of list) {
+        const set = symbolListeners.get(s);
+        if (!set) continue;
+        set.delete(listener);
+        if (set.size === 0) symbolListeners.delete(s);
+      }
+    };
+  }, [key]);
+
+  const snapshot = useMemo(() => () => {
+    if (!key) return '';
+    return key.split(',').map((s) => versions.get(s) || 0).join(',');
+  }, [key]);
+
+  const sig = useSyncExternalStore(subscribe, snapshot);
   return useMemo(() => {
     const out = {};
     for (const s of key ? key.split(',') : []) if (quotes.has(s)) out[s] = quotes.get(s);
     return out;
-  }, [key, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, sig]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** A live quote for one symbol: {price, time, prevClose} or undefined. */
@@ -62,19 +92,37 @@ export async function fetchBars(familyId, symbol, range) {
 
 const usd2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** "$231.40"; coins under a dollar get more places ("$0.05703"). */
+/** Plain decimal string without scientific notation, trimmed of trailing zeros. */
+export function decimalText(n, places = 8) {
+  if (!Number.isFinite(n)) return '';
+  const s = n.toFixed(places).replace(/\.?0+$/, '');
+  return s === '-0' ? '0' : s || '0';
+}
+
+/** "$231.40"; coins under a dollar get more places ("$0.05703"), never scientific notation. */
 export function formatPrice(str) {
   if (str == null || str === '') return '—';
   const n = Number(str);
   if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) >= 1) return usd2.format(n);
-  return `$${n.toPrecision(4).replace(/0+$/, '').replace(/\.$/, '')}`;
+  const abs = Math.abs(n);
+  if (abs === 0) return '$0.00';
+  if (abs >= 1) return usd2.format(n);
+  const decimals = Math.min(8, Math.max(2, -Math.floor(Math.log10(abs)) + 3));
+  const rounded = Number(abs.toFixed(decimals));
+  if (rounded >= 1) return usd2.format(n < 0 ? -rounded : rounded);
+  const body = abs.toFixed(decimals).replace(/(\.\d{2,}?)0+$/, '$1');
+  return `${n < 0 ? '-' : ''}$${body}`;
 }
 
 /** "0.0216076" -> "0.0216076", "4.00000000" -> "4". */
 export function formatQty(str) {
   if (str == null || str === '') return '0';
-  const [i, f = ''] = String(str).split('.');
+  let text = String(str);
+  if (/[eE]/.test(text)) {
+    const n = Number(text);
+    text = Number.isFinite(n) ? decimalText(n, 8) : '0';
+  }
+  const [i, f = ''] = text.split('.');
   const frac = f.replace(/0+$/, '');
   return frac ? `${Number(i).toLocaleString('en-US')}.${frac}` : Number(i).toLocaleString('en-US');
 }

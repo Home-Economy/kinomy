@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { newIdempotencyKey, rpc } from '../../../lib/api.js';
 import { parseCents } from '../../../lib/money.js';
-import { isDecimal, seedQuote, usePrice } from '../../../lib/market.js';
+import { decimalText, isDecimal, seedQuote, usePrice } from '../../../lib/market.js';
 import { useFamily } from '../../../state/FamilyProvider.jsx';
 import { setPlan, usePlan } from '../tradePlan.js';
 
@@ -13,10 +13,10 @@ export const SIDE_LABEL = { buy: 'Buy', sell: 'Sell', short: 'Short', cover: 'Co
 export const PCTS = [25, 50, 75, 100];
 const ENTRY_SIDES = ['buy', 'short'];
 
-/** A price as an API decimal string, to the cent (or 6 places under $1). */
-export const priceText = (n) => (Number.isFinite(n) && n > 0 ? String(Number(n.toFixed(n < 1 ? 6 : 2))) : '');
+/** A price as an API decimal string, to the cent (or 6 places under $1), never scientific notation. */
+export const priceText = (n) => (Number.isFinite(n) && n > 0 ? decimalText(n, n < 1 ? 6 : 2) : '');
 
-export function useTicket({ familyId, symbol, portfolio }) {
+export function useTicket({ familyId, symbol, portfolio, refreshKey = 0 }) {
   const { version } = useFamily();
   const [inst, setInst] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -37,7 +37,7 @@ export function useTicket({ familyId, symbol, portfolio }) {
       .then((r) => { if (alive) { seedQuote(r); setInst(r); setLoadError(null); } })
       .catch((err) => { if (alive) setLoadError(err); });
     return () => { alive = false; };
-  }, [familyId, symbol, version]);
+  }, [familyId, symbol, version, refreshKey]);
 
   // A new symbol starts a fresh ticket (the effect below drops the old draft).
   const [lastSymbol, setLastSymbol] = useState(symbol);
@@ -107,10 +107,13 @@ export function useTicket({ familyId, symbol, portfolio }) {
   })();
 
   // Keep the chart's draft in step with the ticket.
-  const estQtyText = estQty ? String(estQty) : null;
+  const estQtyText = estQty ? decimalText(estQty, 8) : null;
   useEffect(() => {
     if (!isEntry) {
-      setPlan(symbol, { side: effSide, tp: null, sl: null, qty: null });
+      setPlan(symbol, {
+        side: effSide, tp: null, sl: null, qty: null,
+        ...(type === 'market' ? { entry: null } : {}),
+      });
       return;
     }
     setPlan(symbol, {
@@ -119,7 +122,22 @@ export function useTicket({ familyId, symbol, portfolio }) {
     });
   }, [symbol, effSide, isEntry, estQtyText, tpOn, slOn, type]);
 
-  const sizeOk = sizePct ? max != null : effUnit === 'dollars' ? cents >= 100 : qtyOk;
+  const cryptoShortMinOk = isStock || effSide !== 'short' || !(refPrice > 0) || estCents == null || estCents >= 100;
+  const sizeOk = sizePct ? max != null : effUnit === 'dollars' ? cents >= 100 : (qtyOk && cryptoShortMinOk);
+  const sizeHint = (() => {
+    if (sizePct) return null;
+    if (effUnit === 'dollars' && cents != null && cents > 0 && cents < 100) return 'Minimum order is $1.00.';
+    if (!isStock && effSide === 'short' && qtyOk && estCents != null && estCents < 100) return 'Crypto shorts have a $1.00 minimum.';
+    if (max != null) {
+      if (effUnit === 'dollars' && max.amount_cents != null && cents != null && cents > max.amount_cents) {
+        return 'Exceeds your available investing limit.';
+      }
+      if (effUnit === 'shares' && max.quantity != null && qtyOk && Number(qty) > Number(max.quantity)) {
+        return effSide === 'sell' || effSide === 'cover' ? 'Exceeds your open position.' : 'Exceeds your available limit.';
+      }
+    }
+    return null;
+  })();
   const exitsOk = (tp == null || isDecimal(tp)) && (sl == null || isDecimal(sl)) && !exitError;
   const tradingOff = !portfolio.controls.trading_enabled && isEntry;
   const valid = inst?.tradable !== false && sizeOk && (type === 'market' || isDecimal(entry)) && exitsOk && !tradingOff;
@@ -143,6 +161,38 @@ export function useTicket({ familyId, symbol, portfolio }) {
 
   const replacesExits = isEntry && (tpOn || slOn) && (pos?.exits?.take_profit || pos?.exits?.stop_loss) ? pos.exits : null;
 
+  function changeSide(nextSide) {
+    setSide(nextSide);
+    setSizePct(null);
+    if ((nextSide === 'buy' || nextSide === 'short') && nextSide !== effSide && (tpOn || slOn) && refPrice > 0) {
+      const dir = nextSide === 'buy' ? 1 : -1;
+      setPlan(symbol, {
+        ...(tpOn ? { tp: priceText(refPrice * (1 + 0.1 * dir)) } : {}),
+        ...(slOn ? { sl: priceText(refPrice * (1 - 0.05 * dir)) } : {}),
+      });
+    }
+  }
+
+  function changeType(nextType) {
+    setType(nextType);
+    if (nextType !== 'market' && !plan?.entry && Number(lastPrice) > 0) {
+      setPlan(symbol, { entry: priceText(Number(lastPrice)) });
+    }
+  }
+
+  function changeUnit(nextUnit) {
+    if (nextUnit === effUnit) return;
+    if (!sizePct && refPrice > 0) {
+      if (nextUnit === 'shares' && cents > 0) {
+        const q = cents / 100 / refPrice;
+        setQty(wholeOnly ? String(Math.floor(q) || '') : decimalText(q, 8));
+      } else if (nextUnit === 'dollars' && qtyOk) {
+        setAmount((Number(qty) * refPrice).toFixed(2));
+      }
+    }
+    setUnit(nextUnit);
+  }
+
   function reset() {
     setAmount('');
     setQty('');
@@ -153,10 +203,10 @@ export function useTicket({ familyId, symbol, portfolio }) {
   }
 
   return {
-    inst, loadError, pos, isStock, sides, side: effSide, setSide, type, setType, unit: effUnit, setUnit, dollarsOk,
-    wholeOnly, amount, setAmount, qty, setQty, sizePct, setSizePct, max, entry, lastPrice, refPrice,
-    long, isEntry, tpOn, setTpOn, slOn, setSlOn, tp, sl, exitError, estQty, estCents, valid, tradingOff,
-    body, idempotencyKey, replacesExits, reset,
+    inst, loadError, pos, isStock, sides, side: effSide, setSide: changeSide, type, setType: changeType,
+    unit: effUnit, setUnit: changeUnit, dollarsOk, wholeOnly, amount, setAmount, qty, setQty, sizePct, setSizePct,
+    max, entry, lastPrice, refPrice, long, isEntry, tpOn, setTpOn, slOn, setSlOn, tp, sl, exitError, sizeHint,
+    estQty, estCents, valid, tradingOff, body, idempotencyKey, replacesExits, reset,
     setEntry: (v) => setPlan(symbol, { entry: v }),
     setTp: (v) => setPlan(symbol, { tp: v }),
     setSl: (v) => setPlan(symbol, { sl: v }),

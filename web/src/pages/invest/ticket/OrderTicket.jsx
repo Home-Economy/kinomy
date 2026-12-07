@@ -1,11 +1,11 @@
 // The order ticket: side, type, size (with Max), exits, an estimate and one
 // button. No review step: the button places the order (the first trade in
 // 15 minutes asks for the PIN). The result shows below as it fills.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErrorText, Spinner } from '../../../components/ui.jsx';
 import { rpc } from '../../../lib/api.js';
 import { formatMoney } from '../../../lib/money.js';
-import { changePct, formatPct, formatPrice, formatQty, sanitizeDecimal, tone } from '../../../lib/market.js';
+import { changePct, decimalText, formatPct, formatPrice, formatQty, sanitizeDecimal, tone } from '../../../lib/market.js';
 import { useFamily } from '../../../state/FamilyProvider.jsx';
 import { UnlockChip, useTradeAuth } from '../TradeAuth.jsx';
 import { EntryExits, PositionExits } from './ExitFields.jsx';
@@ -22,30 +22,48 @@ function buttonSize(t) {
   return t.qty ? `${formatQty(t.qty)} ${t.isStock ? 'sh' : ''}`.trim() : '';
 }
 
-export default function OrderTicket({ familyId, symbol, portfolio, onPlaced }) {
+export default function OrderTicket({ familyId, symbol, portfolio, refreshKey = 0, onPlaced }) {
   const { version } = useFamily();
   const { withAuth } = useTradeAuth();
-  const t = useTicket({ familyId, symbol, portfolio });
+  const t = useTicket({ familyId, symbol, portfolio, refreshKey });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [placed, setPlaced] = useState(null);
   const [latest, setLatest] = useState(null);
+  const onPlacedRef = useRef(onPlaced);
+  useEffect(() => { onPlacedRef.current = onPlaced; }, [onPlaced]);
 
-  // The placed order as it is now: fills and cancels arrive as realtime events.
+  const shownOrder = placed && (latest?.id === placed.id ? latest : placed);
+
+  // The placed order as it is now: fills and cancels arrive as realtime events,
+  // with a short fallback poll while a market order is filling so it never gets stuck.
   const placedId = placed?.id;
+  const waitingFill = shownOrder?.status === 'open' && shownOrder?.type === 'market';
   useEffect(() => {
     if (!placedId) return undefined;
     let alive = true;
-    rpc('orders', { family_id: familyId, kid_id: null, status: null, before_seq: null, limit: 20 })
-      .then((r) => { const o = r.orders.find((x) => x.id === placedId); if (alive && o) setLatest(o); })
+    const fetchOrder = () => rpc('orders', { family_id: familyId, kid_id: null, status: null, before_seq: null, limit: 20 })
+      .then((r) => {
+        const o = r.orders.find((x) => x.id === placedId);
+        if (!alive || !o) return;
+        setLatest((prev) => {
+          if (prev?.status === 'open' && o.status !== 'open') onPlacedRef.current?.(o);
+          else if (!prev && o.status !== 'open') onPlacedRef.current?.(o);
+          return o;
+        });
+      })
       .catch(() => {});
-    return () => { alive = false; };
-  }, [familyId, placedId, version]);
+    fetchOrder();
+    if (!waitingFill) return () => { alive = false; };
+    const timer = setInterval(fetchOrder, 1500);
+    return () => { alive = false; clearInterval(timer); };
+  }, [familyId, placedId, version, waitingFill]);
 
   const [lastSymbol, setLastSymbol] = useState(symbol);
   if (symbol !== lastSymbol) {
     setLastSymbol(symbol);
     setPlaced(null);
+    setLatest(null);
     setError(null);
   }
 
@@ -82,10 +100,11 @@ export default function OrderTicket({ familyId, symbol, portfolio, onPlaced }) {
     return <div className="grid place-items-center p-6">{t.loadError ? <ErrorText error={t.loadError} /> : <Spinner />}</div>;
   }
 
-  const shownOrder = placed && (latest?.id === placed.id ? latest : placed);
   const pct = changePct(t.lastPrice, t.inst.prev_close);
   const buyish = BUYISH[t.side];
   const label = `${SIDE_LABEL[t.side]} ${symbol} ${buttonSize(t)}`.trim();
+  const capLeft = Math.max((portfolio.cap_cents ?? 0) - (portfolio.invested_cents ?? 0), 0);
+  const showCapLeft = t.isEntry && capLeft < portfolio.buying_power_cents;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
@@ -152,7 +171,7 @@ export default function OrderTicket({ familyId, symbol, portfolio, onPlaced }) {
         {t.estQty != null && t.unit === 'dollars' && (
           <>
             <dt className="text-muted">{t.isStock ? 'Shares' : 'Coins'}</dt>
-            <dd className="text-right tabular-nums">{formatQty(String(Number(t.estQty.toFixed(8))))}</dd>
+            <dd className="text-right tabular-nums">{formatQty(decimalText(t.estQty, 8))}</dd>
           </>
         )}
         {t.side === 'short' && (
@@ -163,6 +182,12 @@ export default function OrderTicket({ familyId, symbol, portfolio, onPlaced }) {
         )}
         <dt className="text-muted">Buying power</dt>
         <dd className="text-right tabular-nums">{formatMoney(portfolio.buying_power_cents)}</dd>
+        {showCapLeft && (
+          <>
+            <dt className="text-muted">Investing limit left</dt>
+            <dd className="text-right tabular-nums">{formatMoney(capLeft)}</dd>
+          </>
+        )}
       </dl>
 
       {t.replacesExits && (

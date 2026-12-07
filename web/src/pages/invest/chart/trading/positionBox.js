@@ -9,15 +9,18 @@ export const LOSS = '#f87171';
 const INK = '#0b0d14';
 const FONT = '600 11.5px Inter, system-ui, sans-serif';
 
-/** A rounded label. align: where x sits ('center' | 'left' | 'right'). Returns its box. */
-export function pill(ctx, lines, x, y, bg, fg = INK, align = 'center') {
+/** A rounded label. align: where x sits ('center' | 'left' | 'right'). Clamped inside boundsWidth if given. */
+export function pill(ctx, lines, x, y, bg, fg = INK, align = 'center', boundsWidth = null) {
   const text = Array.isArray(lines) ? lines : [lines];
   ctx.save();
   ctx.font = FONT;
   const w = Math.max(...text.map((t) => ctx.measureText(t).width)) + 14;
   const lh = 15;
   const h = text.length * lh + 6;
-  const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  let left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+  if (boundsWidth != null && boundsWidth > 0) {
+    left = Math.max(4, Math.min(left, boundsWidth - w - 4));
+  }
   const top = y - h / 2;
   ctx.fillStyle = bg;
   ctx.beginPath();
@@ -80,19 +83,20 @@ export function drawPositionBox(ctx, g, labels = {}) {
   hline(ctx, x1, x2, yEntry, '#98a0b3');
 
   const cx = x1 + w / 2;
+  const bw = g.boundsWidth ?? null;
   if (yTarget != null && labels.target) {
     const above = yTarget < yEntry;
-    pill(ctx, labels.target, cx, yTarget + (above ? -16 : 16), GAIN);
+    pill(ctx, labels.target, cx, yTarget + (above ? -16 : 16), GAIN, INK, 'center', bw);
   }
   if (yStop != null && labels.stop) {
     const above = yStop < yEntry;
-    pill(ctx, labels.stop, cx, yStop + (above ? -16 : 16), LOSS);
+    pill(ctx, labels.stop, cx, yStop + (above ? -16 : 16), LOSS, INK, 'center', bw);
   }
   if (labels.center) {
     // Sit the centre label in the stop zone, as TradingView does, unless there is none.
     const ref = yStop ?? yTarget;
     const y = ref == null ? yEntry + 18 : yEntry + Math.sign(ref - yEntry || 1) * 22;
-    pill(ctx, labels.center, cx, y, (labels.centerTone ?? 0) >= 0 ? GAIN : LOSS);
+    pill(ctx, labels.center, cx, y, (labels.centerTone ?? 0) >= 0 ? GAIN : LOSS, INK, 'center', bw);
   }
   if (g.active) {
     if (yTarget != null) handle(ctx, x1, yTarget, '#7b9bff', true);
@@ -119,7 +123,14 @@ export function hitPositionBox(g, x, y, tol = 6) {
 }
 
 const money = (n) => `${n < 0 ? '−' : '+'}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const price = (p) => (Math.abs(p) >= 1 ? p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : p.toPrecision(4));
+const price = (p) => {
+  const abs = Math.abs(p);
+  if (abs >= 1) return p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (abs === 0) return '0.00';
+  const dec = Math.min(8, Math.max(2, -Math.floor(Math.log10(abs)) + 3));
+  return p.toFixed(dec).replace(/(\.\d{2,}?)0+$/, '$1');
+};
+const qtyStr = (q) => q.toFixed(8).replace(/\.?0+$/, '') || '0';
 const pct = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}%`;
 
 /** Label text for a box. long: true for a buy. qty may be null (unknown size). */
@@ -138,8 +149,8 @@ export function boxLabels({ long, entry, target, stop, qty, last }) {
   }
   const center = [];
   const pnl = last != null && qty ? (last - entry) * qty * dir : null;
-  if (pnl != null) center.push(`Open P&L ${money(pnl)}${qty ? `, Qty ${Number(qty.toFixed(8))}` : ''}`);
-  else if (qty) center.push(`Qty ${Number(qty.toFixed(8))}`);
+  if (pnl != null) center.push(`Open P&L ${money(pnl)}${qty ? `, Qty ${qtyStr(qty)}` : ''}`);
+  else if (qty) center.push(`Qty ${qtyStr(qty)}`);
   if (target != null && stop != null && Math.abs(stop - entry) > 0) {
     center.push(`Risk/reward ${(Math.abs(target - entry) / Math.abs(stop - entry)).toFixed(2)}`);
   }

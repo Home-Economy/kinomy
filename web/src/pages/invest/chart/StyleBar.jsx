@@ -1,5 +1,6 @@
 // Floats above the selected drawing: colour, line width, line style, fill,
 // words (text tools), lock and delete. Every change is one undo step.
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Lock, LockOpen, Trash2 } from 'lucide-react';
 
 const COLORS = ['#7b9bff', '#34d399', '#f87171', '#f5c542', '#d9833f', '#c084fc', '#38bdf8', '#f4f6fb'];
@@ -11,13 +12,26 @@ const WORDS = new Set(['text', 'callout']);
 const chip = (on) => `grid h-7 min-w-7 place-items-center rounded-md px-1 transition ${on ? 'bg-white/12 text-ink' : 'text-muted hover:bg-white/6 hover:text-ink'}`;
 
 export default function StyleBar({ drawing, style, anchor, bounds, onStyle, onDelete }) {
+  const barRef = useRef(null);
+  const [size, setSize] = useState({ width: 320, height: 38 });
+
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0) {
+      setSize((cur) => (cur.width === rect.width && cur.height === rect.height ? cur : { width: rect.width, height: rect.height }));
+    }
+  }, [drawing?.type, bounds.width]);
+
   if (!drawing || !anchor) return null;
-  const left = Math.max(8, Math.min(anchor.x, bounds.width - 8));
-  const top = Math.max(8, anchor.y - 52);
+  const maxLeft = Math.max(8, (bounds.width || size.width + 16) - size.width - 8);
+  const left = Math.max(8, Math.min(anchor.x - size.width / 2, maxLeft));
+  const top = anchor.y < size.height + 20 ? anchor.y + 18 : anchor.y - size.height - 14;
   return (
-    <div role="toolbar" aria-label="Drawing style" style={{ left, top }}
+    <div ref={barRef} role="toolbar" aria-label="Drawing style" style={{ left, top }}
       onPointerDown={(e) => e.stopPropagation()}
-      className="animate-pop absolute z-20 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-surface-2/95 p-1 shadow-lg shadow-black/40 ring-1 ring-white/5 backdrop-blur">
+      className="animate-pop absolute z-20 flex max-w-[calc(100%-16px)] flex-wrap items-center gap-1 rounded-xl bg-surface-2/95 p-1 shadow-lg shadow-black/40 ring-1 ring-white/5 backdrop-blur">
       <div className="flex items-center gap-0.5 px-0.5" role="radiogroup" aria-label="Colour">
         {COLORS.map((c) => (
           <button key={c} type="button" role="radio" aria-checked={style.color === c} aria-label={c} onClick={() => onStyle({ color: c })}

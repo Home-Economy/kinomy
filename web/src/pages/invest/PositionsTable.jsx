@@ -13,7 +13,7 @@ export default function PositionsTable({ familyId, positions, onSelect, compact 
         <thead className="text-left text-[12px] uppercase tracking-wide text-muted">
           <tr>
             <th className="py-2 pr-3 font-semibold">Symbol</th>
-            <th className="py-2 pr-3 text-right font-semibold">Shares</th>
+            <th className="py-2 pr-3 text-right font-semibold">Qty</th>
             <th className="py-2 pr-3 text-right font-semibold">Price</th>
             {!compact && <th className="py-2 pr-3 text-right font-semibold">Avg cost</th>}
             <th className="py-2 pr-3 text-right font-semibold">Value</th>

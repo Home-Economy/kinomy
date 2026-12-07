@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ErrorText } from '../../../components/ui.jsx';
 import { rpc } from '../../../lib/api.js';
 import { signedMoney } from '../../../lib/money.js';
-import { isDecimal, sanitizeDecimal } from '../../../lib/market.js';
+import { isDecimal, sanitizeDecimal, tone } from '../../../lib/market.js';
 import { useTradeAuth } from '../TradeAuth.jsx';
 import { priceText } from './useTicket.js';
 
@@ -13,6 +13,7 @@ import { priceText } from './useTicket.js';
 const DEFAULT_PCT = { tp: 10, sl: 5 };
 
 function ExitRow({ label, kind, on, onToggle, price, onPrice, t }) {
+  const [pctDraft, setPctDraft] = useState(null);
   const ref = t.refPrice;
   const up = (kind === 'tp') === (t.side === 'buy'); // does this exit sit above the entry?
   const pct = on && ref > 0 && isDecimal(price) ? Math.abs((Number(price) / ref - 1) * 100) : null;
@@ -20,9 +21,12 @@ function ExitRow({ label, kind, on, onToggle, price, onPrice, t }) {
     ? Math.round((Number(price) - ref) * t.estQty * 100 * (t.side === 'buy' ? 1 : -1)) : null;
 
   function toggle() {
+    setPctDraft(null);
     if (!on && !isDecimal(price) && ref > 0) onPrice(priceText(ref * (1 + (up ? 1 : -1) * DEFAULT_PCT[kind] / 100)));
     onToggle(!on);
   }
+
+  const pctValue = pctDraft != null ? pctDraft : (pct == null ? '' : String(Number(pct.toFixed(2))));
 
   return (
     <div className={`rounded-xl px-3 py-2.5 transition ${on ? 'bg-bg/70 ring-1 ring-divider' : ''}`}>
@@ -32,23 +36,30 @@ function ExitRow({ label, kind, on, onToggle, price, onPrice, t }) {
           <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${on ? 'left-3.5' : 'left-0.5'}`} />
         </span>
         <span className="flex-1">{label}</span>
-        {pnl != null && <span className={`tabular-nums text-[13px] ${kind === 'tp' ? 'text-gain' : 'text-loss'}`}>{signedMoney(pnl)}</span>}
+        {pnl != null && <span className={`tabular-nums text-[13px] ${tone(pnl)}`}>{signedMoney(pnl)}</span>}
       </button>
       {on && (
         <div className="mt-2 grid grid-cols-[1fr_88px] gap-1.5">
           <label className="flex h-10 items-center gap-1 rounded-lg bg-surface px-2.5 ring-1 ring-divider focus-within:ring-2 focus-within:ring-accent-text">
             <span className="text-muted">$</span>
             <input inputMode="decimal" aria-label={`${label} price`} value={price ?? ''}
-              onChange={(e) => onPrice(sanitizeDecimal(e.target.value, 8))}
+              onChange={(e) => { setPctDraft(null); onPrice(sanitizeDecimal(e.target.value, 8)); }}
               className="w-full bg-transparent text-[15px] font-semibold tabular-nums outline-none" />
           </label>
           <label className="flex h-10 items-center gap-0.5 rounded-lg bg-surface px-2.5 ring-1 ring-divider focus-within:ring-2 focus-within:ring-accent-text">
             <span className="text-muted">{up ? '+' : '−'}</span>
             <input inputMode="decimal" aria-label={`${label} percent away`}
-              value={pct == null ? '' : String(Number(pct.toFixed(2)))}
+              value={pctValue}
+              onFocus={() => setPctDraft(pct == null ? '' : String(Number(pct.toFixed(2))))}
+              onBlur={() => setPctDraft(null)}
               onChange={(e) => {
-                const p = Number(sanitizeDecimal(e.target.value, 2));
-                if (ref > 0 && Number.isFinite(p)) onPrice(priceText(ref * (1 + (up ? 1 : -1) * p / 100)));
+                const raw = sanitizeDecimal(e.target.value, 2);
+                setPctDraft(raw);
+                if (!raw || raw === '.') return;
+                const p = Number(raw);
+                if (ref > 0 && Number.isFinite(p) && p > 0 && (up || p < 100)) {
+                  onPrice(priceText(ref * (1 + (up ? 1 : -1) * p / 100)));
+                }
               }}
               className="w-full bg-transparent text-[15px] font-semibold tabular-nums outline-none" />
             <span className="text-muted">%</span>
@@ -106,10 +117,10 @@ function PositionExitsForm({ familyId, symbol, t, ex, onChanged }) {
     setError(null);
     setBusy(true);
     try {
-      await withAuth((auth) => rpc('set_position_exits', {
+      const r = await withAuth((auth) => rpc('set_position_exits', {
         family_id: familyId, symbol, take_profit_price: nextTp, stop_loss_price: nextSl, ...auth,
       }));
-      onChanged?.();
+      if (r) onChanged?.();
     } catch (err) {
       setError(err);
     } finally {

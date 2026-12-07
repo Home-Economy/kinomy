@@ -34,6 +34,18 @@ const THEME = {
   autoSize: true,
 };
 const OVERLAYS = { sma20: ['#f5c542', (b) => sma(b, 20)], sma50: ['#d9833f', (b) => sma(b, 50)], ema20: ['#c084fc', (b) => ema(b, 20)] };
+const RANGE_STEP = { '1D': 300, '1W': 1800, '1M': 3600, '3M': 86400, '1Y': 86400, '5Y': 604800, ALL: 604800 };
+
+/** Infer the candle interval from recent bars, ignoring overnight/weekend gaps. */
+function barStep(bars, range) {
+  let min = Infinity;
+  const start = Math.max(1, bars.length - 30);
+  for (let i = start; i < bars.length; i++) {
+    const d = bars[i].time - bars[i - 1].time;
+    if (d > 0 && d < min) min = d;
+  }
+  return Number.isFinite(min) ? min : (RANGE_STEP[range] ?? 60);
+}
 
 // Keep writes for the same symbol in order even when its panel is remounted.
 const drawingSaves = new Map();
@@ -54,7 +66,7 @@ function saveDrawings(key, symbol, draft) {
   return save;
 }
 
-export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, trade = null, className = '' }) {
+export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, trade = null, showSymbol = false, className = '' }) {
   const { userId } = useAuth();
   const box = useRef(null);
   const chartRef = useRef(null);
@@ -71,9 +83,8 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const indicators = indProp ?? indLocal;
   const setRange = onRangeChange ?? setRangeLocal;
   const setIndicators = onIndicatorsChange ?? setIndLocal;
-  const [bars, setBars] = useState(null);
-  const [error, setError] = useState(null);
-  const [legend, setLegend] = useState(null);
+  const [barsState, setBarsState] = useState(null); // { symbol, range, data, error }
+  const [legend, setLegend] = useState(null); // { key, bar }
   const [tool, setTool] = useState(null);
   const [magnet, setMagnet] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
@@ -83,6 +94,18 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const [, setTick] = useState(0); // re-render after edits (undo state, style bar position)
   const [drawingSaveFailed, setDrawingSaveFailed] = useState(false);
   const live = usePrice(familyId, symbol);
+
+  const isCurrentBars = barsState?.symbol === symbol && barsState?.range === range;
+  const bars = isCurrentBars ? barsState.data : null;
+  const error = isCurrentBars ? barsState.error : null;
+  const viewKey = `${symbol}:${range}`;
+  const viewKeyRef = useRef(viewKey);
+  useEffect(() => { viewKeyRef.current = viewKey; }, [viewKey]);
+
+  const pickTool = (next) => {
+    setTool(next);
+    if (next) box.current?.focus({ preventScroll: true });
+  };
 
   // The chart, once per mount.
   useEffect(() => {
@@ -96,9 +119,14 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     tradeRef.current = new TradeOverlay({ chart, series: candle, container: box.current });
     chart.subscribeCrosshairMove((p) => {
       const d = p?.seriesData?.get(candle);
-      setLegend(d && d.open != null ? d : null);
+      setLegend(d && d.open != null ? { key: viewKeyRef.current, bar: d } : null);
     });
+    const ro = new ResizeObserver(() => {
+      if (drawRef.current?.selectedId) setTick((n) => n + 1);
+    });
+    ro.observe(box.current);
     return () => {
+      ro.disconnect();
       tradeRef.current?.destroy();
       tradeRef.current = null;
       chart.remove();
@@ -118,6 +146,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     let edited = false;
     let saveTimer = null;
     setDrawingSaveFailed(false);
+    setSelectedId(null);
 
     function flush() {
       clearTimeout(saveTimer);
@@ -156,6 +185,9 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
         saveTimer = setTimeout(flush, 1000);
       },
     });
+    // Sync current chart bars immediately so saved drawings render right away.
+    m.setBars(liveBars.current);
+
     drawRef.current = m;
     setMgr(m);
     // Keep the style bar over the drawing while the chart scrolls.
@@ -182,37 +214,62 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       if (saveTimer) flush();
       m.destroy();
       setMgr(null);
+      setSelectedId(null);
       drawRef.current = null;
       retryDrawings.current = null;
     };
   }, [symbol, drawingsEnabled, userId]);
 
-  useEffect(() => { drawRef.current?.setTool(tool); }, [tool]);
-  useEffect(() => { drawRef.current?.setMagnet(magnet); }, [magnet]);
-  useEffect(() => { drawRef.current?.setHidden(hidden); }, [hidden, symbol]);
-  useEffect(() => { drawRef.current?.setLockedAll(lockedAll); }, [lockedAll, symbol]);
+  useEffect(() => {
+    drawRef.current?.setTool(tool);
+    tradeRef.current?.setDisabled(Boolean(tool));
+  }, [tool, mgr]);
+  useEffect(() => { drawRef.current?.setMagnet(magnet); }, [magnet, mgr]);
+  useEffect(() => { drawRef.current?.setHidden(hidden); }, [hidden, mgr]);
+  useEffect(() => { drawRef.current?.setLockedAll(lockedAll); }, [lockedAll, mgr]);
 
-  // Bars for the symbol and range.
+  // Clear live state whenever the symbol or range changes so a live tick from
+  // the new symbol can never mutate the previous symbol's candles.
   useEffect(() => {
     let alive = true;
+    liveBars.current = [];
+    if (candleRef.current) candleRef.current.setData([]);
     fetchBars(familyId, symbol, range)
-      .then((b) => { if (alive) { setBars(b); setError(null); } })
-      .catch((err) => { if (alive) { setBars([]); setError(err); } });
+      .then((b) => { if (alive) setBarsState({ symbol, range, data: b, error: null }); })
+      .catch((err) => { if (alive) setBarsState({ symbol, range, data: [], error: err }); });
     return () => { alive = false; };
   }, [familyId, symbol, range]);
 
-  // Candles and indicators whenever bars or the indicator list change.
+  // Candles when bars load (resets zoom/scroll only on symbol/range change, not indicator toggles).
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !bars) return;
     liveBars.current = bars.slice();
     candleRef.current.setData(bars);
+    const refClose = bars.at(-1)?.close;
+    const precision = refClose != null && refClose < 1 ? 6 : 2;
     candleRef.current.applyOptions({
-      priceFormat: { type: 'price', precision: bars.at(-1)?.close < 1 ? 6 : 2, minMove: bars.at(-1)?.close < 1 ? 0.000001 : 0.01 },
+      priceFormat: { type: 'price', precision, minMove: precision === 6 ? 0.000001 : 0.01 },
     });
-    for (const s of extraRef.current) chart.removeSeries(s);
+    drawRef.current?.setBars(liveBars.current);
+    tradeRef.current?.setBars(liveBars.current);
+    if (bars.length) chart.timeScale().fitContent();
+  }, [bars]);
+
+  // Indicators whenever bars load or the indicator selection changes (preserves zoom/scroll and live candles).
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart || !bars) return;
+    const src = liveBars.current.length ? liveBars.current : bars;
+    for (const s of extraRef.current) {
+      try { chart.removeSeries(s); } catch { /* already gone */ }
+    }
     extraRef.current = [];
     volRef.current = null;
+    while (chart.panes().length > 1) {
+      try { chart.removePane(chart.panes().length - 1); } catch { break; }
+    }
+    if (!src.length) return;
     const add = (type, opts, pane = 0) => {
       const s = chart.addSeries(type, { priceLineVisible: false, lastValueVisible: false, ...opts }, pane);
       extraRef.current.push(s);
@@ -221,42 +278,39 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     if (indicators.includes('volume')) {
       const v = add(HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' } });
       v.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
-      v.setData(volume(bars, 'rgba(52,211,153,0.35)', 'rgba(248,113,113,0.35)'));
+      v.setData(volume(src, 'rgba(52,211,153,0.35)', 'rgba(248,113,113,0.35)'));
       volRef.current = v;
     }
     for (const [id, [color, fn]] of Object.entries(OVERLAYS)) {
-      if (indicators.includes(id)) add(LineSeries, { color, lineWidth: 1.5 }).setData(fn(bars));
+      if (indicators.includes(id)) add(LineSeries, { color, lineWidth: 1.5 }).setData(fn(src));
     }
     let pane = 1;
     if (indicators.includes('rsi')) {
       const r = add(LineSeries, { color: '#7b9bff', lineWidth: 1.5, lastValueVisible: true }, pane);
-      r.setData(rsi(bars));
+      r.setData(rsi(src));
       r.createPriceLine({ price: 70, color: '#98a0b3', lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
       r.createPriceLine({ price: 30, color: '#98a0b3', lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
       pane += 1;
     }
     if (indicators.includes('macd')) {
-      const m = macd(bars);
+      const m = macd(src);
       add(HistogramSeries, {}, pane).setData(m.histogram.map((p) => ({ ...p, color: p.value >= 0 ? 'rgba(52,211,153,0.5)' : 'rgba(248,113,113,0.5)' })));
       add(LineSeries, { color: '#7b9bff', lineWidth: 1.5 }, pane).setData(m.macd);
       add(LineSeries, { color: '#d9833f', lineWidth: 1.5 }, pane).setData(m.signal);
     }
     const panes = chart.panes();
     for (let i = 1; i < panes.length; i++) panes[i].setHeight(110);
-    drawRef.current?.setBars(liveBars.current);
-    tradeRef.current?.setBars(liveBars.current);
-    chart.timeScale().fitContent();
   }, [bars, indicators]);
 
   // The live price moves the last candle (or starts a new one).
   useEffect(() => {
     const lb = liveBars.current;
-    if (!live?.price || !lb.length || !candleRef.current) return;
+    if (!bars?.length || !live?.price || !lb.length || !candleRef.current) return;
     const price = Number(live.price);
     const t = Math.floor(Date.parse(live.time) / 1000);
     if (!Number.isFinite(price) || !Number.isFinite(t)) return;
     const last = lb.at(-1);
-    const step = lb.length > 1 ? last.time - lb.at(-2).time : 60;
+    const step = barStep(lb, range);
     if (t < last.time) return;
     const bucket = last.time + Math.floor((t - last.time) / step) * step;
     const bar = bucket === last.time
@@ -264,10 +318,17 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       : { time: bucket, open: last.close, high: Math.max(last.close, price), low: Math.min(last.close, price), close: price, volume: 0 };
     try {
       candleRef.current.update(bar);
+      if (volRef.current) {
+        volRef.current.update({
+          time: bar.time,
+          value: bar.volume,
+          color: bar.close >= bar.open ? 'rgba(52,211,153,0.35)' : 'rgba(248,113,113,0.35)',
+        });
+      }
     } catch { /* an out-of-order update is ignored */ }
     if (bucket === last.time) lb[lb.length - 1] = bar;
     else lb.push(bar);
-  }, [live, bars]);
+  }, [live, bars, range]);
 
   // The trade overlay follows the desk's orders, the ticket's draft and the price.
   useEffect(() => {
@@ -293,24 +354,42 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   }, [selPoints, selColor]);
 
   const first = bars?.[0];
-  const shown = legend ?? bars?.at(-1);
+  const lastBar = bars?.at(-1) ?? null;
+  const liveBar = useMemo(() => {
+    if (!lastBar || !live?.price) return lastBar;
+    const price = Number(live.price);
+    if (!Number.isFinite(price)) return lastBar;
+    return {
+      ...lastBar,
+      high: Math.max(lastBar.high, price),
+      low: Math.min(lastBar.low, price),
+      close: price,
+    };
+  }, [lastBar, live]);
+  const curLegend = legend?.key === viewKey ? legend.bar : null;
+  const shown = curLegend ?? liveBar;
   const pct = useMemo(() => (shown && first ? changePct(shown.close, first.open) : null), [shown, first]);
 
   return (
     <div className={`flex h-full min-h-0 flex-col overflow-hidden rounded-tile bg-surface ${className}`}>
       <div className="flex flex-wrap items-center gap-1 border-b border-divider px-2 py-1.5">
+        {showSymbol && (
+          <span className="mr-1 rounded-md bg-surface-2 px-2 py-1 text-[12px] font-bold tracking-tight text-ink">
+            {symbol}
+          </span>
+        )}
         <div className="flex gap-0.5" role="radiogroup" aria-label="Chart range">
           {RANGES.map((r) => (
             <button key={r} type="button" role="radio" aria-checked={range === r} onClick={() => setRange(r)}
-              className={`h-8 rounded-lg px-2.5 text-[13px] font-semibold ${range === r ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}`}>
+              className={`h-8 rounded-lg px-2 text-[13px] font-semibold ${range === r ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}`}>
               {r}
             </button>
           ))}
         </div>
-        <span className="mx-1 h-5 w-px bg-divider" />
+        <span className="mx-0.5 h-5 w-px bg-divider" />
         <IndicatorMenu value={indicators} onChange={setIndicators} />
         {drawingSaveFailed && (
-          <button type="button" className="rounded-lg px-2 py-1 text-sm text-loss"
+          <button type="button" className="rounded-lg px-2 py-1 text-sm text-loss hover:bg-loss/10"
             onClick={() => retryDrawings.current?.()}>
             Drawings couldn’t sync. Retry
           </button>
@@ -327,7 +406,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       </div>
       <div className="flex min-h-0 flex-1">
         {drawingsEnabled && (
-          <DrawingToolbar tool={tool} onTool={setTool} magnet={magnet} onMagnet={setMagnet}
+          <DrawingToolbar tool={tool} onTool={pickTool} magnet={magnet} onMagnet={setMagnet}
             locked={lockedAll} onLocked={setLockedAll} hidden={hidden} onHidden={setHidden}
             canUndo={Boolean(m?.canUndo())} canRedo={Boolean(m?.canRedo())}
             onUndo={() => m?.undo()} onRedo={() => m?.redo()}
@@ -341,7 +420,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
               onStyle={(patch) => m.setStyle(selectedDrawing.id, patch)}
               onDelete={() => m.deleteSelected()} />
           )}
-          {!bars && <div className="absolute inset-0 grid place-items-center"><Spinner /></div>}
+          {!bars && <div className="absolute inset-0 grid place-items-center bg-surface/60 backdrop-blur-[1px]"><Spinner /></div>}
           {bars && !bars.length && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center">
               {error ? <ErrorText error={error} /> : <p className="text-[14px] text-muted">No chart data for this range.</p>}

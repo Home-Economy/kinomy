@@ -113,26 +113,74 @@ export class DrawingManager {
     this.onPointerDown = this.onPointerDown.bind(this);
     this.onPointerMove = this.onPointerMove.bind(this);
     this.onPointerUp = this.onPointerUp.bind(this);
+    this.onPointerCancel = this.onPointerCancel.bind(this);
     this.onDoubleClick = this.onDoubleClick.bind(this);
     this.onKeyDown = this.onKeyDown.bind(this);
+    this.onWindowEscape = this.onWindowEscape.bind(this);
     container.addEventListener('pointerdown', this.onPointerDown, true);
     container.addEventListener('pointermove', this.onPointerMove, true);
     container.addEventListener('dblclick', this.onDoubleClick, true);
     window.addEventListener('pointerup', this.onPointerUp, true);
+    window.addEventListener('pointercancel', this.onPointerCancel, true);
+    window.addEventListener('blur', this.onPointerCancel);
     container.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keydown', this.onWindowEscape);
   }
 
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.onPointerCancel();
     this.container.removeEventListener('pointerdown', this.onPointerDown, true);
     this.container.removeEventListener('pointermove', this.onPointerMove, true);
     this.container.removeEventListener('dblclick', this.onDoubleClick, true);
     window.removeEventListener('pointerup', this.onPointerUp, true);
+    window.removeEventListener('pointercancel', this.onPointerCancel, true);
+    window.removeEventListener('blur', this.onPointerCancel);
     this.container.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keydown', this.onWindowEscape);
     try {
       this.series.detachPrimitive(this.primitive);
     } catch { /* the chart was already removed */ }
+  }
+
+  mainPaneHeight() {
+    try {
+      const h = this.chart.panes?.()[0]?.getHeight?.();
+      if (Number.isFinite(h) && h > 0) return h;
+    } catch { /* fall back */ }
+    return this.container.clientHeight;
+  }
+
+  onPointerCancel() {
+    let unfroze = false;
+    if (this.drag) {
+      const d = this.drawings.find((x2) => x2.id === this.drag.id);
+      if (d && this.drag.original) d.points = this.drag.original;
+      this.drag = null;
+      unfroze = true;
+    }
+    if (this.pending && SHAPES[this.pending.type]?.points === 'free') {
+      this.pending = null;
+      unfroze = true;
+    }
+    if (unfroze) {
+      try { this.freeze(false); } catch { /* chart gone */ }
+      this.requestUpdate();
+    }
+  }
+
+  onWindowEscape(e) {
+    if (e.key !== 'Escape') return;
+    if (e.target?.closest?.('input, textarea')) return;
+    if (!this.tool && !this.pending) return;
+    const inPath = this.pending && SHAPES[this.pending.type]?.points === 'multi';
+    if (inPath && this.pending.points.length > 2) {
+      this.endPath();
+      return;
+    }
+    this.setTool(null);
+    this.onToolDone?.();
   }
 
   setBars(bars) {
@@ -256,15 +304,17 @@ export class DrawingManager {
   }
 
   fromXY(x, y) {
+    if (!this.bars.length) return null;
     let logical = this.chart.timeScale().coordinateToLogical(x);
     let price = this.series.coordinateToPrice(y);
-    if (logical == null || price == null) return null;
-    if (this.magnet && this.bars.length) {
+    if (logical == null || price == null || !Number.isFinite(price)) return null;
+    if (this.magnet) {
       logical = Math.max(0, Math.min(this.bars.length - 1, Math.round(logical)));
       const bar = this.bars[logical];
       price = [bar.open, bar.high, bar.low, bar.close].reduce((best, v) => (Math.abs(v - price) < Math.abs(best - price) ? v : best));
     }
-    return { time: this.timeForLogical(logical), price };
+    const time = this.timeForLogical(logical);
+    return time == null ? null : { time, price };
   }
 
   /** What a shape gets to draw and hit-test with. */
@@ -376,11 +426,12 @@ export class DrawingManager {
   onPointerDown(e) {
     if (e.button !== 0) return;
     const { x, y } = this.localXY(e);
-    if (x > this.chart.timeScale().width()) return; // on the price scale
+    if (x > this.chart.timeScale().width() || y > this.mainPaneHeight()) return; // on price scale or lower pane
     if (this.tool) {
       const p = this.fromXY(x, y);
       if (!p) return;
       e.stopPropagation();
+      this.container.focus({ preventScroll: true });
       const shape = SHAPES[this.tool];
       if (shape.points === 'free') {
         this.pending = { id: newId(), type: this.tool, points: [p], style: {} };
@@ -414,8 +465,11 @@ export class DrawingManager {
     this.container.focus({ preventScroll: true });
     this.select(hit.d.id);
     if (!this.lockedAll && !styleOf(hit.d).locked) {
-      this.drag = { id: hit.d.id, handle: hit.handle, start: this.fromXY(x, y), original: hit.d.points.map((p) => ({ ...p })) };
-      this.freeze(true);
+      const start = this.fromXY(x, y);
+      if (start) {
+        this.drag = { id: hit.d.id, handle: hit.handle, start, startLogical: this.logicalForTime(start.time), original: hit.d.points.map((p) => ({ ...p })) };
+        this.freeze(true);
+      }
     }
     this.requestUpdate();
   }
@@ -423,7 +477,7 @@ export class DrawingManager {
   onPointerMove(e) {
     const { x, y } = this.localXY(e);
     if (this.pending && SHAPES[this.pending.type].points === 'free') {
-      const p = this.fromXY(x, y);
+      const p = this.fromXY(x, Math.min(y, this.mainPaneHeight()));
       const lastXY = this.toXY(this.pending.points.at(-1));
       if (p && (!lastXY || Math.hypot(lastXY.x - x, lastXY.y - y) > 2)) {
         this.pending.points.push(p);
@@ -433,7 +487,7 @@ export class DrawingManager {
       return;
     }
     if (this.pending && this.pending.points.length > 1) {
-      const p = this.fromXY(x, y);
+      const p = this.fromXY(x, Math.min(y, this.mainPaneHeight()));
       if (p) {
         this.pending.points[this.pending.points.length - 1] = p;
         this.requestUpdate();
@@ -442,16 +496,22 @@ export class DrawingManager {
     }
     if (!this.drag) return;
     e.stopPropagation();
-    const p = this.fromXY(x, y);
+    const p = this.fromXY(x, Math.min(y, this.mainPaneHeight()));
     if (!p || !this.drag.start) return;
     const d = this.drawings.find((x2) => x2.id === this.drag.id);
     if (!d) return;
     if (this.drag.handle >= 0) {
       d.points = d.points.map((q, i) => (i === this.drag.handle ? p : q));
     } else {
-      const dt = p.time - this.drag.start.time;
       const dp = p.price - this.drag.start.price;
-      d.points = this.drag.original.map((q) => ({ time: q.time + dt, price: q.price + dp }));
+      const curLogical = this.logicalForTime(p.time);
+      const dLogical = curLogical != null && this.drag.startLogical != null ? curLogical - this.drag.startLogical : null;
+      const dt = p.time - this.drag.start.time;
+      d.points = this.drag.original.map((q) => {
+        const ql = dLogical != null ? this.logicalForTime(q.time) : null;
+        const nextTime = ql != null ? this.timeForLogical(ql + dLogical) : q.time + dt;
+        return { time: nextTime ?? (q.time + dt), price: q.price + dp };
+      });
     }
     this.requestUpdate();
   }

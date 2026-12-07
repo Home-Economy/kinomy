@@ -47,7 +47,7 @@ export function useChartTrade({ familyId, symbol, portfolio, openOrders, reload,
     const setExits = (tp, sl) => send(() => withAuth((auth) => rpc('set_position_exits', {
       family_id: familyId, symbol, take_profit_price: tp, stop_loss_price: sl, ...auth,
     })));
-    const base = { onPlanDrag: (patch) => setPlan(symbol, patch) };
+    const base = { onPlanDrag: (patch) => setPlan(symbol, patch), onError: (err) => onError?.(err) };
     if (!interactive) return base;
     return {
       ...base,

@@ -52,23 +52,28 @@ function Group({ group, tool, onTool, open, onOpen }) {
           <svg viewBox="0 0 6 6" className="size-1.5 fill-current"><path d="M6 0v6H0z" /></svg>
         </button>
       )}
-      {rect && (
-        <div role="menu" aria-label={group.label} style={{ top: rect.top, left: rect.right + 8 }}
-          className="animate-pop fixed z-50 min-w-48 rounded-xl bg-surface-2 p-1 shadow-xl shadow-black/40 ring-1 ring-white/5">
-          <p className="px-2.5 pb-1 pt-1.5 text-[12px] font-semibold text-muted">{group.label}</p>
-          {group.tools.map((t) => {
-            const I = ICONS[t];
-            return (
-              <button key={t} type="button" role="menuitem" onClick={() => pick(t)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium ${t === tool ? 'bg-accent/20 text-ink' : 'text-ink/90 hover:bg-white/5'}`}>
-                <I className="size-4 text-muted" />
-                <span className="flex-1">{SHAPES[t].label}</span>
-                {SHORTCUTS[t] && <span className="text-[11px] text-muted">{SHORTCUTS[t]}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {rect && (() => {
+        const estH = group.tools.length * 34 + 44;
+        const top = Math.max(8, Math.min(rect.top, window.innerHeight - estH - 12));
+        const left = Math.max(8, Math.min(rect.right + 8, window.innerWidth - 208));
+        return (
+          <div role="group" aria-label={group.label} style={{ top, left }}
+            className="animate-pop fixed z-50 min-w-48 rounded-xl bg-surface-2 p-1 shadow-xl shadow-black/40 ring-1 ring-white/5">
+            <p className="px-2.5 pb-1 pt-1.5 text-[12px] font-semibold text-muted">{group.label}</p>
+            {group.tools.map((t) => {
+              const I = ICONS[t];
+              return (
+                <button key={t} type="button" onClick={() => pick(t)}
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium ${t === tool ? 'bg-accent/20 text-ink' : 'text-ink/90 hover:bg-white/5'}`}>
+                  <I className="size-4 text-muted" />
+                  <span className="flex-1">{SHAPES[t].label}</span>
+                  {SHORTCUTS[t] && <span className="text-[11px] text-muted">{SHORTCUTS[t]}</span>}
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -82,9 +87,17 @@ export default function DrawingToolbar({
     if (!open) return undefined;
     const close = (e) => { if (!box.current?.contains(e.target)) setOpen(null); };
     const esc = (e) => { if (e.key === 'Escape') setOpen(null); };
+    const dismiss = () => setOpen(null);
     window.addEventListener('pointerdown', close, true);
     window.addEventListener('keydown', esc);
-    return () => { window.removeEventListener('pointerdown', close, true); window.removeEventListener('keydown', esc); };
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('resize', dismiss);
+    return () => {
+      window.removeEventListener('pointerdown', close, true);
+      window.removeEventListener('keydown', esc);
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('resize', dismiss);
+    };
   }, [open]);
 
   return (

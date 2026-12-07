@@ -31,10 +31,7 @@ export default function DeskLayout({ familyId, panels, focused, onFocus, onPanel
       {panels.map((p, i) => (
         <div key={i} onPointerDownCapture={() => onFocus(i)}
           className={`relative min-h-0 rounded-tile ring-2 ${panels.length > 1 && focused === i ? 'ring-accent/70' : 'ring-transparent'}`}>
-          {panels.length > 1 && (
-            <span className="pointer-events-none absolute right-16 top-2 z-10 rounded bg-bg/70 px-1.5 text-[12px] font-semibold">{p.symbol}</span>
-          )}
-          <PanelChart tradeContext={tradeContext} familyId={familyId} symbol={p.symbol}
+          <PanelChart tradeContext={tradeContext} familyId={familyId} symbol={p.symbol} showSymbol
             range={p.range} onRangeChange={(range) => onPanelChange(i, { range })}
             indicators={p.indicators} onIndicatorsChange={(indicators) => onPanelChange(i, { indicators })} />
         </div>

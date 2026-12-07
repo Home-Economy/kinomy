@@ -1,6 +1,7 @@
 // /invest. Kids get the trading desk (or MobileInvest below lg); parents get
 // the leaderboard and each kid's portfolio and controls.
 import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import { Card, ErrorText, Modal, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
 import { useAction } from '../../lib/useAction.js';
@@ -56,14 +57,22 @@ function defaultLayout(watchlist, status) {
   return { count: 1, focused: 0, panels: symbols.map((symbol) => ({ symbol, range: '1D', indicators: DEFAULT_IND })) };
 }
 
-/** A saved layout, if it looks right. */
-function validLayout(l) {
+/** A saved layout, if it looks right (replacing stock symbols if stocks are off). */
+function validLayout(l, status, positions = []) {
   if (!l || ![1, 2, 4].includes(l.count) || !Array.isArray(l.panels) || l.panels.length !== 4) return null;
-  const panels = l.panels.map((p) => ({
-    symbol: typeof p?.symbol === 'string' && /^[A-Z0-9.-]{1,20}$/.test(p.symbol) ? p.symbol : null,
-    range: typeof p?.range === 'string' ? p.range : '1D',
-    indicators: Array.isArray(p?.indicators) ? p.indicators.filter((x) => typeof x === 'string').slice(0, 8) : DEFAULT_IND,
-  }));
+  const held = new Set(positions.map((p) => p.symbol));
+  const stocksOk = status?.stocks_enabled !== false;
+  const panels = l.panels.map((p, i) => {
+    let symbol = typeof p?.symbol === 'string' && /^[A-Z0-9.-]{1,20}$/.test(p.symbol) ? p.symbol : null;
+    if (symbol && !stocksOk && !symbol.includes('-') && !held.has(symbol)) {
+      symbol = CRYPTO_DEFAULTS[i % CRYPTO_DEFAULTS.length];
+    }
+    return {
+      symbol,
+      range: typeof p?.range === 'string' ? p.range : '1D',
+      indicators: Array.isArray(p?.indicators) ? p.indicators.filter((x) => typeof x === 'string').slice(0, 8) : DEFAULT_IND,
+    };
+  });
   if (panels.some((p) => !p.symbol)) return null;
   return { count: l.count, focused: Math.min(Math.max(Number(l.focused) || 0, 0), l.count - 1), panels };
 }
@@ -73,29 +82,42 @@ function KidInvest() {
   const data = useInvest();
   const desktop = useIsDesktop();
   const [layout, setLayout] = useState(null);
-  const loadedRef = useRef(false);
-  const saveTimer = useRef(null);
+  const loadedFamilyRef = useRef(null);
+  const dirtyRef = useRef(false);
   const { run, error: actionError } = useAction();
   const [cancelingId, setCancelingId] = useState(null);
   const [tradeError, setTradeError] = useState(null);
 
-  // The saved desk layout, once the watchlist and status are in.
-  const ready = Boolean(data.portfolio);
+  // The saved desk layout, once the watchlist and status are in (reloaded on family switch).
+  const ready = Boolean(data.portfolio && data.status);
   useEffect(() => {
-    if (!ready || loadedRef.current) return;
-    loadedRef.current = true;
+    if (!ready || loadedFamilyRef.current === familyId) return;
+    loadedFamilyRef.current = familyId;
+    dirtyRef.current = false;
+    let alive = true;
     rpc('desk_layout', {})
-      .then((r) => setLayout(validLayout(r.layout) ?? defaultLayout(data.watchlist, data.status)))
-      .catch(() => setLayout(defaultLayout(data.watchlist, data.status)));
-  }, [ready, data.watchlist, data.status]);
+      .then((r) => {
+        if (alive) setLayout(validLayout(r.layout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status));
+      })
+      .catch(() => {
+        if (alive) setLayout(defaultLayout(data.watchlist, data.status));
+      });
+    return () => { alive = false; };
+  }, [ready, familyId, data.watchlist, data.status, data.portfolio]);
 
-  const update = (fn) => setLayout((cur) => {
-    const next = fn(cur);
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => rpc('save_desk_layout', { layout: next }).catch(() => {}), 1000);
-    return next;
-  });
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  // Persist user layout changes outside the state updater (StrictMode-safe).
+  useEffect(() => {
+    if (!layout || !dirtyRef.current) return undefined;
+    const timer = setTimeout(() => {
+      rpc('save_desk_layout', { layout }).catch(() => {});
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [layout]);
+
+  const update = (fn) => {
+    dirtyRef.current = true;
+    setLayout((cur) => (cur ? fn(cur) : cur));
+  };
 
   const focusedSymbol = layout?.panels[layout.focused]?.symbol;
   const setSymbol = (symbol) => update((l) => ({
@@ -121,19 +143,37 @@ function KidInvest() {
   }
 
   if (!desktop) {
+    const focusedPanel = layout.panels[layout.focused];
     return (
       <>
         <ErrorText error={actionError} />
         <MobileInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol}
+          panel={focusedPanel}
+          onPanelChange={(changes) => update((l) => ({
+            ...l, panels: l.panels.map((p, j) => (j === l.focused ? { ...p, ...changes } : p)),
+          }))}
           onCancel={cancel} cancelingId={cancelingId} />
       </>
     );
   }
 
+  const bannerError = actionError ?? tradeError;
+
   return (
     <div className="flex flex-col gap-3">
       <PortfolioHeader familyId={familyId} portfolio={data.portfolio} status={data.status} />
-      <div className="grid h-[calc(100dvh-170px)] min-h-[520px] grid-cols-[240px_minmax(0,1fr)_320px] gap-3">
+      {bannerError && (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-loss/12 px-3.5 py-2.5 ring-1 ring-loss/30">
+          <ErrorText error={bannerError} />
+          {tradeError && !actionError && (
+            <button type="button" aria-label="Dismiss error" onClick={() => setTradeError(null)}
+              className="grid size-6 shrink-0 place-items-center rounded-full text-loss/80 hover:bg-loss/15 hover:text-loss">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+      <div className="grid h-[calc(100dvh-180px)] min-h-[540px] max-h-[860px] grid-cols-[196px_minmax(0,1fr)_292px] gap-3 xl:grid-cols-[220px_minmax(0,1fr)_308px] 2xl:grid-cols-[240px_minmax(0,1fr)_320px]">
         <div className="flex min-h-0 flex-col rounded-tile bg-surface p-3">
           <p className="section-label mb-2">Watchlist</p>
           <Watchlist familyId={familyId} items={data.watchlist} onChange={data.setWatchlist}
@@ -154,10 +194,10 @@ function KidInvest() {
           </div>
         </div>
         <div className="min-h-0 overflow-y-auto rounded-tile bg-surface p-4">
-          <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio} onPlaced={() => { setTradeError(null); data.reload(); }} />
+          <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio}
+            refreshKey={data.reloadKey} onPlaced={() => { setTradeError(null); data.reload(); }} />
         </div>
       </div>
-      <ErrorText error={actionError ?? tradeError} />
       <BottomTabs familyId={familyId} data={data} onSymbol={setSymbol} onCancel={cancel} cancelingId={cancelingId} />
     </div>
   );
@@ -178,19 +218,19 @@ function BottomTabs({ familyId, data, onSymbol, onCancel, cancelingId }) {
         ))}
       </div>
       {tab === 'positions' && <PositionsTable familyId={familyId} positions={data.portfolio.positions} onSelect={onSymbol} />}
-      {tab === 'orders' && <OrdersTable orders={data.openOrders} onCancel={onCancel} cancelingId={cancelingId} />}
-      {tab === 'history' && <History />}
+      {tab === 'orders' && <OrdersTable orders={data.openOrders} onCancel={onCancel} cancelingId={cancelingId} onSelect={onSymbol} />}
+      {tab === 'history' && <History onSymbol={onSymbol} />}
       {tab === 'leaderboard' && <Leaderboard />}
     </div>
   );
 }
 
-function History() {
+function History({ onSymbol }) {
   const { items, hasMore, more } = useOrderHistory();
   if (!items) return <div className="grid place-items-center py-6"><Spinner /></div>;
   return (
     <>
-      <OrdersTable orders={items} />
+      <OrdersTable orders={items} onSelect={onSymbol} />
       {hasMore && (
         <button type="button" onClick={more} className="mt-2 w-full py-2 text-[14px] font-semibold text-accent-text">Load more</button>
       )}

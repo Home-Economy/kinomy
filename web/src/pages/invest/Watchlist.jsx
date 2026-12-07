@@ -10,36 +10,42 @@ import SymbolSearch from './SymbolSearch.jsx';
 export default function Watchlist({ familyId, items, onChange, selected, onSelect }) {
   const live = usePrices(familyId, items.map((i) => i.symbol));
   const [dragging, setDragging] = useState(null);
+  const [dragOver, setDragOver] = useState(null);
   const [error, setError] = useState(null);
 
-  const save = async (symbols) => {
+  const save = async (symbols, prevItems) => {
     setError(null);
     try {
       const r = await rpc('set_watchlist', { family_id: familyId, symbols });
       onChange(r.items);
     } catch (err) {
+      if (prevItems) onChange(prevItems);
       setError(err);
     }
   };
   const add = (symbol, row) => {
     onSelect(symbol);
     if (items.some((i) => i.symbol === symbol)) return;
+    const prev = items;
     onChange([...items, row]);
-    save([...items.map((i) => i.symbol), symbol]);
+    save([...items.map((i) => i.symbol), symbol], prev);
   };
   const remove = (symbol) => {
+    const prev = items;
     const next = items.filter((i) => i.symbol !== symbol);
     onChange(next);
-    save(next.map((i) => i.symbol));
+    save(next.map((i) => i.symbol), prev);
   };
   const drop = (target) => {
+    setDragOver(null);
     if (dragging == null || dragging === target) return;
+    const prev = items;
     const next = items.slice();
     const [moved] = next.splice(dragging, 1);
     next.splice(target, 0, moved);
     setDragging(null);
     onChange(next);
-    save(next.map((i) => i.symbol));
+    save(next.map((i) => i.symbol), prev);
   };
 
   return (
@@ -53,9 +59,12 @@ export default function Watchlist({ familyId, items, onChange, selected, onSelec
           const price = q?.price ?? it.price;
           const pct = changePct(price, q?.prevClose ?? it.prev_close);
           return (
-            <li key={it.symbol} draggable onDragStart={() => setDragging(i)} onDragEnd={() => setDragging(null)}
-              onDragOver={(e) => e.preventDefault()} onDrop={() => drop(i)}
-              className={`group flex items-center gap-1 rounded-lg pr-1 ${selected === it.symbol ? 'bg-surface-2' : 'hover:bg-surface-2/60'} ${dragging === i ? 'opacity-50' : ''}`}>
+            <li key={it.symbol} draggable
+              onDragStart={() => setDragging(i)}
+              onDragEnd={() => { setDragging(null); setDragOver(null); }}
+              onDragOver={(e) => { e.preventDefault(); if (dragOver !== i) setDragOver(i); }}
+              onDrop={() => drop(i)}
+              className={`group flex items-center gap-1 rounded-lg pr-1 transition ${selected === it.symbol ? 'bg-surface-2' : 'hover:bg-surface-2/60'} ${dragging === i ? 'opacity-50' : ''} ${dragOver === i && dragging !== i ? 'ring-1 ring-accent-text' : ''}`}>
               <GripVertical className="size-4 shrink-0 cursor-grab text-muted/50" aria-hidden="true" />
               <button type="button" onClick={() => onSelect(it.symbol)} className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left">
                 <span className="min-w-0 flex-1">
@@ -68,7 +77,7 @@ export default function Watchlist({ familyId, items, onChange, selected, onSelec
                 </span>
               </button>
               <button type="button" aria-label={`Remove ${it.symbol}`} onClick={() => remove(it.symbol)}
-                className="grid size-6 place-items-center rounded text-muted opacity-0 hover:text-ink group-hover:opacity-100 focus:opacity-100">
+                className="grid size-6 place-items-center rounded text-muted opacity-100 hover:text-ink focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
                 <X className="size-3.5" />
               </button>
             </li>

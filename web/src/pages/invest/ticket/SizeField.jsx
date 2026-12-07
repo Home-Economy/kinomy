@@ -1,10 +1,10 @@
 // How much to trade: dollars or shares, or a share of what's available
 // (25 / 50 / 75 % or Max), which the server sizes when the order goes in.
 import { formatMoney, sanitizeAmount } from '../../../lib/money.js';
-import { formatQty, sanitizeDecimal } from '../../../lib/market.js';
+import { decimalText, formatQty, sanitizeDecimal } from '../../../lib/market.js';
 import { PCTS } from './useTicket.js';
 
-const shown = (n, whole) => (n == null ? '' : whole ? String(Math.floor(n)) : String(Number(n.toFixed(8))));
+const shown = (n, whole) => (n == null ? '' : whole ? String(Math.floor(n)) : decimalText(n, 8));
 
 export default function SizeField({ t }) {
   const shares = t.unit === 'shares';
@@ -54,6 +54,7 @@ export default function SizeField({ t }) {
         })}
       </div>
       {t.wholeOnly && shares && <p className="mt-1.5 text-[12px] text-muted">Whole {unitName} only.</p>}
+      {t.sizeHint && <p className="mt-1.5 text-[12px] text-caramel">{t.sizeHint}</p>}
     </div>
   );
 }
