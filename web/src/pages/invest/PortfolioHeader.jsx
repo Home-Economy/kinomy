@@ -1,4 +1,5 @@
 // The kid's investing summary across the top of the desk, valued at live prices.
+import RollingNumber from '../../components/RollingNumber.jsx';
 import { Clock, TriangleAlert } from 'lucide-react';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import { tone, usePrices } from '../../lib/market.js';
@@ -20,9 +21,9 @@ export default function PortfolioHeader({ familyId, portfolio, status, compact =
     <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-tile bg-surface px-5 py-4'}`}>
       <div>
         <p className="section-label">Investing</p>
-        <p className="display text-[34px] tabular-nums">{formatMoney(value)}</p>
+        <p className="display text-[34px] tabular-nums"><RollingNumber value={value} format={formatMoney} pulse /></p>
       </div>
-      <Stat label="Today" value={signedMoney(day)} className={tone(day)} />
+      <Stat label="Today" value={<RollingNumber value={day} format={signedMoney} />} className={tone(day)} />
       <Stat label="Buying power" value={formatMoney(portfolio.buying_power_cents)} />
       {!compact && <Stat label="Limit" value={`${formatMoney(portfolio.invested_cents)} of ${formatMoney(portfolio.cap_cents)}`} />}
       <div className="ml-auto flex flex-wrap items-center gap-2">

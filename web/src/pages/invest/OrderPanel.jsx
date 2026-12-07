@@ -1,6 +1,7 @@
 // Order entry for one symbol: side, size (dollars or shares), type and price,
 // an estimate, then Review -> PIN -> place_order. The idempotency key belongs
 // to the reviewed order, so a retry of the same review can't place it twice.
+import RollingNumber from '../../components/RollingNumber.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { CircleCheck, Clock } from 'lucide-react';
 import { AmountInput, Button, ErrorText, Field, Segmented, Spinner } from '../../components/ui.jsx';
@@ -139,7 +140,7 @@ export default function OrderPanel({ familyId, symbol, portfolio, onPlaced }) {
       <div>
         <p className="text-[20px] font-bold">{symbol}</p>
         <p className="truncate text-[13px] text-muted">{inst.name}</p>
-        <p className="mt-1 text-[24px] font-semibold tabular-nums">{formatPrice(lastPrice)}</p>
+        <p className="mt-1 text-[24px] font-semibold tabular-nums"><RollingNumber value={Number(lastPrice)} format={formatPrice} pulse /></p>
         {pos && (
           <p className="text-[13px] text-muted">
             {pos.side === 'short' ? 'Short' : 'You own'} {formatQty(ownedQty)} · {formatMoney(pos.value_cents)}

@@ -1,6 +1,7 @@
 // Simple mode: one big balance, one clean chart, Buy and Sell, and lists of
 // what you own and what you watch. Market orders in dollars only; limit and
 // stop orders, shorts and multi-chart layouts live in Advanced.
+import RollingNumber from '../../components/RollingNumber.jsx';
 import { useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react';
 import { Button, Card } from '../../components/ui.jsx';
@@ -46,10 +47,10 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol }) {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="section-label">Your investments</p>
-          <p className="display mt-1 text-[48px] tabular-nums sm:text-[56px]">{formatMoney(value)}</p>
+          <p className="display mt-1 text-[48px] tabular-nums sm:text-[56px]"><RollingNumber value={value} format={formatMoney} pulse /></p>
           <p className={`mt-1 flex items-center gap-1 text-[16px] font-semibold tabular-nums ${tone(day)}`}>
             {day >= 0 ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
-            {signedMoney(day)}{dayPct != null && ` (${formatPct(dayPct)})`}
+            <RollingNumber value={day} format={signedMoney} />{dayPct != null && <>&nbsp;(<RollingNumber value={dayPct} format={formatPct} />)</>}
             <span className="font-medium text-muted"> today</span>
           </p>
         </div>
@@ -61,7 +62,7 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol }) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-[15px] text-muted">{meta?.name ?? symbol}</p>
-              <p className="display text-[36px] tabular-nums">{formatPrice(shownPrice)}</p>
+              <p className="display text-[36px] tabular-nums"><RollingNumber value={Number(shownPrice)} format={formatPrice} pulse={!hover} /></p>
               {spanPct != null && (
                 <p className={`text-[15px] font-semibold tabular-nums ${tone(spanPct)}`}>
                   {formatPct(spanPct)} <span className="font-medium text-muted">{hover ? '' : RANGE_TEXT[span.range]}</span>
@@ -101,7 +102,7 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol }) {
               const lv = liveValue(p, q?.price);
               return (
                 <AssetRow key={p.symbol} symbol={p.symbol} name={p.name} selected={p.symbol === symbol} onClick={() => onSymbol(p.symbol)}
-                  top={formatMoney(lv.value)} bottom={signedMoney(lv.gain)} bottomTone={tone(lv.gain)} />
+                  top={<RollingNumber value={lv.value} format={formatMoney} pulse />} bottom={<RollingNumber value={lv.gain} format={signedMoney} />} bottomTone={tone(lv.gain)} />
               );
             })}
           </Card>
@@ -114,7 +115,7 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol }) {
                 const pct = changePct(px, q?.prevClose ?? w.prev_close);
                 return (
                   <AssetRow key={w.symbol} symbol={w.symbol} name={w.name} selected={w.symbol === symbol} onClick={() => onSymbol(w.symbol)}
-                    top={formatPrice(px)} bottom={formatPct(pct)} bottomTone={tone(pct)} />
+                    top={<RollingNumber value={Number(px)} format={formatPrice} pulse />} bottom={formatPct(pct)} bottomTone={tone(pct)} />
                 );
               })}
             </Card>

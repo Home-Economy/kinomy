@@ -1,5 +1,6 @@
 // The kid's watchlist with live prices: click to chart, drag to reorder,
 // add from search, remove with ×. Saved with set_watchlist.
+import RollingNumber from '../../components/RollingNumber.jsx';
 import { useState } from 'react';
 import { GripVertical, X } from 'lucide-react';
 import { rpc } from '../../lib/api.js';
@@ -63,7 +64,7 @@ export default function Watchlist({ familyId, items, onChange, selected, onSelec
                   <span className="block truncate text-[12px] text-muted">{it.name}</span>
                 </span>
                 <span className="text-right text-[13px] tabular-nums">
-                  {formatPrice(price)}
+                  <RollingNumber value={Number(price)} format={formatPrice} pulse />
                   <span className={`block text-[11px] ${tone(pct)}`}>{formatPct(pct)}</span>
                 </span>
               </button>
