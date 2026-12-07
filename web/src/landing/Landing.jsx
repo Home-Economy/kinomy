@@ -280,7 +280,7 @@ const BENTO = [
     surface: 'bg-[#161a26]',
     src: '/screens/bento-savings.webp',
     width: 780,
-    heightPx: 1026,
+    heightPx: 1162,
     label: 'The Savings sheet showing $5.00 earning 4.00% a year and moving $5.00 from cash to savings.',
   },
   {
