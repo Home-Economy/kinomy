@@ -1,4 +1,4 @@
--- 0029 Trading: realized profit on closing orders.
+-- 0034 Trading: realized profit on closing orders.
 --
 -- A filled sell or cover now records what the deal made: pnl_cents (proceeds
 -- minus the cost basis that left, or entry value minus the cost to buy back)
@@ -67,6 +67,7 @@ BEGIN
   RETURN internal.close_short(pos, o.quantity, p, 'short_cover', o.id) || jsonb_build_object('basis_cents', v_entry);
 END $$;
 
+-- Same as 0030, plus the deal's profit.
 CREATE OR REPLACE FUNCTION internal.try_fill(p_order_id uuid) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -76,6 +77,7 @@ DECLARE
   fp record;
   r jsonb;
   v_text text;
+  v_id uuid;
 BEGIN
   SELECT * INTO o FROM orders WHERE id = p_order_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -88,6 +90,11 @@ BEGIN
   IF NOT FOUND THEN
     RETURN 'waiting';
   END IF;
+  -- Lock order: this order, then the member's exits on it, then the position.
+  PERFORM 1 FROM orders
+  WHERE membership_id = o.membership_id AND instrument_id = o.instrument_id
+    AND exit_role IS NOT NULL AND status = 'open'
+  ORDER BY id FOR UPDATE;
   SELECT * INTO i FROM instruments WHERE id = o.instrument_id;
   SELECT * INTO kid FROM memberships WHERE id = o.membership_id;
 
@@ -113,8 +120,21 @@ BEGIN
   RETURNING * INTO o;
   PERFORM internal.orders_signal(o, 'filled');
 
+  IF o.exit_role IS NOT NULL THEN
+    FOR v_id IN
+      SELECT id FROM orders WHERE oco_group = o.oco_group AND id <> o.id AND status = 'open' ORDER BY id
+    LOOP
+      PERFORM internal.close_order(v_id, 'canceled', 'oco');
+    END LOOP;
+  END IF;
+  IF o.entry_take_profit IS NOT NULL OR o.entry_stop_loss IS NOT NULL THEN
+    PERFORM internal.set_exits(o.membership_id, o.instrument_id, o.entry_take_profit, o.entry_stop_loss);
+  END IF;
+  PERFORM internal.sync_exits(o.membership_id, o.instrument_id);
+
   v_text := r ->> 'text';
-  PERFORM internal.notify(o.family_id, o.membership_id, 'order_filled', 'Order filled',
+  PERFORM internal.notify(o.family_id, o.membership_id, 'order_filled',
+    CASE o.exit_role WHEN 'take_profit' THEN 'Auto-sell hit' WHEN 'stop_loss' THEN 'Loss limit hit' ELSE 'Order filled' END,
     upper(left(v_text, 1)) || substr(v_text, 2),
     jsonb_build_object('order_id', o.id, 'transaction_id', o.transaction_id));
   PERFORM internal.notify_parents(o.family_id, 'kid_order_filled', 'Trade',
@@ -123,6 +143,7 @@ BEGIN
   RETURN 'filled';
 END $$;
 
+-- Same as 0031, plus the deal's profit.
 CREATE OR REPLACE FUNCTION internal.order_json(o public.orders) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object(
@@ -135,6 +156,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'placed_at', o.placed_at, 'expires_at', o.expires_at, 'filled_at', o.filled_at,
     'fill_price', internal.dec(o.fill_price), 'fill_quantity', internal.dec(o.fill_quantity),
     'fill_cents', o.fill_cents, 'transaction_id', o.transaction_id, 'cancel_reason', o.cancel_reason,
+    'exit_role', o.exit_role, 'oco_group', o.oco_group,
+    'take_profit_price', internal.dec(o.entry_take_profit), 'stop_loss_price', internal.dec(o.entry_stop_loss),
     'pnl_cents', o.pnl_cents, 'pnl_basis_cents', o.pnl_basis_cents)
   FROM instruments i WHERE i.id = o.instrument_id
 $$;

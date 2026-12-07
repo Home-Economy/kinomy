@@ -1,21 +1,22 @@
 // The Simple-mode Buy / Sell sheet: type an amount on a big keypad (or pick
-// a quick amount), confirm with the PIN, done. Always a market order; stocks
-// that only trade whole shares get a share stepper instead of dollars.
+// a quick amount), confirm (the PIN unlocks trading for 15 minutes), done.
+// Always a market order; stocks that only trade whole shares get a share
+// stepper instead of dollars.
 import { useEffect, useMemo, useState } from 'react';
 import { CircleCheck, Clock, Delete, Minus, Plus } from 'lucide-react';
 import { Button, ErrorText, Modal, Spinner } from '../../components/ui.jsx';
-import { usePin } from '../../components/PinProvider.jsx';
 import { newIdempotencyKey, rpc } from '../../lib/api.js';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import { formatPrice, formatQty, seedQuote, usePrice } from '../../lib/market.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
+import { useTradeAuth } from './TradeAuth.jsx';
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'del'];
 const QUICK = [500, 1000, 2500];
 
 export default function SimpleTrade({ familyId, symbol, side, portfolio, onClose, onPlaced }) {
   const { version } = useFamily();
-  const askPin = usePin();
+  const { withAuth } = useTradeAuth();
   const live = usePrice(familyId, symbol);
   const [inst, setInst] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -84,8 +85,7 @@ export default function SimpleTrade({ familyId, symbol, side, portfolio, onClose
     setError(null);
     setBusy(true);
     try {
-      const r = await askPin((pin) => rpc('place_order', { ...form, pin, idempotency_key: idempotencyKey }),
-        { title: 'Confirm', subtitle: `${side === 'buy' ? 'Buy' : 'Sell'} ${symbol}` });
+      const r = await withAuth((auth) => rpc('place_order', { ...form, ...auth, idempotency_key: idempotencyKey }));
       if (r) {
         setPlaced(r.order);
         onPlaced?.(r.order);

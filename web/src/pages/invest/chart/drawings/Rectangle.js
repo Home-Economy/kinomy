@@ -5,13 +5,13 @@ export const Rectangle = {
   type: 'rect',
   label: 'Rectangle',
   points: 2,
-  draw(ctx, [a, b], { color }) {
+  draw(ctx, [a, b], { color, style }) {
     const x = Math.min(a.x, b.x);
     const y = Math.min(a.y, b.y);
     const w = Math.abs(b.x - a.x);
     const h = Math.abs(b.y - a.y);
     ctx.save();
-    ctx.globalAlpha = 0.12;
+    ctx.globalAlpha = style?.fill ?? 0.12;
     ctx.fillStyle = color;
     ctx.fillRect(x, y, w, h);
     ctx.restore();

@@ -19,7 +19,7 @@ export function liveValue(p, price) {
 
 export function orderSize(o) {
   if (o.amount_cents != null) return formatMoney(o.amount_cents);
-  return `${formatQty(o.quantity)} sh`;
+  return o.kind === 'crypto' ? formatQty(o.quantity) : `${formatQty(o.quantity)} sh`;
 }
 
 export function orderPriceText(o) {

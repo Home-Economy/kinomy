@@ -74,7 +74,7 @@ struct LabeledField: View {
   }
 }
 
-/// Dollar amount text field (for settings forms, not the big keypad).
+/// Dollar amount text field with cents-shifting entry (type 5 → 0.05 → 0.52 → 5.25).
 struct MoneyField: View {
   let label: String
   @Binding var cents: Int
@@ -84,22 +84,31 @@ struct MoneyField: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Theme.Spacing.s) {
       Text(label).sectionLabel()
-      HStack(spacing: 2) {
-        Text("$").font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.muted)
+      HStack(spacing: 4) {
+        Text("$").font(Theme.body(17, weight: .semibold)).foregroundStyle(cents > 0 ? Theme.text : Theme.muted)
         TextField("", text: $text, prompt: Text("0.00").foregroundStyle(Theme.muted))
-          .keyboardType(.decimalPad)
+          .keyboardType(.numberPad)
+          .monospacedDigit()
           .onChange(of: text) { _, new in
-            var cleaned = new.filter { $0.isNumber || $0 == "." }
-            if let dot = cleaned.firstIndex(of: ".") {
-              let after = cleaned[cleaned.index(after: dot)...].replacingOccurrences(of: ".", with: "")
-              cleaned = String(cleaned[...dot]) + String(after.prefix(2))
+            let digits = new.filter(\.isNumber)
+            let raw = Int(digits) ?? 0
+            let clamped = min(raw, Money.maxCents)
+            let formatted = clamped == 0 ? "" : String(format: "%d.%02d", clamped / 100, clamped % 100)
+            if formatted != new { text = formatted }
+            if cents != clamped {
+              cents = clamped
+              Haptics.tap()
             }
-            if cleaned != new { text = cleaned }
-            cents = Money.cents(fromKeypad: cleaned)
           }
       }
       .kinomyField()
     }
-    .onAppear { if cents > 0 { text = String(format: "%d.%02d", cents / 100, cents % 100) } }
+    .onAppear {
+      if cents > 0 { text = String(format: "%d.%02d", cents / 100, cents % 100) }
+    }
+    .onChange(of: cents) { _, new in
+      let formatted = new == 0 ? "" : String(format: "%d.%02d", new / 100, new % 100)
+      if text != formatted { text = formatted }
+    }
   }
 }

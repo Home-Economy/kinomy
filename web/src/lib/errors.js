@@ -68,6 +68,9 @@ const MESSAGES = {
   invalid_order: 'Check the order details.',
   instrument_not_found: "Couldn't find that stock or coin.",
   kid_only: 'Only kids can trade.',
+  invalid_exit: 'Auto-sell has to be above the price and the loss limit below it (the other way round for a short).',
+  order_not_modifiable: "That order can't be changed.",
+  unlock_expired: 'Your trading unlock ran out. Enter your PIN again.',
   market_data_unavailable: "Charts aren't available right now.",
 };
 

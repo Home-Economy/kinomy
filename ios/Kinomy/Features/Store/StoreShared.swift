@@ -88,7 +88,7 @@ struct ItemTile: View {
         }
       }
     }
-    .buttonStyle(.plain)
+    .buttonStyle(CardPressStyle())
     .disabled(item.soldOut)
     .opacity(item.soldOut ? 0.45 : 1)
     .accessibilityLabel("\(item.name), \(Money.format(item.priceCents))")
@@ -155,21 +155,42 @@ struct StoreReceipt: View {
   let sale: StoreSale
   var title = "Paid"
   var note: String?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var shownAmount = 0
+  @State private var appeared = false
 
   var body: some View {
     VStack(spacing: Theme.Spacing.m) {
-      Image(systemName: "checkmark").font(.system(size: 38, weight: .bold)).foregroundStyle(Theme.gain)
-        .frame(width: 84, height: 84).background(Theme.gain.opacity(0.15), in: Circle())
-        .symbolEffect(.bounce, value: sale.saleId)
+      ZStack {
+        CelebrationBurst(primaryColor: Theme.gain)
+          .frame(width: 240, height: 240)
+        PulseRings(color: Theme.gain, size: 84)
+        Image(systemName: "checkmark").font(.system(size: 38, weight: .bold)).foregroundStyle(Theme.gain)
+          .frame(width: 84, height: 84).background(Theme.gain.opacity(0.15), in: Circle())
+          .scaleEffect(appeared ? 1 : 0.4)
+          .opacity(appeared ? 1 : 0)
+          .symbolEffect(.bounce, value: sale.saleId)
+      }
+      .frame(height: 120)
       Text(title).sectionLabel()
-      BalanceText(cents: sale.totalCents, size: 48)
+      BalanceText(cents: shownAmount, size: 48)
       Text(sale.title).font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
       if let note {
         Text(note).font(Theme.body(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
       }
     }
     .frame(maxWidth: .infinity)
-    .onAppear { Haptics.success() }
+    .task(id: sale.saleId) {
+      Haptics.success()
+      if reduceMotion {
+        appeared = true
+        shownAmount = sale.totalCents
+        return
+      }
+      withAnimation(KinomyMotion.bouncy) { appeared = true }
+      try? await Task.sleep(for: .milliseconds(80))
+      withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { shownAmount = sale.totalCents }
+    }
   }
 }
 

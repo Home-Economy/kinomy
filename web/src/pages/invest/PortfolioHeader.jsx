@@ -12,9 +12,12 @@ export default function PortfolioHeader({ familyId, portfolio, status, compact =
   for (const p of portfolio.positions) {
     const q = live[p.symbol];
     value += liveValue(p, q?.price).value;
-    const prev = Number(q?.prevClose ?? p.prev_close);
-    const px = Number(q?.price ?? p.price);
-    day += Number.isFinite(prev) && Number.isFinite(px) ? Math.round((px - prev) * Number(p.quantity) * 100) : p.day_change_cents;
+    // No previous close yet (a coin's first day) is no change, not a move from 0.
+    const prevRaw = q?.prevClose ?? p.prev_close;
+    const pxRaw = q?.price ?? p.price;
+    const prev = prevRaw == null ? NaN : Number(prevRaw);
+    const px = pxRaw == null ? NaN : Number(pxRaw);
+    day += prev > 0 && Number.isFinite(px) ? Math.round((px - prev) * Number(p.quantity) * 100) : p.day_change_cents;
   }
   const delayed = status && (status.stock_feed_stale || status.crypto_feed_stale);
   return (

@@ -31,3 +31,30 @@ export function label(ctx, text, x, y, color) {
 }
 
 export const fmt = (p) => (Math.abs(p) >= 1 ? p.toFixed(2) : p.toPrecision(4));
+
+/** Where a time falls on the bar index axis (fractional; interpolated between and beyond bars). */
+export function logicalForTime(b, time) {
+  if (!b.length) return null;
+  if (b.length === 1) return 0;
+  if (time <= b[0].time) return (time - b[0].time) / (b[1].time - b[0].time || 1);
+  const last = b.length - 1;
+  if (time >= b[last].time) return last + (time - b[last].time) / (b[last].time - b[last - 1].time || 1);
+  let lo = 0;
+  let hi = last;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (b[mid].time <= time) lo = mid; else hi = mid;
+  }
+  return lo + (time - b[lo].time) / (b[lo + 1].time - b[lo].time || 1);
+}
+
+/** The time at a (fractional) bar index. */
+export function timeForLogical(b, logical) {
+  if (!b.length) return null;
+  if (b.length === 1) return b[0].time;
+  const last = b.length - 1;
+  if (logical <= 0) return Math.round(b[0].time + logical * (b[1].time - b[0].time));
+  if (logical >= last) return Math.round(b[last].time + (logical - last) * (b[last].time - b[last - 1].time));
+  const i = Math.floor(logical);
+  return Math.round(b[i].time + (logical - i) * (b[i + 1].time - b[i].time));
+}

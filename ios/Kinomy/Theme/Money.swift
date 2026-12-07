@@ -33,6 +33,29 @@ enum Money {
     while fraction.count < 2 { fraction += "0" }
     return dollars * 100 + (Int(fraction) ?? 0)
   }
+
+  /// Max allowed cents for cents-shifting money entry ($9,999,999.99).
+  static let maxCents = 999_999_999
+
+  /// Card-terminal / Cash App cents shifting: 0 -> 5 -> 52 -> 525 ($0.00 -> $0.05 -> $0.52 -> $5.25).
+  /// Returns nil when appending would exceed `max`.
+  static func appendDigit(_ cents: Int, _ digit: Int, max: Int = maxCents) -> Int? {
+    guard digit >= 0, digit <= 9 else { return cents }
+    let next = cents * 10 + digit
+    return next <= max ? next : nil
+  }
+
+  /// Shifts two decimal places left (tapping "00"). Returns nil if capped.
+  static func appendDoubleZero(_ cents: Int, max: Int = maxCents) -> Int? {
+    guard cents > 0 else { return 0 }
+    let next = cents * 100
+    return next <= max ? next : nil
+  }
+
+  /// Shifts one place right on backspace.
+  static func dropDigit(_ cents: Int) -> Int {
+    cents / 10
+  }
 }
 
 /// A big balance that rolls digits smoothly when it changes.
@@ -57,5 +80,7 @@ enum Haptics {
   static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
   static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
   static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+  static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+  static func confirm() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
   static func received() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
 }

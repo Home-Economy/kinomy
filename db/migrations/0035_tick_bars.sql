@@ -1,4 +1,4 @@
--- 0030 Charts: second-level candles from recorded trades.
+-- 0035 Charts: second-level candles from recorded trades.
 --
 -- The vendors' candle APIs start at one minute, so 5 s and 15 s charts are
 -- built from public.ticks (kept two days, only for streamed symbols).

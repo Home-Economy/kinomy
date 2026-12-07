@@ -27,7 +27,8 @@ struct OrderTicketView: View {
   private var isCrypto: Bool { instrument.kind == .crypto }
   private var dollarsAllowed: Bool { (side == .buy || side == .sell) && instrument.fractionable }
   private var effMode: SizeMode { dollarsAllowed ? mode : .shares }
-  private var wholeOnly: Bool { side == .short || side == .cover || !instrument.fractionable }
+  // Stock shorts are whole shares; coins short and cover in fractions like buys.
+  private var wholeOnly: Bool { (!isCrypto && (side == .short || side == .cover)) || !instrument.fractionable }
   private var unit: String { isCrypto ? "coins" : "shares" }
 
   private var cents: Int { Money.cents(fromKeypad: amountText) }
