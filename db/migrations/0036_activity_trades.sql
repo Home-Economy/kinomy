@@ -1,4 +1,4 @@
--- 0031 Activity: trades read as moves between the kid's own accounts.
+-- 0036 Activity: trades read as moves between the kid's own accounts.
 --
 -- A trade posts Cash <-> Investing, and on a sell or cover the treasury takes
 -- or pays the difference (the profit or loss). 0007 derived direction from the

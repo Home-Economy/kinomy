@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
-import { CircleCheck } from 'lucide-react';
-import { AmountInput, Avatar, Button, ErrorText, Field, Modal } from '../../components/ui.jsx';
+import { Avatar, ErrorText, Field, Modal } from '../../components/ui.jsx';
+import { CentsDisplayInput, PaymentCelebration, SlideToPay } from '../../components/Motion.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import { newIdempotencyKey, rpc } from '../../lib/api.js';
-import { formatMoney, parseCents } from '../../lib/money.js';
+import { formatMoney } from '../../lib/money.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 
 const EMOJI = ['🍕', '🎮', '🎬', '🧋', '🎁', '🙏', '💸', '⚽️'];
 
 const COPY = {
-  pay: { title: 'Pay', verb: 'Pay', done: 'Sent' },
-  send: { title: 'Send money', verb: 'Send', done: 'Sent' },
-  request: { title: 'Request', verb: 'Request', done: 'Requested' },
-  charge: { title: 'Charge a kid', verb: 'Charge', done: 'Charged' },
+  pay: { title: 'Pay', verb: 'Pay', busy: 'Sending…', done: 'Sent', tone: 'accent', icon: 'arrow' },
+  send: { title: 'Send money', verb: 'Send', busy: 'Sending…', done: 'Sent', tone: 'accent', icon: 'arrow' },
+  request: { title: 'Request', verb: 'Request', busy: 'Requesting…', done: 'Requested', tone: 'accent', icon: 'send' },
+  charge: { title: 'Charge a kid', verb: 'Charge', busy: 'Charging…', done: 'Charged', tone: 'caramel', icon: 'zap' },
 };
 
 /**
@@ -35,22 +35,21 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
   }), [home.members, me, mode]);
 
   const [to, setTo] = useState(initialTo ?? (people.length === 1 ? people[0].membership_id : null));
-  const [amount, setAmount] = useState('');
+  const [cents, setCents] = useState(0);
   const [memo, setMemo] = useState('');
   const [receipt, setReceipt] = useState(null);
   const { run, busy, error } = useAction();
 
-  const cents = parseCents(amount);
   const target = people.find((p) => p.membership_id === to);
   const key = useMemo(() => newIdempotencyKey(), [to, cents, memo]); // eslint-disable-line react-hooks/exhaustive-deps
   const overBalance = mode === 'pay' && me.role === 'kid' && cents > (home.balances.cash_cents ?? 0);
-  const ready = target && cents > 0 && !overBalance;
+  const ready = Boolean(target && cents > 0 && !overBalance);
 
-  function submit(e) {
-    e.preventDefault();
+  function execute() {
     if (!ready) return;
-    run(async () => {
-      const base = { family_id: familyId, amount_cents: cents, memo: memo.trim() || null, idempotency_key: key };
+    return run(async () => {
+      const note = memo.trim() || null;
+      const base = { family_id: familyId, amount_cents: cents, memo: note, idempotency_key: key };
       let result;
       if (mode === 'request') {
         result = await rpc('request_money', { ...base, from_membership_id: to });
@@ -61,26 +60,42 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
           : rpc('pay', { ...base, to_membership_id: to, pin }), { subtitle });
         if (!result) return; // canceled
       }
-      setReceipt({ cents, name: target.display_name });
+      setReceipt({ cents, name: target.display_name, memo: note });
       refresh();
     });
   }
 
+  function submit(e) {
+    e.preventDefault();
+    execute();
+  }
+
   if (receipt) {
+    const subtitle = mode === 'request'
+      ? `Asked ${receipt.name}. They'll get a notification.`
+      : mode === 'charge'
+        ? `Charged ${receipt.name}.`
+        : `Paid to ${receipt.name}.`;
     return (
       <Modal open onClose={onClose} title={copy.done}>
-        <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <CircleCheck className="animate-pop size-16 text-gain" />
-          <p className="display text-[44px] tabular-nums">{formatMoney(receipt.cents)}</p>
-          <p className="text-[16px] text-muted">
-            {mode === 'request' ? `Asked ${receipt.name}. They'll get a notification.`
-              : mode === 'charge' ? `Charged ${receipt.name}.` : `To ${receipt.name}.`}
-          </p>
-          <Button className="mt-2 w-full" onClick={onClose}>Done</Button>
-        </div>
+        <PaymentCelebration
+          amountCents={receipt.cents}
+          subtitle={subtitle}
+          memo={receipt.memo}
+          fromName={mode === 'charge' ? receipt.name : me.display_name}
+          toName={mode === 'charge' ? me.display_name : receipt.name}
+          variant={mode === 'request' ? 'request' : 'pay'}
+          onDone={onClose}
+        />
       </Modal>
     );
   }
+
+  const slideLabel = !target
+    ? 'Pick someone first'
+    : cents <= 0
+      ? 'Enter an amount'
+      : `Slide to ${copy.verb.toLowerCase()} ${target.display_name} ${formatMoney(cents)}`;
 
   return (
     <Modal open onClose={onClose} title={copy.title}>
@@ -90,34 +105,54 @@ export default function MoneyFlow({ mode, onClose, initialTo }) {
             <p className="text-[15px] text-muted">No one to {copy.verb.toLowerCase()} yet. Add a kid from the Kids page.</p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {people.map((p) => (
-                <button key={p.membership_id} type="button" onClick={() => setTo(p.membership_id)} aria-pressed={to === p.membership_id}
-                  className={`flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-[15px] font-semibold transition ${to === p.membership_id ? 'bg-accent text-white' : 'bg-surface-2 hover:bg-surface-3'}`}>
-                  <Avatar name={p.display_name} size={30} />
-                  <span>{p.display_name}</span>
-                  <span className={to === p.membership_id ? 'text-white/70' : 'text-muted'}>${p.handle}</span>
-                </button>
-              ))}
+              {people.map((p) => {
+                const active = to === p.membership_id;
+                return (
+                  <button key={p.membership_id} type="button" onClick={() => setTo(p.membership_id)} aria-pressed={active}
+                    className={`flex items-center gap-2 rounded-full py-1.5 pr-4 pl-1.5 text-[15px] font-semibold transition active:scale-95 ${
+                      active ? 'bg-accent text-white ring-2 ring-accent-text/40' : 'bg-surface-2 hover:bg-surface-3'
+                    }`}>
+                    <Avatar name={p.display_name} size={30} />
+                    <span>{p.display_name}</span>
+                    <span className={active ? 'text-white/75' : 'text-muted'}>${p.handle}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </Field>
-        <AmountInput value={amount} onChange={setAmount} autoFocus={!!target}
-          hint={me.role === 'kid' && mode === 'pay' ? `You have ${formatMoney(home.balances.cash_cents)}` : undefined} />
+
+        <CentsDisplayInput
+          cents={cents}
+          onChange={setCents}
+          overLimit={overBalance}
+          autoFocus={!!target}
+          hint={me.role === 'kid' && mode === 'pay' ? `You have ${formatMoney(home.balances.cash_cents)}` : undefined}
+        />
+
         <Field label="Note">
           <input className="field" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={140}
             placeholder={mode === 'charge' ? 'What for?' : 'Pizza Friday 🍕'} />
           <div className="flex flex-wrap gap-1">
             {EMOJI.map((em) => (
               <button key={em} type="button" onClick={() => setMemo((m) => (m + ' ' + em).trim().slice(0, 140))}
-                className="grid size-9 place-items-center rounded-full text-[18px] hover:bg-surface-2" aria-label={`Add ${em}`}>{em}</button>
+                className="grid size-9 place-items-center rounded-full text-[18px] transition hover:bg-surface-2 active:scale-90"
+                aria-label={`Add ${em}`}>{em}</button>
             ))}
           </div>
         </Field>
-        {overBalance && <p className="text-[15px] font-medium text-loss">That&rsquo;s more than you have.</p>}
+
         <ErrorText error={error} />
-        <Button type="submit" busy={busy} disabled={!ready}>
-          {copy.verb}{cents > 0 ? ` ${formatMoney(cents)}` : ''}
-        </Button>
+
+        <SlideToPay
+          label={slideLabel}
+          busyLabel={copy.busy}
+          tone={copy.tone}
+          icon={copy.icon}
+          busy={busy}
+          disabled={!ready}
+          onConfirm={execute}
+        />
       </form>
     </Modal>
   );

@@ -12,6 +12,7 @@ export function useInvest() {
   const [watchlist, setWatchlist] = useState([]);
   const [openOrders, setOpenOrders] = useState([]);
   const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const reload = useCallback(async () => {
     try {
@@ -28,6 +29,7 @@ export function useInvest() {
       setWatchlist(w.items);
       setOpenOrders(o.orders);
       setError(null);
+      setReloadKey((k) => k + 1);
     } catch (err) {
       setError(err);
     }
@@ -36,7 +38,7 @@ export function useInvest() {
   // reload() sets state only after awaiting the server.
   useEffect(() => { reload(); }, [reload, version]); // eslint-disable-line react-hooks/set-state-in-effect
 
-  return { portfolio, status, watchlist, setWatchlist, openOrders, error, reload };
+  return { portfolio, status, watchlist, setWatchlist, openOrders, error, reload, reloadKey };
 }
 
 /** Finished orders, newest first, a page at a time. */

@@ -17,7 +17,7 @@ gain or loss land in their Cash. Parents can turn trading or shorting off and ca
 **Goals**
 - **Stocks and ETFs:** any US-listed stock or ETF, found by search (owner decision). Fractional shares; market,
   limit and stop orders; long and short (150% coverage, automatic buy-back at 120%).
-- **Crypto:** real coins at live prices, 24/7, fractional, long only, hold only. Same three order types **(my call)**.
+- **Crypto:** real coins at live prices, 24/7, fractional, long and short (short added 2026-12-06, see decisions.md), hold only. Same three order types **(my call)**.
 - Parent controls per kid: trading on/off, shorting on/off, investing cap.
 - Family leaderboard by portfolio return.
 - iPhone: Robinhood-style Invest tab. Web: Legend-style trading desk with multiple charts, indicators and drawing

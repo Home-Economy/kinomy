@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, ScanLine, Snowflake, TrendingUp } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
-import { Card, ErrorText, Money, Spinner, pillClass } from '../../components/ui.jsx';
+import { Card, ErrorText, Spinner, pillClass } from '../../components/ui.jsx';
+import { AnimatedMoney } from '../../components/Motion.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import { rpc } from '../../lib/api.js';
 import PayCodeModal from '../store/PayCodeModal.jsx';
@@ -76,9 +77,9 @@ function KidBalance({ home, onSavings }) {
   const { cash_cents: cash = 0, savings_cents: saved = 0, week_change_cents: week } = home.balances;
   return (
     <>
-      <Card className="relative overflow-hidden bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
+      <Card className="motion-rise relative overflow-hidden bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
         <p className="section-label text-white/70">Cash</p>
-        <p className="display mt-2 text-[56px] sm:text-[64px]"><Money cents={cash} /></p>
+        <p className="display mt-2 text-[56px] sm:text-[64px]"><AnimatedMoney cents={cash} splitCents /></p>
         {week != null && week !== 0 && (
           <p className={`mt-1 text-[15px] font-semibold ${week > 0 ? 'text-gain' : 'text-loss'}`}>{signedMoney(week)} this week</p>
         )}
@@ -89,11 +90,12 @@ function KidBalance({ home, onSavings }) {
         )}
       </Card>
       <button type="button" onClick={onSavings}
-        className="flex items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-4 text-left ring-1 ring-inset ring-edge transition hover:bg-surface-2">
+        style={{ animationDelay: '60ms' }}
+        className="motion-rise flex items-center gap-4 rounded-tile bg-surface p-4 text-left ring-1 ring-inset ring-edge transition hover:bg-surface-2 active:scale-[0.985]">
         <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><Landmark className="size-5" /></span>
         <span className="flex-1">
           <span className="block text-[14px] text-muted">Savings</span>
-          <span className="block text-[20px] font-semibold tabular-nums">{formatMoney(saved)}</span>
+          <span className="block text-[20px] font-semibold"><AnimatedMoney cents={saved} /></span>
         </span>
         <span className="text-[14px] font-semibold text-accent-text">Move</span>
       </button>
@@ -106,11 +108,12 @@ function KidBalance({ home, onSavings }) {
 function InvestingCard({ investing }) {
   const change = investing.day_change_cents ?? 0;
   return (
-    <Link to="/invest" className="-mt-2 flex items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-4 ring-1 ring-inset ring-edge transition hover:bg-surface-2">
+    <Link to="/invest" style={{ animationDelay: '100ms' }}
+      className="motion-rise -mt-2 flex items-center gap-4 rounded-tile bg-surface p-4 ring-1 ring-inset ring-edge transition hover:bg-surface-2 active:scale-[0.985]">
       <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><TrendingUp className="size-5" /></span>
       <span className="flex-1">
         <span className="block text-[14px] text-muted">Investing</span>
-        <span className="block text-[20px] font-semibold tabular-nums">{formatMoney(investing.value_cents)}</span>
+        <span className="block text-[20px] font-semibold"><AnimatedMoney cents={investing.value_cents} /></span>
       </span>
       {change !== 0 && (
         <span className={`text-[14px] font-semibold tabular-nums ${change > 0 ? 'text-gain' : 'text-loss'}`}>{signedMoney(change)} today</span>
@@ -122,14 +125,14 @@ function InvestingCard({ investing }) {
 function ParentBalance({ home }) {
   const printed = -(home.balances.treasury_cents ?? 0);
   return (
-    <Card className="bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
+    <Card className="motion-rise bg-[radial-gradient(120%_120%_at_0%_0%,#2449c7_0%,#16226b_45%,#161a26_100%)] p-6">
       <p className="section-label text-white/70">Family bank</p>
       <p className="mt-1 flex items-center gap-3" aria-label="Unlimited">
         <InfinityIcon className="size-16 sm:size-20" strokeWidth={2.4} />
       </p>
       <p className="mt-1 text-[15px] text-white/80">
-        {printed > 0 ? <>You&rsquo;ve printed <span className="font-semibold tabular-nums">{formatMoney(printed)}</span> so far.</>
-          : printed < 0 ? <>The bank is up <span className="font-semibold tabular-nums">{formatMoney(-printed)}</span>.</>
+        {printed > 0 ? <>You&rsquo;ve printed <AnimatedMoney cents={printed} className="font-semibold" /> so far.</>
+          : printed < 0 ? <>The bank is up <AnimatedMoney cents={-printed} className="font-semibold" />.</>
             : 'No money printed yet.'}
       </p>
     </Card>

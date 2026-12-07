@@ -175,3 +175,11 @@ See the [trading design](superpowers/specs/2026-12-03-trading-design.md) for ord
 - In the written ledger coverage, use an affordable fractional quantity for order expiry, separate symbols
   and crossing orders for fills within a fixed pgTAP transaction timestamp, and assert per-scenario short
   ledger deltas because those scenarios share one kid.
+
+## Crypto can be shorted (user decision, 2026-12-06)
+
+- Kids can short coins as well as stocks (migration 0033). This replaces "crypto is long-only". The margin rules are
+  unchanged: 50% cash margin, bought back below 120% coverage, and the treasury absorbs any loss past the margin.
+  Margin checks run on every ingested trade, so crypto shorts are watched around the clock.
+- Crypto shorts and covers take fractional quantities (8 decimals), like crypto buys. A crypto short must be worth at
+  least $1. Stock shorts stay whole shares. Coinbase products sync as shortable.
