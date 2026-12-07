@@ -81,6 +81,9 @@ struct APIError: Error, LocalizedError {
     case "invalid_order": "Check the order details."
     case "instrument_not_found": "Couldn't find that stock or coin."
     case "kid_only": "Only kids can trade."
+    case "invalid_exit": "Auto-sell has to be above the price and the loss limit below it (the other way round for a short)."
+    case "order_not_modifiable": "That order can't be changed."
+    case "unlock_expired": "Your trading unlock ran out. Enter your PIN again."
     case "market_data_unavailable": "Charts aren't available right now."
     default: detail ?? "Something went wrong."
     }
@@ -301,15 +304,39 @@ extension APIClient {
     try await call("orders", ["family_id": familyId, "kid_id": kidId, "status": status, "before_seq": beforeSeq, "limit": limit])
   }
 
+  /// Size with amountCents, quantity or sizePct (1–100 of Max, sized by the server).
+  /// Auth is the trading unlock token (see TradeUnlock).
   func placeOrder(familyId: String, symbol: String, side: OrderSide, type: OrderType,
-                  amountCents: Int?, quantity: String?, limitPrice: String?, stopPrice: String?,
-                  pin: String, idempotencyKey: String) async throws -> Order {
+                  amountCents: Int?, quantity: String?, sizePct: Int?, limitPrice: String?, stopPrice: String?,
+                  takeProfitPrice: String?, stopLossPrice: String?,
+                  unlockToken: String, idempotencyKey: String) async throws -> Order {
     let r: OrderPlaced = try await call("place_order", [
       "family_id": familyId, "symbol": symbol, "side": side.rawValue, "type": type.rawValue,
-      "amount_cents": amountCents, "quantity": quantity, "limit_price": limitPrice, "stop_price": stopPrice,
-      "pin": pin, "idempotency_key": idempotencyKey,
+      "amount_cents": amountCents, "quantity": quantity, "size_pct": sizePct,
+      "limit_price": limitPrice, "stop_price": stopPrice,
+      "take_profit_price": takeProfitPrice, "stop_loss_price": stopLossPrice,
+      "unlock_token": unlockToken, "idempotency_key": idempotencyKey,
     ])
     return r.order
+  }
+
+  /// Sets, moves or removes (both nil) a position's auto-sell and loss limit.
+  func setPositionExits(familyId: String, symbol: String, takeProfitPrice: String?, stopLossPrice: String?,
+                        unlockToken: String) async throws -> PositionExits? {
+    let r: ExitsSaved = try await call("set_position_exits", [
+      "family_id": familyId, "symbol": symbol, "take_profit_price": takeProfitPrice,
+      "stop_loss_price": stopLossPrice, "unlock_token": unlockToken,
+    ])
+    return r.exits
+  }
+
+  /// One PIN opens trading for 15 minutes.
+  func unlockTrading(familyId: String, pin: String) async throws -> TradingUnlocked {
+    try await call("unlock_trading", ["family_id": familyId, "pin": pin])
+  }
+
+  func lockTrading(familyId: String, unlockToken: String) async throws {
+    try await run("lock_trading", ["family_id": familyId, "unlock_token": unlockToken])
   }
 
   func cancelOrder(familyId: String, orderId: String) async throws {

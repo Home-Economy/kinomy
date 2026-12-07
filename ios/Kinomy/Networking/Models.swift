@@ -369,8 +369,43 @@ struct Position: Decodable, Hashable, Identifiable {
   let gainCents: Int
   let dayChangeCents: Int
   @DecimalString var coverage: Decimal?
+  /// The open auto-sell / loss limit watching this position.
+  let exits: PositionExits?
   var id: String { symbol }
   var isShort: Bool { side == "short" }
+}
+
+/// A position's exits: auto-sell (take profit) and loss limit (stop loss).
+struct PositionExits: Decodable, Hashable {
+  struct Leg: Decodable, Hashable {
+    let orderId: String
+    @DecimalString var price: Decimal?
+  }
+  let takeProfit: Leg?
+  let stopLoss: Leg?
+  var isEmpty: Bool { takeProfit == nil && stopLoss == nil }
+}
+
+/// What Max would size right now: dollars for a fractional buy, otherwise a quantity.
+struct MaxSize: Decodable, Hashable {
+  let amountCents: Int?
+  @DecimalString var quantity: Decimal?
+}
+
+struct MaxSizes: Decodable, Hashable {
+  let buy: MaxSize?
+  let sell: MaxSize?
+  let short: MaxSize?
+  let cover: MaxSize?
+
+  subscript(side: OrderSide) -> MaxSize? {
+    switch side {
+    case .buy: buy
+    case .sell: sell
+    case .short: short
+    case .cover: cover
+    }
+  }
 }
 
 struct TradingControls: Decodable, Hashable {
@@ -414,6 +449,11 @@ struct Order: Decodable, Hashable, Identifiable {
   @DecimalString var fillQuantity: Decimal?
   let fillCents: Int?
   let cancelReason: String?
+  /// "take_profit" or "stop_loss" when this order is a position's exit.
+  let exitRole: String?
+  /// Exits that attach to the position when this entry order fills.
+  @DecimalString var takeProfitPrice: Decimal?
+  @DecimalString var stopLossPrice: Decimal?
 }
 
 struct OrdersPage: Decodable { let orders: [Order]; let nextBeforeSeq: Int? }
@@ -434,7 +474,12 @@ struct InstrumentDetail: Decodable {
   let position: Position?
   let openOrders: [Order]
   let watching: Bool
+  /// Max sizes per side (kids only).
+  let max: MaxSizes?
 }
+
+struct TradingUnlocked: Decodable { let unlockToken: String; let expiresAt: Date }
+struct ExitsSaved: Decodable { let exits: PositionExits? }
 
 struct MarketStatus: Decodable {
   let stocksEnabled: Bool

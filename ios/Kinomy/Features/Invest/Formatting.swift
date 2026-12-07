@@ -91,6 +91,19 @@ enum Market {
     return NSDecimalNumber(decimal: out).intValue
   }
 
+  /// A price as text for a price field: to the cent, or 6 places under $1 ("12.34", "0.057031").
+  static func priceText(_ d: Decimal) -> String {
+    var v = d
+    var out = Decimal()
+    NSDecimalRound(&out, &v, abs(d) < 1 ? 6 : 2, .plain)
+    return apiString(out)
+  }
+
+  /// `d` moved by a fraction (0.1 = 10% higher), as price-field text.
+  static func priceText(_ d: Decimal, movedBy fraction: Decimal) -> String {
+    priceText(d * (1 + fraction))
+  }
+
   /// A position's value and gain at a live price.
   static func live(_ p: Position, price: Decimal?) -> (value: Int, gain: Int, day: Int) {
     guard let px = price ?? p.price, let qty = p.quantity else { return (p.valueCents, p.gainCents, p.dayChangeCents) }

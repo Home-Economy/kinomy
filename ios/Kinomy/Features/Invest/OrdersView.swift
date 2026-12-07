@@ -85,7 +85,17 @@ struct OrderRow: View {
         .foregroundStyle(order.side == .buy || order.side == .cover ? Theme.gain : Theme.loss)
         .frame(width: 48, alignment: .leading)
       VStack(alignment: .leading, spacing: 2) {
-        Text("\(order.symbol) · \(OrderText.size(order))").font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.text)
+        HStack(spacing: 6) {
+          Text("\(order.symbol) · \(OrderText.size(order))").font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.text)
+          if let role = order.exitRole {
+            let tp = role == "take_profit"
+            Text(tp ? "Auto-sell" : "Loss limit")
+              .font(Theme.body(11, weight: .semibold))
+              .foregroundStyle(tp ? Theme.gain : Theme.loss)
+              .padding(.horizontal, 7).padding(.vertical, 2)
+              .background((tp ? Theme.gain : Theme.loss).opacity(0.15), in: Capsule())
+          }
+        }
         Text([name, OrderText.terms(order), (order.filledAt ?? order.placedAt).formatted(date: .abbreviated, time: .shortened)]
           .compactMap { $0 }.joined(separator: " · "))
           .font(Theme.body(13)).foregroundStyle(Theme.muted).lineLimit(1)

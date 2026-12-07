@@ -9,6 +9,7 @@ struct InstrumentView: View {
   @State private var portfolio: Portfolio?
   @State private var scrub: (Decimal, Date)?
   @State private var ticket: OrderSide?
+  @State private var editingExits: Position?
   @State private var error: String?
 
   var body: some View {
@@ -49,6 +50,10 @@ struct InstrumentView: View {
     }
     .livePrices([symbol])
     .task(id: model.version) { await load() }
+    .sheet(item: $editingExits) { pos in
+      NavigationStack { PositionExitsView(position: pos) { Task { await load() } } }
+        .presentationBackground(Theme.background)
+    }
     .sheet(item: $ticket) { side in
       if let d = detail, let portfolio {
         NavigationStack { OrderTicketView(instrument: d, side: side, portfolio: portfolio) }
@@ -93,6 +98,14 @@ struct InstrumentView: View {
       if pos.isShort {
         stat("Margin held", Money.format(pos.marginCents))
         if let c = pos.coverage { stat("Coverage", "\(Int((NSDecimalNumber(decimal: c).doubleValue * 100).rounded()))% (bought back under 120%)") }
+      }
+      if let tp = pos.exits?.takeProfit { stat("Auto-sell", Market.price(tp.price), tone: Theme.gain) }
+      if let sl = pos.exits?.stopLoss { stat("Loss limit", Market.price(sl.price), tone: Theme.loss) }
+      if !model.isParent {
+        Button(pos.exits?.isEmpty == false ? "Edit exits" : "Add auto-sell or loss limit") { editingExits = pos }
+          .font(Theme.body(15, weight: .semibold))
+          .foregroundStyle(Theme.accentText)
+          .frame(minHeight: Theme.Size.minTouch)
       }
     }
   }

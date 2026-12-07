@@ -47,6 +47,7 @@ private struct KidInvestView: View {
     .screenBackground()
     .navigationTitle("Invest")
     .toolbar {
+      ToolbarItem(placement: .topBarLeading) { UnlockChip() }
       ToolbarItem(placement: .topBarTrailing) {
         NavigationLink { SearchView() } label: { Image(systemName: "magnifyingglass") }
           .foregroundStyle(Theme.text).accessibilityLabel("Search")

@@ -28,6 +28,8 @@ final class AppModel {
   let api = APIClient.shared
   /// The realtime socket; screens read live prices from `realtime.prices`.
   let realtime = Realtime()
+  /// The 15-minute trading unlock (memory only).
+  let tradeUnlock = TradeUnlock()
   private var lastCash: Int?
 
   private static let familyKey = "kinomy.selectedFamilyId"
