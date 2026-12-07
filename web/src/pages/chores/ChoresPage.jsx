@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Archive, Camera, Plus, Repeat } from 'lucide-react';
+import { Archive, BadgeCheck, Camera, ClipboardCheck, Plus, Repeat } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { Avatar, Button, Card, EmptyState, ErrorText, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
@@ -93,7 +93,13 @@ export default function ChoresPage() {
           <ul className="divide-y divide-divider">
             {list.map((o) => (
               <li key={o.occurrence_id} className="flex items-center gap-3 py-3">
-                {isParent && o.assignee ? <Avatar name={o.assignee.display_name} /> : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-[13px] font-bold text-accent-text">{formatMoney(o.price_cents).replace('.00', '')}</span>}
+                {isParent && o.assignee ? (
+                  <Avatar name={o.assignee.display_name} />
+                ) : (
+                  <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full ${o.status === 'approved' ? 'bg-gain/15 text-gain' : 'bg-accent/20 text-accent-text'}`}>
+                    {o.status === 'approved' ? <BadgeCheck className="size-[18px]" /> : <ClipboardCheck className="size-[18px]" />}
+                  </span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-[16px] font-semibold">
                     <span className="truncate">{o.title}</span>
@@ -143,7 +149,7 @@ export default function ChoresPage() {
 
 function StatusPill({ status }) {
   const [label, cls] = STATUS[status] ?? [status, 'bg-surface-2 text-muted'];
-  return <span className={`hidden rounded-full px-2.5 py-1 text-[12px] font-semibold sm:inline ${cls}`}>{label}</span>;
+  return <span className={`hidden shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold sm:inline ${cls}`}>{label}</span>;
 }
 
 function schedule(t) {
