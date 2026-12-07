@@ -71,6 +71,12 @@ function subtitle(item, isParent) {
     margin_call: 'Short bought back',
     position_closeout: 'Investing',
   }[item.kind];
+  // Sells and covers settle a profit or loss; the amount is what came back to Cash.
+  // It replaces "Investing", which the trade icon and title already say.
+  if (item.pnl_cents) {
+    const pnl = item.pnl_cents > 0 ? `Made ${formatMoney(item.pnl_cents)}` : `Lost ${formatMoney(-item.pnl_cents)}`;
+    return `${pnl} · ${when}`;
+  }
   return label ? `${label} · ${when}` : when;
 }
 
