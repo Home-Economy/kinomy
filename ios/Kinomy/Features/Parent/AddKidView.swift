@@ -51,6 +51,7 @@ struct KidLoginCodeView: View {
   @Environment(AppModel.self) private var app
   @State private var code: KidLoginCode?
   @State private var error: String?
+  @State private var refreshing = false
 
   var body: some View {
     ScrollView {
@@ -62,7 +63,12 @@ struct KidLoginCodeView: View {
         ZStack {
           RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Color.white)
           if let code {
-            QRCodeImage(value: KidLoginLink.url(code: code.code)).padding(Theme.Spacing.l)
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+              let live = code.expiresAt > ctx.date
+              QRCodeImage(value: KidLoginLink.url(code: code.code)).padding(Theme.Spacing.l)
+                .opacity(live ? 1 : 0.2)
+                .blur(radius: live ? 0 : 4)
+            }
           } else {
             ProgressView().tint(Theme.background)
           }
@@ -72,9 +78,10 @@ struct KidLoginCodeView: View {
         if let code {
           TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let left = code.expiresAt.timeIntervalSince(ctx.date)
-            Text(left > 0 ? "Works once · expires \(code.expiresAt.formatted(.relative(presentation: .numeric)))" : "Expired")
+            Text(left > 0 ? "Works once · expires \(code.expiresAt.formatted(.relative(presentation: .numeric)))"
+                 : refreshing ? "Getting a new code…" : "Expired")
               .font(Theme.body(15, weight: .medium))
-              .foregroundStyle(left > 0 ? Theme.muted : Theme.loss)
+              .foregroundStyle(left > 0 || refreshing ? Theme.muted : Theme.loss)
           }
         }
         ErrorText(message: error)
@@ -88,6 +95,15 @@ struct KidLoginCodeView: View {
       if code == nil {
         if let initial { code = initial } else { await refresh() }
       }
+    }
+    // Swap an expired code for a fresh one, once per code: if that fails, it stays expired and says so.
+    .task(id: code?.code) {
+      guard let current = code else { return }
+      try? await Task.sleep(for: .seconds(max(0, current.expiresAt.timeIntervalSinceNow)))
+      guard !Task.isCancelled, code?.code == current.code else { return }
+      refreshing = true
+      await refresh()
+      refreshing = false
     }
   }
 

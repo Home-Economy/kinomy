@@ -246,6 +246,7 @@ struct CelebrationBurst: View {
   var primaryColor: Color = Theme.gain
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var startDate: Date?
+  @State private var isFinished = false
 
   private struct Particle {
     let angle: Double
@@ -304,13 +305,13 @@ struct CelebrationBurst: View {
         }
       }
       .allowsHitTesting(false)
-      .onAppear { startDate = Date() }
+      .task {
+        // isFinished is state, so the timeline really pauses once the burst is over.
+        startDate = Date()
+        try? await Task.sleep(for: .seconds(1.3))
+        isFinished = true
+      }
     }
-  }
-
-  private var isFinished: Bool {
-    guard let startDate else { return false }
-    return Date().timeIntervalSince(startDate) > 1.3
   }
 }
 

@@ -8,6 +8,7 @@ struct InviteView: View {
   @State private var kind = "kid"
   @State private var invite: Invite?
   @State private var error: String?
+  @State private var refreshing = false
 
   var body: some View {
     ScrollView {
@@ -24,15 +25,20 @@ struct InviteView: View {
 
         if let invite {
           VStack(spacing: Theme.Spacing.l) {
-            QRCodeImage(value: InviteLink.url(token: invite.token))
-              .padding(Theme.Spacing.l)
-              .background(Color.white, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-              .frame(maxWidth: 280)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
               let left = invite.expiresAt.timeIntervalSince(ctx.date)
-              Text(left > 0 ? "Expires \(invite.expiresAt.formatted(.relative(presentation: .numeric)))" : "Expired")
-                .font(Theme.body(15, weight: .medium))
-                .foregroundStyle(left > 0 ? Theme.muted : Theme.loss)
+              VStack(spacing: Theme.Spacing.l) {
+                QRCodeImage(value: InviteLink.url(token: invite.token))
+                  .padding(Theme.Spacing.l)
+                  .background(Color.white, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+                  .frame(maxWidth: 280)
+                  .opacity(left > 0 ? 1 : 0.2)
+                  .blur(radius: left > 0 ? 0 : 4)
+                Text(left > 0 ? "Expires \(invite.expiresAt.formatted(.relative(presentation: .numeric)))"
+                     : refreshing ? "Getting a new code…" : "Expired")
+                  .font(Theme.body(15, weight: .medium))
+                  .foregroundStyle(left > 0 || refreshing ? Theme.muted : Theme.loss)
+              }
             }
             Text(kind == "kid"
                  ? "On your kid's phone: open kinomy, tap “I'm a kid: scan”, and scan this. They pick their name, $handle and PIN. Already have kinomy? They use Join with a code. Works once."
@@ -55,6 +61,15 @@ struct InviteView: View {
     .navigationTitle("Invite")
     .navigationBarTitleDisplayMode(.inline)
     .onChange(of: kind) { _, _ in invite = nil }
+    // Swap an expired code for a fresh one, once per code: if that fails, it stays expired and says so.
+    .task(id: invite?.inviteId) {
+      guard let current = invite else { return }
+      try? await Task.sleep(for: .seconds(max(0, current.expiresAt.timeIntervalSinceNow)))
+      guard !Task.isCancelled, invite?.inviteId == current.inviteId else { return }
+      refreshing = true
+      await create(quiet: true)
+      refreshing = false
+    }
     .task {
       if let fixedKind {
         kind = fixedKind
@@ -63,11 +78,15 @@ struct InviteView: View {
     }
   }
 
-  private func create() async {
+  private func create(quiet: Bool = false) async {
     error = nil
+    let requested = kind
     do {
-      invite = try await app.api.call("create_invite", ["family_id": app.selectedFamilyId, "kind": kind], as: Invite.self)
-      Haptics.success()
+      let fresh = try await app.api.call("create_invite", ["family_id": app.selectedFamilyId, "kind": requested], as: Invite.self)
+      // The parent may have switched Kid/Parent while this was in flight.
+      guard requested == kind else { return }
+      invite = fresh
+      if !quiet { Haptics.success() }
     } catch {
       self.error = errorMessage(error)
     }
