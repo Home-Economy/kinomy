@@ -53,8 +53,8 @@ export function usePrice(familyId, symbol) {
 }
 
 /** Chart bars [{time (unix s), open, high, low, close, volume}] as numbers, for drawing only. */
-export async function fetchBars(familyId, symbol, range) {
-  const res = await api.marketBars(familyId, symbol, range);
+export async function fetchBars(familyId, symbol, range, interval = null) {
+  const res = await api.marketBars(familyId, symbol, range, interval);
   return res.bars.map((b) => ({
     time: b.t, open: Number(b.o), high: Number(b.h), low: Number(b.l), close: Number(b.c), volume: Number(b.v ?? 0),
   }));

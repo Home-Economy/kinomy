@@ -4,7 +4,7 @@
 // per symbol. Numbers here are for drawing only.
 import { useAuth } from '@clerk/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, createChart } from 'lightweight-charts';
+import { ColorType, CrosshairMode, HistogramSeries, LineSeries, createChart } from 'lightweight-charts';
 import { ErrorText, Spinner } from '../../../components/ui.jsx';
 import { rpc } from '../../../lib/api.js';
 import { RANGES, changePct, fetchBars, formatPct, formatPrice, tone, usePrice } from '../../../lib/market.js';
@@ -12,9 +12,11 @@ import { ema, macd, rsi, sma, volume } from './indicators.js';
 import { DrawingManager } from './drawings/tools.js';
 import DrawingToolbar from './DrawingToolbar.jsx';
 import IndicatorMenu from './IndicatorMenu.jsx';
+import IntervalMenu from './IntervalMenu.jsx';
+import { INTERVALS } from './intervals.js';
+import ChartTypeMenu from './ChartTypeMenu.jsx';
+import { addPriceSeries, seriesData, seriesPoint } from './chartTypes.js';
 
-const GAIN = '#34d399';
-const LOSS = '#f87171';
 const THEME = {
   layout: {
     background: { type: ColorType.Solid, color: '#161a26' },
@@ -50,7 +52,7 @@ function saveDrawings(key, symbol, draft) {
   return save;
 }
 
-export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, className = '' }) {
+export default function ChartPanel({ familyId, symbol, range: rangeProp, onRangeChange, interval: intervalProp, onIntervalChange, chartType: typeProp, onChartTypeChange, indicators: indProp, onIndicatorsChange, drawingsEnabled = true, className = '' }) {
   const { userId } = useAuth();
   const box = useRef(null);
   const chartRef = useRef(null);
@@ -62,7 +64,13 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const liveBars = useRef([]); // the bars plus live updates, for the last candle
   const [rangeLocal, setRangeLocal] = useState('1D');
   const [indLocal, setIndLocal] = useState(['volume']);
+  const [intervalLocal, setIntervalLocal] = useState(null);
   const range = rangeProp ?? rangeLocal;
+  const interval = intervalProp !== undefined ? intervalProp : intervalLocal;
+  const setInterval_ = onIntervalChange ?? setIntervalLocal;
+  const [typeLocal, setTypeLocal] = useState('candles');
+  const chartType = typeProp ?? typeLocal;
+  const setChartType = onChartTypeChange ?? setTypeLocal;
   const indicators = indProp ?? indLocal;
   const setRange = onRangeChange ?? setRangeLocal;
   const setIndicators = onIndicatorsChange ?? setIndLocal;
@@ -78,14 +86,11 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   // The chart, once per mount.
   useEffect(() => {
     const chart = createChart(box.current, THEME);
-    const candle = chart.addSeries(CandlestickSeries, {
-      upColor: GAIN, downColor: LOSS, borderUpColor: GAIN, borderDownColor: LOSS, wickUpColor: GAIN, wickDownColor: LOSS,
-    });
     chartRef.current = chart;
-    candleRef.current = candle;
     chart.subscribeCrosshairMove((p) => {
-      const d = p?.seriesData?.get(candle);
-      setLegend(d && d.open != null ? d : null);
+      // The legend always shows the OHLC bar, whatever the style draws.
+      const bar = p?.time != null && p.seriesData?.size ? liveBars.current.find((b) => b.time === p.time) : null;
+      setLegend(bar ?? null);
     });
     return () => {
       chart.remove();
@@ -95,6 +100,17 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       extraRef.current = [];
     };
   }, []);
+
+  // The price series for the chosen style (swapped in place on change).
+  useEffect(() => {
+    const chart = chartRef.current;
+    const series = addPriceSeries(chart, chartType);
+    candleRef.current = series;
+    return () => {
+      if (chartRef.current === chart) chart.removeSeries(series);
+      candleRef.current = null;
+    };
+  }, [chartType]);
 
   // Keep the latest unsaved drawing edit in this tab across reloads.
   useEffect(() => {
@@ -168,7 +184,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       drawRef.current = null;
       retryDrawings.current = null;
     };
-  }, [symbol, drawingsEnabled, userId]);
+  }, [symbol, drawingsEnabled, userId, chartType]);
 
   useEffect(() => { drawRef.current?.setTool(tool); }, [tool]);
   useEffect(() => { drawRef.current?.setMagnet(magnet); }, [magnet]);
@@ -176,18 +192,23 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   // Bars for the symbol and range.
   useEffect(() => {
     let alive = true;
-    fetchBars(familyId, symbol, range)
+    fetchBars(familyId, symbol, range, interval)
       .then((b) => { if (alive) { setBars(b); setError(null); } })
       .catch((err) => { if (alive) { setBars([]); setError(err); } });
     return () => { alive = false; };
-  }, [familyId, symbol, range]);
+  }, [familyId, symbol, range, interval]);
+
+  // Seconds on the time axis for sub-minute candles.
+  useEffect(() => {
+    chartRef.current?.applyOptions({ timeScale: { secondsVisible: Boolean(interval && INTERVALS[interval] < 60) } });
+  }, [interval]);
 
   // Candles and indicators whenever bars or the indicator list change.
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || !bars) return;
     liveBars.current = bars.slice();
-    candleRef.current.setData(bars);
+    candleRef.current.setData(seriesData(bars, chartType));
     candleRef.current.applyOptions({
       priceFormat: { type: 'price', precision: bars.at(-1)?.close < 1 ? 6 : 2, minMove: bars.at(-1)?.close < 1 ? 0.000001 : 0.01 },
     });
@@ -226,7 +247,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     for (let i = 1; i < panes.length; i++) panes[i].setHeight(110);
     drawRef.current?.setBars(liveBars.current);
     chart.timeScale().fitContent();
-  }, [bars, indicators]);
+  }, [bars, indicators, chartType]);
 
   // The live price moves the last candle (or starts a new one).
   useEffect(() => {
@@ -236,18 +257,21 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     const t = Math.floor(Date.parse(live.time) / 1000);
     if (!Number.isFinite(price) || !Number.isFinite(t)) return;
     const last = lb.at(-1);
-    const step = lb.length > 1 ? last.time - lb.at(-2).time : 60;
+    const step = interval ? INTERVALS[interval] : lb.length > 1 ? last.time - lb.at(-2).time : 60;
     if (t < last.time) return;
-    const bucket = last.time + Math.floor((t - last.time) / step) * step;
+    const bucket = interval && step < 7 * 86400
+      ? Math.floor(t / step) * step
+      : last.time + Math.floor((t - last.time) / step) * step;
+    if (bucket < last.time) return;
     const bar = bucket === last.time
       ? { ...last, high: Math.max(last.high, price), low: Math.min(last.low, price), close: price }
       : { time: bucket, open: last.close, high: Math.max(last.close, price), low: Math.min(last.close, price), close: price, volume: 0 };
-    try {
-      candleRef.current.update(bar);
-    } catch { /* an out-of-order update is ignored */ }
     if (bucket === last.time) lb[lb.length - 1] = bar;
     else lb.push(bar);
-  }, [live, bars]);
+    try {
+      candleRef.current.update(seriesPoint(lb, chartType));
+    } catch { /* an out-of-order update is ignored */ }
+  }, [live, bars]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const first = bars?.[0];
   const shown = legend ?? bars?.at(-1);
@@ -258,13 +282,15 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       <div className="flex flex-wrap items-center gap-1 border-b border-divider px-2 py-1.5">
         <div className="flex gap-0.5" role="radiogroup" aria-label="Chart range">
           {RANGES.map((r) => (
-            <button key={r} type="button" role="radio" aria-checked={range === r} onClick={() => setRange(r)}
-              className={`h-8 rounded-lg px-2.5 text-[13px] font-semibold ${range === r ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}`}>
+            <button key={r} type="button" role="radio" aria-checked={!interval && range === r} onClick={() => { setRange(r); if (interval) setInterval_(null); }}
+              className={`h-8 rounded-lg px-2.5 text-[13px] font-semibold ${!interval && range === r ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}`}>
               {r}
             </button>
           ))}
         </div>
         <span className="mx-1 h-5 w-px bg-divider" />
+        <IntervalMenu value={interval} onChange={setInterval_} />
+        <ChartTypeMenu value={chartType} onChange={setChartType} />
         <IndicatorMenu value={indicators} onChange={setIndicators} />
         {drawingSaveFailed && (
           <button type="button" className="rounded-lg px-2 py-1 text-sm text-loss"
@@ -292,7 +318,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
           {!bars && <div className="absolute inset-0 grid place-items-center"><Spinner /></div>}
           {bars && !bars.length && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center">
-              {error ? <ErrorText error={error} /> : <p className="text-[14px] text-muted">No chart data for this range.</p>}
+              {error ? <ErrorText error={error} /> : <p className="text-[14px] text-muted">{interval && INTERVALS[interval] < 60 ? 'No trades recorded yet. Second candles fill in as trades stream.' : 'No chart data for this range.'}</p>}
             </div>
           )}
         </div>

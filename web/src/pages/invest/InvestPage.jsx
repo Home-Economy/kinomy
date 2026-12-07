@@ -17,6 +17,8 @@ import PositionsTable from './PositionsTable.jsx';
 import SimpleInvest from './SimpleInvest.jsx';
 import ModeSwitch from './ModeSwitch.jsx';
 import { useInvestMode } from './mode.js';
+import { isInterval } from './chart/intervals.js';
+import { isChartType } from './chart/chartTypes.js';
 import { useClosedDeals } from './useClosedDeals.js';
 import Watchlist from './Watchlist.jsx';
 import { useInvest, useIsDesktop, useOrderHistory } from './useInvest.js';
@@ -52,7 +54,7 @@ const DEFAULT_IND = ['volume'];
 function defaultLayout(watchlist, status) {
   const base = status?.stocks_enabled ? STOCK_DEFAULTS : CRYPTO_DEFAULTS;
   const symbols = [...new Set([...watchlist.map((w) => w.symbol), ...base])].slice(0, 4);
-  return { count: 1, focused: 0, panels: symbols.map((symbol) => ({ symbol, range: '1D', indicators: DEFAULT_IND })) };
+  return { count: 1, focused: 0, panels: symbols.map((symbol) => ({ symbol, range: '1D', interval: null, chartType: 'candles', indicators: DEFAULT_IND })) };
 }
 
 /** A saved layout, if it looks right. */
@@ -61,6 +63,8 @@ function validLayout(l) {
   const panels = l.panels.map((p) => ({
     symbol: typeof p?.symbol === 'string' && /^[A-Z0-9.-]{1,20}$/.test(p.symbol) ? p.symbol : null,
     range: typeof p?.range === 'string' ? p.range : '1D',
+    interval: isInterval(p?.interval) ? p.interval : null,
+    chartType: isChartType(p?.chartType) ? p.chartType : 'candles',
     indicators: Array.isArray(p?.indicators) ? p.indicators.filter((x) => typeof x === 'string').slice(0, 8) : DEFAULT_IND,
   }));
   if (panels.some((p) => !p.symbol)) return null;
