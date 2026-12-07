@@ -127,7 +127,7 @@ function KidInvest() {
   if (mode === 'simple') {
     return (
       <>
-        <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} />
+        <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} dealOpen={Boolean(deal)} />
         {deal && <DealClosed key={deal.id} order={deal} onDone={nextDeal} />}
       </>
     );

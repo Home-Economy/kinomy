@@ -15,9 +15,11 @@ import SymbolSearch from './SymbolSearch.jsx';
 
 const RANGE_TEXT = { '1D': 'today', '1W': 'past week', '1M': 'past month', '1Y': 'past year', ALL: 'all time' };
 
-export default function SimpleInvest({ familyId, data, symbol, onSymbol }) {
+export default function SimpleInvest({ familyId, data, symbol, onSymbol, dealOpen = false }) {
   const { portfolio, watchlist } = data;
   const [trade, setTrade] = useState(null); // 'buy' | 'sell'
+  // A closed deal gets its own card, so the sheet steps aside for it.
+  if (dealOpen && trade) setTrade(null);
   const [hover, setHover] = useState(null);
   const [span, setSpan] = useState(null);
   const symbols = [...portfolio.positions.map((p) => p.symbol), ...watchlist.map((w) => w.symbol), symbol];
