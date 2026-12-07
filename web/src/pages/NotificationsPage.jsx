@@ -35,28 +35,28 @@ export default function NotificationsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="display text-[32px] lg:text-[36px]">Alerts</h1>
+      <h1 className="display text-[34px] lg:text-[40px]">Alerts</h1>
       <ErrorText error={error} />
       {!items ? (!error && <div className="grid place-items-center py-24"><Spinner /></div>) : (
-        <Card className="overflow-hidden p-0">
+        <Card>
           {items.length === 0 ? <EmptyState title="All quiet" body="Payments, requests, chores and allowance show up here." /> : (
-            <ul className="divide-y divide-divider px-5">
+            <ul className="divide-y divide-divider">
               {items.map((n) => (
-                <li key={n.id} className="flex items-start gap-3.5 py-3.5">
-                  <span className="relative mt-0.5 grid size-[38px] shrink-0 place-items-center rounded-field border border-line bg-surface-2 text-muted">
-                    <Bell className="size-[17px]" />
-                    {!n.read && <span className="absolute -top-1 -right-1 size-2.5 rounded-full border-2 border-surface bg-accent" aria-label="New" />}
+                <li key={n.id} className="flex items-start gap-3 py-3">
+                  <span className="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text">
+                    <Bell className="size-[18px]" />
+                    {!n.read && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-accent" aria-label="New" />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold text-ink">{n.title}</p>
-                    <p className="text-[14px] text-muted">{n.body}</p>
+                    <p className="text-[16px] font-semibold">{n.title}</p>
+                    <p className="text-[15px] text-muted">{n.body}</p>
                   </div>
-                  <span className="shrink-0 text-[12px] text-muted">{relative(n.created_at)}</span>
+                  <span className="shrink-0 text-[13px] text-muted">{relative(n.created_at)}</span>
                 </li>
               ))}
             </ul>
           )}
-          {hasMore && <div className="border-t border-divider py-3 text-center"><Button variant="ghost" onClick={more}>Show more</Button></div>}
+          {hasMore && <div className="pt-3 text-center"><Button variant="ghost" onClick={more}>Show more</Button></div>}
         </Card>
       )}
     </div>

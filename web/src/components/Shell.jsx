@@ -43,8 +43,8 @@ export default function Shell({ children }) {
         <nav className="flex w-full flex-col gap-1">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end} title={t.label}
-              className={({ isActive }) => `relative flex items-center gap-3 rounded-field py-2 text-[14px] font-medium transition ${wide ? 'justify-center px-2 2xl:justify-start 2xl:px-3' : 'px-3'} ${isActive ? 'bg-surface-2 font-semibold text-ink ring-1 ring-line' : 'text-muted hover:bg-surface hover:text-ink'}`}>
-              <t.icon className="size-[18px] shrink-0" />
+              className={({ isActive }) => `relative flex items-center gap-3 rounded-field py-2.5 text-[15px] font-semibold transition ${wide ? 'justify-center px-2 2xl:justify-start 2xl:px-3' : 'px-3'} ${isActive ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface hover:text-ink'}`}>
+              <t.icon className="size-5 shrink-0" />
               <span className={wide ? 'hidden flex-1 2xl:inline' : 'flex-1'}>{t.label}</span>
               {t.badge > 0 && (
                 <span className={wide ? 'absolute right-1 top-1 2xl:static' : ''}>
@@ -57,9 +57,9 @@ export default function Shell({ children }) {
       </aside>
 
       <div className="flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-divider bg-bg/92 px-5 py-3 backdrop-blur-sm lg:hidden">
-          <Wordmark className="text-[22px]" />
-          <div className="w-52"><FamilySwitcher onAdd={() => setAdding(true)} compact /></div>
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-bg/85 px-5 py-3 backdrop-blur lg:hidden">
+          <Wordmark className="text-[24px]" />
+          <div className="w-56"><FamilySwitcher onAdd={() => setAdding(true)} compact /></div>
         </header>
         <main className={`mx-auto w-full flex-1 px-5 pt-4 pb-28 ${wide ? 'lg:px-4 lg:pt-4 lg:pb-6' : 'max-w-5xl lg:px-10 lg:pt-10 lg:pb-12'}`}>{children}</main>
         <nav className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-divider bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
@@ -89,18 +89,18 @@ function FamilySwitcher({ onAdd, compact = false, rail = false }) {
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
         title={current ? `${current.family_name} ($${current.handle})` : 'Switch family'}
-        className={`flex w-full items-center rounded-field border border-line bg-surface text-left transition hover:border-line-strong hover:bg-surface-2 ${compact ? 'gap-2.5 px-2.5 py-1.5' : rail ? 'justify-center p-2 2xl:justify-start 2xl:gap-3 2xl:p-2.5' : 'gap-3 p-2.5'}`}>
-        <Avatar name={current?.family_name} size={compact ? 26 : 34} />
+        className={`flex w-full items-center rounded-field bg-surface text-left transition hover:bg-surface-2 ${compact ? 'gap-3 px-2.5 py-1.5' : rail ? 'justify-center p-2 2xl:justify-start 2xl:gap-3 2xl:p-3' : 'gap-3 p-3'}`}>
+        <Avatar name={current?.family_name} size={compact ? 28 : 36} />
         <span className={`min-w-0 flex-1 flex-col ${rail ? 'hidden 2xl:flex' : 'flex'}`}>
-          <span className="truncate text-[14px] font-semibold">{current?.family_name}</span>
-          {!compact && <span className="truncate text-[12px] text-muted">${current?.handle} · {current?.role}</span>}
+          <span className="truncate text-[15px] font-semibold">{current?.family_name}</span>
+          {!compact && <span className="truncate text-[13px] text-muted">${current?.handle} · {current?.role}</span>}
         </span>
         <ChevronsUpDown className={`size-4 shrink-0 text-muted ${rail ? 'hidden 2xl:block' : ''}`} />
       </button>
       {open && (
         <>
           <button type="button" aria-label="Close menu" className="fixed inset-0 z-20 cursor-default" onClick={() => setOpen(false)} />
-          <div role="menu" className={`animate-pop absolute top-full z-30 mt-2 min-w-56 overflow-hidden rounded-tile border border-line-strong bg-surface-2 py-1 shadow-2xl shadow-black/60 ${rail ? 'left-0' : 'inset-x-0'}`}>
+          <div role="menu" className={`animate-pop absolute top-full z-30 mt-2 min-w-56 overflow-hidden rounded-field bg-surface-2 py-1 shadow-2xl shadow-black/50 ${rail ? 'left-0' : 'inset-x-0'}`}>
             {memberships.map((m) => (
               <button key={m.membership_id} role="menuitem" type="button"
                 onClick={() => { setOpen(false); switchFamily(m.family_id); }}

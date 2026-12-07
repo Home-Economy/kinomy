@@ -46,7 +46,7 @@ function Container({ className = '', children }) {
 }
 
 const pill = {
-  dark: 'inline-flex h-14 min-w-[180px] items-center justify-center gap-2 rounded-full bg-navy px-8 text-[18px] font-bold text-white transition-[transform,background-color] duration-200 hover:scale-[1.03] hover:bg-[#192647] active:scale-[0.98] sm:h-[68px] sm:min-w-[204px] sm:text-[21px]',
+  dark: 'inline-flex h-14 min-w-[180px] items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#26304d] to-navy px-8 text-[18px] font-bold text-white transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] sm:h-[68px] sm:min-w-[204px] sm:text-[21px]',
   light: 'inline-flex h-14 min-w-[180px] items-center justify-center gap-2 rounded-full bg-surface-2 px-8 text-[18px] font-bold text-ink transition-[transform,background-color] duration-200 hover:scale-[1.03] hover:bg-surface-3 active:scale-[0.98] sm:h-[68px] sm:min-w-[204px] sm:text-[21px]',
 };
 
@@ -361,6 +361,7 @@ function NoRealMoney() {
     <section aria-labelledby="real-title" className="mt-28 sm:mt-40">
       <Container>
         <div className="relative grid items-center gap-12 overflow-hidden rounded-[40px] bg-accent px-6 pt-14 sm:px-12 lg:grid-cols-2 lg:rounded-[60px] lg:px-16 lg:pt-0">
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgb(255_255_255/0.22),transparent_45%),radial-gradient(circle_at_100%_100%,rgb(0_0_0/0.12),transparent_50%)]" />
           <div className="relative flex flex-col items-start gap-4 lg:py-20">
             <h2 id="real-title" className="sr-only">No real money</h2>
             {[['No bank account', '-rotate-2'], ['No card', 'rotate-2 ml-4'], ['No real money', '-rotate-1']].map(([t, r]) => (
@@ -452,6 +453,7 @@ function SamsWeek() {
       </Container>
       <Container className="mt-10">
         <div className="group relative overflow-hidden rounded-[40px] bg-accent pt-24 pb-16 lg:rounded-[60px]">
+          <div aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_80%_0%,rgb(255_255_255/0.2),transparent_45%)]" />
           <ul aria-label="Sam's week, oldest first" className="relative flex w-max animate-marquee gap-8 pl-8 group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused]">
             {WEEK.map((w) => <WeekCard key={w.id} w={w} />)}
             {WEEK.map((w) => <WeekCard key={`${w.id}-again`} w={w} />)}
