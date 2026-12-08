@@ -104,10 +104,20 @@ enum Market {
     priceText(d * (1 + fraction))
   }
 
+  /// A position's change today at a live price. Shares held since before today
+  /// move from the previous close; shares opened today move from their fill.
+  static func dayChange(_ p: Position, price px: Decimal) -> Int {
+    guard let qty = p.quantity, let base = p.dayBaseQuantity, let fresh = p.dayNewQuantity, let paid = p.dayNewCents
+    else { return p.dayChangeCents }
+    // No previous close yet (a coin's first day) is no change, not a move from 0.
+    let move = p.prevClose.map { $0 > 0 ? cents(base, px - $0) : 0 } ?? 0
+    return qty > 0 ? move + cents(fresh, px) - paid : -move + paid - cents(fresh, px)
+  }
+
   /// A position's value and gain at a live price.
   static func live(_ p: Position, price: Decimal?) -> (value: Int, gain: Int, day: Int) {
     guard let px = price ?? p.price, let qty = p.quantity else { return (p.valueCents, p.gainCents, p.dayChangeCents) }
-    let day = p.prevClose.map { cents(qty, px - $0) } ?? p.dayChangeCents
+    let day = dayChange(p, price: px)
     if qty > 0 {
       let value = cents(qty, px)
       return (value, value - p.costBasisCents, day)

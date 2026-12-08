@@ -370,6 +370,11 @@ struct Position: Decodable, Hashable, Identifiable {
   let valueCents: Int
   let gainCents: Int
   let dayChangeCents: Int
+  /// Today's split: shares held since before today (moving from prevClose),
+  /// and shares opened today with what was paid (or received) for them.
+  @DecimalString var dayBaseQuantity: Decimal?
+  @DecimalString var dayNewQuantity: Decimal?
+  let dayNewCents: Int?
   @DecimalString var coverage: Decimal?
   /// The open auto-sell / loss limit watching this position.
   let exits: PositionExits?
