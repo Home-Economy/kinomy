@@ -44,7 +44,12 @@ data class Home(
     val unreadNotifications: Int,
     val toHandOverCount: Int? = null,
     val storeRequests: List<StoreSale>? = null,
+    /** Kids: positions value and today's change. Older servers don't send it. */
+    val investing: Investing? = null,
 ) {
+    @Serializable
+    data class Investing(val valueCents: Long, val dayChangeCents: Long, val tradingEnabled: Boolean = true)
+
     @Serializable
     data class Family(val id: String, val name: String, val timezone: String, val savingsRateBps: Int)
 

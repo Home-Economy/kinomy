@@ -127,6 +127,13 @@ class ApiClient(cacheDir: File? = null) {
     suspend fun itemPhoto(familyId: String, itemId: String): ByteArray =
         request("/api/families/$familyId/store-items/$itemId/photo", "GET")
 
+    /** Chart bars, oldest first (GET /api/market/bars). */
+    suspend fun marketBars(familyId: String, symbol: String, range: String): List<BarsResponse.Bar> {
+        val bytes = request("/api/market/bars", "GET",
+            query = listOf("family_id" to familyId, "symbol" to symbol, "range" to range))
+        return decodeOffMain<BarsResponse>(bytes).bars
+    }
+
     internal suspend fun realtimeRequest(): Request =
         authorized("/realtime", true).build()
 
@@ -157,8 +164,14 @@ class ApiClient(cacheDir: File? = null) {
         }
     }
 
-    private suspend fun authorized(path: String, authenticated: Boolean): Request.Builder {
-        val url = base.newBuilder().encodedPath(path).build()
+    private suspend fun authorized(
+        path: String,
+        authenticated: Boolean,
+        query: List<Pair<String, String>> = emptyList(),
+    ): Request.Builder {
+        val url = base.newBuilder().encodedPath(path)
+            .apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }
+            .build()
         return Request.Builder().url(url).apply {
             if (authenticated) {
                 header("Authorization", "Bearer ${bearerToken()}")
@@ -171,8 +184,9 @@ class ApiClient(cacheDir: File? = null) {
         method: String,
         body: RequestBody? = null,
         authenticated: Boolean = true,
+        query: List<Pair<String, String>> = emptyList(),
     ): ByteArray {
-        val request = authorized(path, authenticated).method(method, body).build()
+        val request = authorized(path, authenticated, query).method(method, body).build()
         val (status, bytes) = try {
             http.newCall(request).await()
         } catch (e: CancellationException) {
@@ -290,6 +304,27 @@ class ApiError(
             "already_refunded" -> "Already refunded."
             "kids_only" -> "Only kids can do that."
             "unsupported_image" -> "Use a JPEG, PNG or WebP photo."
+            "trading_disabled" -> "Trading is turned off for you."
+            "stocks_disabled" -> "Stocks aren't available in this family yet."
+            "shorting_disabled" -> "Shorting is turned off for you."
+            "over_investing_cap" -> "That's over your investing limit."
+            "below_minimum" -> "The minimum is $1."
+            "whole_shares_only" -> "Shorts are whole shares only."
+            "insufficient_position" -> "You don't have that many shares."
+            "has_long_position" -> "Sell your shares before shorting."
+            "has_short_position" -> "Cover your short before buying."
+            "crypto_long_only" -> "Crypto can't be shorted."
+            "not_tradable" -> "This can't be traded right now."
+            "not_fractionable" -> "This one trades in whole shares."
+            "order_not_open" -> "That order is already closed."
+            "order_not_found" -> "Couldn't find that order."
+            "invalid_order" -> "Check the order details."
+            "instrument_not_found" -> "Couldn't find that stock or coin."
+            "kid_only" -> "Only kids can trade."
+            "invalid_exit" -> "Auto-sell has to be above the price and the loss limit below it (the other way round for a short)."
+            "order_not_modifiable" -> "That order can't be changed."
+            "unlock_expired" -> "Your trading unlock ran out. Enter your PIN again."
+            "market_data_unavailable" -> "Charts aren't available right now."
             else -> detail ?: "Something went wrong."
         }
 }

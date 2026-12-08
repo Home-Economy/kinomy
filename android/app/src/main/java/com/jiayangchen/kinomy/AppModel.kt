@@ -72,6 +72,21 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     /** Bumped only after store_item / store_sale events so store screens don't refetch on unrelated events. */
     var storeVersion by mutableStateOf(0)
         private set
+    /** Bumped after order / transaction events so investing screens refetch. */
+    var tradingVersion by mutableStateOf(0)
+        private set
+    /** One PIN unlocks trading for 15 minutes; trading calls carry the token. */
+    val tradeUnlock = TradeUnlock()
+    /** Live prices for symbols some screen subscribed to. */
+    val prices get() = realtime.prices
+
+    fun subscribePrices(familyId: String, symbols: List<String>) = realtime.subscribe(familyId, symbols)
+    fun unsubscribePrices(familyId: String, symbols: List<String>) = realtime.unsubscribe(familyId, symbols)
+
+    /** After a local trade, so open investing screens refetch without waiting for the socket. */
+    fun tradingChanged() {
+        tradingVersion++
+    }
     /** The kid's shown pay code. Lives here so rotation keeps the code and its countdown. */
     var payCode by mutableStateOf<ShownPayCode?>(null)
         private set
@@ -439,7 +454,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                                     version++
                                     scheduleRefresh()
                                 }
+                                "notification" -> {
+                                    version++
+                                    scheduleRefresh()
+                                }
                                 else -> {
+                                    // order, transaction and anything newer can move investing.
+                                    tradingVersion++
                                     version++
                                     scheduleRefresh()
                                 }
@@ -472,6 +493,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         socketJob?.cancel()
         socketJob = null
         pins.cancel()
+        tradeUnlock.forget()
+        realtime.clear()
         PhotoMemoryCache.clear()
         storeModel.clear()
         choresCache = null
