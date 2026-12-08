@@ -10,7 +10,7 @@ function prefersReducedMotion() {
 }
 
 /** Smoothly counts between cent values on mount/update (instant under reduced motion). */
-export function AnimatedMoney({ cents, from, signed = false, duration = 420, className = '' }) {
+export function AnimatedMoney({ cents, from, signed = false, duration = 420, className = '', splitCents = false }) {
   const target = cents ?? 0;
   const reduced = prefersReducedMotion();
   const [shown, setShown] = useState(() => (from != null && !reduced ? from : target));
@@ -38,7 +38,15 @@ export function AnimatedMoney({ cents, from, signed = false, duration = 420, cla
   }, [target, duration, reduced]);
 
   const displayed = reduced ? target : shown;
-  return <span className={`tabular-nums ${className}`}>{signed ? signedMoney(displayed) : formatMoney(displayed)}</span>;
+  const text = signed ? signedMoney(displayed) : formatMoney(displayed);
+  // splitCents: the cents step down (.money-fraction), like ui.jsx's Money.
+  const dot = splitCents ? text.lastIndexOf('.') : -1;
+  if (dot < 0) return <span className={`tabular-nums ${className}`}>{text}</span>;
+  return (
+    <span className={`tabular-nums ${className}`} aria-label={signed ? signedMoney(target) : formatMoney(target)}>
+      <span aria-hidden="true">{text.slice(0, dot)}<span className="money-fraction">{text.slice(dot)}</span></span>
+    </span>
+  );
 }
 
 /**

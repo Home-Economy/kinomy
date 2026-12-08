@@ -1,10 +1,13 @@
 // Money is integer cents everywhere. This only formats and parses it.
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-export const formatMoney = (cents) => usd.format((cents ?? 0) / 100);
+// A true minus sign (U+2212): as wide as "+", so signed columns line up.
+export const MINUS = '\u2212';
 
-/** "+$18.00" / "-$2.00" */
-export const signedMoney = (cents) => (cents > 0 ? '+' : cents < 0 ? '-' : '') + formatMoney(Math.abs(cents));
+export const formatMoney = (cents) => usd.format((cents ?? 0) / 100).replace('-', MINUS);
+
+/** "+$18.00" / "−$2.00" */
+export const signedMoney = (cents) => (cents > 0 ? '+' : cents < 0 ? MINUS : '') + formatMoney(Math.abs(cents));
 
 /** "5.00%" from basis points. */
 export const formatRate = (bps) => `${(bps / 100).toFixed(2)}%`;

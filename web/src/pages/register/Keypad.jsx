@@ -39,7 +39,7 @@ export default function Keypad({ cents, onChange, note, onNote }) {
       <div className="grid grid-cols-3 gap-3">
         {KEYS.map((k) => (
           <button key={k} type="button" onClick={() => press(k)} aria-label={k === 'del' ? 'Delete' : k}
-            className="grid h-16 place-items-center rounded-tile bg-surface text-[26px] font-semibold transition hover:bg-surface-2 active:scale-[0.93]">
+            className="grid h-16 place-items-center rounded-tile bg-surface ring-1 ring-inset ring-edge text-[26px] font-semibold transition hover:bg-surface-2 active:scale-[0.93]">
             {k === 'del' ? <Delete className="size-6" /> : k}
           </button>
         ))}

@@ -183,7 +183,7 @@ function Result({ order, onClose }) {
 function Chip({ active, onClick, children }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`h-9 rounded-full px-4 text-[14px] font-semibold transition ${active ? 'bg-accent text-white' : 'bg-surface-2 text-ink hover:bg-[#2c3449]'}`}>
+      className={`h-9 rounded-full px-4 text-[14px] font-semibold transition ${active ? 'bg-accent text-white' : 'bg-surface-2 text-ink hover:bg-surface-3'}`}>
       {children}
     </button>
   );
@@ -192,7 +192,7 @@ function Chip({ active, onClick, children }) {
 function StepButton({ label, onClick, disabled, children }) {
   return (
     <button type="button" aria-label={label} onClick={onClick} disabled={disabled}
-      className="grid size-12 place-items-center rounded-full bg-surface-2 transition hover:bg-[#2c3449] disabled:opacity-40">
+      className="grid size-12 place-items-center rounded-full bg-surface-2 transition hover:bg-surface-3 disabled:opacity-40">
       {children}
     </button>
   );

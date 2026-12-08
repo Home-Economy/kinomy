@@ -49,7 +49,7 @@ export default function FamilyStart({ onCancel }) {
 
 function Option({ icon: Icon, title, body, onClick }) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-4 rounded-tile bg-surface p-4 text-left transition hover:bg-surface-2">
+    <button type="button" onClick={onClick} className="flex items-center gap-4 rounded-tile bg-surface ring-1 ring-inset ring-edge p-4 text-left transition hover:bg-surface-2">
       <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-5" /></span>
       <span className="flex flex-col">
         <span className="text-[17px] font-semibold">{title}</span>

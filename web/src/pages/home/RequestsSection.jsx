@@ -30,8 +30,8 @@ export default function RequestsSection() {
       <ul className="divide-y divide-divider">
         {store.map((s) => (
           <li key={s.sale_id} className="flex flex-wrap items-center gap-3 py-3">
-            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><ShoppingBag className="size-[18px]" /></span>
-            <div className="min-w-0 flex-1">
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><ShoppingBag className="size-[18px]" /></span>
+            <div className="min-w-[11rem] flex-1">
               <p className="text-[16px] font-semibold">Store asks for <span className="tabular-nums">{formatMoney(s.total_cents)}</span></p>
               <p className="truncate text-[14px] text-muted">{s.memo} · {relative(s.created_at)}</p>
             </div>
@@ -53,7 +53,7 @@ export default function RequestsSection() {
         {incoming.map((r) => (
           <li key={r.request_id} className="flex flex-wrap items-center gap-3 py-3">
             <Avatar name={r.from.display_name} />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[11rem] flex-1">
               <p className="text-[16px] font-semibold"><span>{r.from.display_name}</span> asks for <span className="tabular-nums">{formatMoney(r.amount_cents)}</span></p>
               <p className="truncate text-[14px] text-muted">{r.memo ? `${r.memo} · ` : ''}{relative(r.created_at)}</p>
             </div>
@@ -75,7 +75,7 @@ export default function RequestsSection() {
         {outgoing.map((r) => (
           <li key={r.request_id} className="flex items-center gap-3 py-3">
             <Avatar name={r.to.display_name} />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[11rem] flex-1">
               <p className="text-[16px] font-semibold">You asked {r.to.display_name} for <span className="tabular-nums">{formatMoney(r.amount_cents)}</span></p>
               <p className="truncate text-[14px] text-muted">Waiting · {r.memo ? `${r.memo} · ` : ''}{relative(r.created_at)}</p>
             </div>

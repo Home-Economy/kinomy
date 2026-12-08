@@ -257,7 +257,7 @@ const BENTO = [
     height: 'h-[320px] lg:h-[360px]',
     src: '/screens/bento-desk.webp',
     width: 2120,
-    heightPx: 1236,
+    heightPx: 1232,
     label: 'The kinomy investing desk with a live Bitcoin candlestick chart, watchlist, and $5.00 simulated buy order.',
   },
   {
@@ -265,10 +265,10 @@ const BENTO = [
     sub: 'Snacks, screen time, picking Friday dinner',
     span: 'lg:col-span-7',
     max: 'max-w-[680px]',
-    height: 'aspect-[1800/840]',
+    height: 'aspect-[1800/706]',
     src: '/screens/bento-store.webp',
     width: 1800,
-    heightPx: 840,
+    heightPx: 706,
     label: "The Park family's store showing snacks, extra screen time, picking Friday dinner, and skipping a chore.",
   },
   {
@@ -280,7 +280,7 @@ const BENTO = [
     surface: 'bg-[#161a26]',
     src: '/screens/bento-savings.webp',
     width: 780,
-    heightPx: 1026,
+    heightPx: 1162,
     label: 'The Savings sheet showing $5.00 earning 4.00% a year and moving $5.00 from cash to savings.',
   },
   {
@@ -292,7 +292,7 @@ const BENTO = [
     surface: 'bg-[#161a26]',
     src: '/screens/bento-pay.webp',
     width: 920,
-    heightPx: 1004,
+    heightPx: 1134,
     label: 'The Pay sheet with Sam sending Jamie $3.00 with the note Movie ticket.',
   },
   {

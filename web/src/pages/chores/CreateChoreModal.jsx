@@ -60,7 +60,7 @@ export default function CreateChoreModal({ onClose, onCreated }) {
             <div className="flex justify-between gap-1">
               {WEEKDAYS.map((name, d) => (
                 <button key={d} type="button" onClick={() => toggleDay(d)} aria-pressed={days.includes(d)} aria-label={name}
-                  className={`grid size-11 place-items-center rounded-full text-[15px] font-semibold transition ${days.includes(d) ? 'bg-accent text-white' : 'bg-surface-2 hover:bg-[#2c3449]'}`}>
+                  className={`grid size-11 place-items-center rounded-full text-[15px] font-semibold transition ${days.includes(d) ? 'bg-accent text-white' : 'bg-surface-2 hover:bg-surface-3'}`}>
                   {name[0]}
                 </button>
               ))}

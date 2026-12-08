@@ -46,7 +46,7 @@ export function PinPad({ onComplete, busy = false, shake = 0, resetKey = 0 }) {
         {KEYS.map((k, i) => k === '' ? <span key={i} /> : (
           <button key={i} type="button" onClick={() => press(k)} disabled={busy}
             aria-label={k === 'del' ? 'Delete' : k}
-            className="grid size-[72px] place-items-center rounded-full bg-surface-2 text-[26px] font-semibold transition hover:bg-[#2c3449] active:scale-95 disabled:opacity-50">
+            className="grid size-[72px] place-items-center rounded-full bg-surface-2 text-[26px] font-semibold transition hover:bg-surface-3 active:scale-95 disabled:opacity-50">
             {k === 'del' ? <Delete className="size-6" /> : k}
           </button>
         ))}

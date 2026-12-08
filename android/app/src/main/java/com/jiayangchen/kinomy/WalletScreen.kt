@@ -50,6 +50,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                 Display(activityAmount(item), 48, activityColor(item))
                 Text(featureDate(item.createdAt), color = Cobalt.Muted)
                 activityMemo(item)?.let { Panel { FeatureRow("Note", it) } }
+                activityPnl(item)?.let { Panel { FeatureRow(if ((item.pnlCents ?: 0) > 0) "Profit" else "Loss", it) } }
                 item.from?.let { FeatureRow("From", it.displayName + " · $" + it.handle) }
                 item.to?.let { FeatureRow("To", it.displayName + " · $" + it.handle) }
             }
@@ -246,7 +247,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                     app.activity.forEachIndexed { index, item ->
                         if (index > 0) HorizontalDivider(color = Cobalt.Divider)
                         Box(Modifier.fillMaxWidth().clickable(role = SemanticRole.Button) { transaction = item }.padding(vertical = 6.dp)) {
-                            FeatureRow(activityTitle(item, app.isParent), activityMemo(item) ?: featureDate(item.createdAt)) {
+                            FeatureRow(activityTitle(item, app.isParent), activitySubtitle(item)) {
                                 Text(activityAmount(item), color = activityColor(item))
                             }
                         }
@@ -281,6 +282,15 @@ private fun activityTitle(item: ActivityItem, parent: Boolean): String {
 /** The row's note. Store refunds carry "Refund: <items>"; the title already says refund. */
 private fun activityMemo(item: ActivityItem): String? =
     if (item.kind == "store_refund") item.memo?.removePrefix("Refund: ") else item.memo
+
+/** A sell or cover's settled profit or loss: "Made $0.12" / "Lost $0.01". */
+private fun activityPnl(item: ActivityItem): String? = item.pnlCents?.takeIf { it != 0L }?.let {
+    (if (it > 0) "Made " else "Lost ") + money(kotlin.math.abs(it))
+}
+
+/** The row's second line: its note and any trade result, or the date when it has neither. */
+private fun activitySubtitle(item: ActivityItem): String =
+    listOfNotNull(activityMemo(item), activityPnl(item)).joinToString(" · ").ifEmpty { featureDate(item.createdAt) }
 
 private fun activityAmount(item: ActivityItem): String = when (item.direction) {
     "in" -> "+" + money(item.amountCents)

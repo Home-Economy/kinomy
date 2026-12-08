@@ -104,6 +104,10 @@ struct ActivityRow: View {
 
   private var subtitle: String {
     let when = item.createdAt.formatted(.relative(presentation: .named))
+    // A sell or cover's profit or loss replaces "Investing", which the icon and title already say.
+    if let pnl = item.pnlCents, pnl != 0 {
+      return "\(pnl > 0 ? "Made" : "Lost") \(Money.format(abs(pnl))) · \(when)"
+    }
     let label: String = switch item.kind {
     case "payment", "parent_send": item.memo ?? "Payment"
     case "request_payment": item.memo ?? "Request"

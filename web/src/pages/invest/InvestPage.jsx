@@ -104,16 +104,18 @@ function KidInvest() {
   const ready = Boolean(data.portfolio && data.status);
   useEffect(() => {
     if (!ready || loadedFamilyRef.current === familyId) return;
-    loadedFamilyRef.current = familyId;
-    dirtyRef.current = false;
     let alive = true;
+    // Mark the family loaded only once a layout lands: if the invest data
+    // refreshes first, this run is dropped and the next one fetches again.
+    const apply = (l) => {
+      if (!alive) return;
+      loadedFamilyRef.current = familyId;
+      dirtyRef.current = false;
+      setLayout(l);
+    };
     rpc('desk_layout', {})
-      .then((r) => {
-        if (alive) setLayout(validLayout(r.layout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status));
-      })
-      .catch(() => {
-        if (alive) setLayout(defaultLayout(data.watchlist, data.status));
-      });
+      .then((r) => apply(validLayout(r.layout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status)))
+      .catch(() => apply(defaultLayout(data.watchlist, data.status)));
     return () => { alive = false; };
   }, [ready, familyId, data.watchlist, data.status, data.portfolio]);
 
@@ -200,7 +202,7 @@ function KidInvest() {
         </div>
       )}
       <div className="grid h-[calc(100dvh-180px)] min-h-[540px] max-h-[860px] grid-cols-[196px_minmax(0,1fr)_292px] gap-3 xl:grid-cols-[220px_minmax(0,1fr)_308px] 2xl:grid-cols-[240px_minmax(0,1fr)_320px]">
-        <div className="flex min-h-0 flex-col rounded-tile bg-surface p-3">
+        <div className="flex min-h-0 flex-col rounded-tile bg-surface ring-1 ring-inset ring-edge p-3">
           <p className="section-label mb-2">Watchlist</p>
           <Watchlist familyId={familyId} items={data.watchlist} onChange={data.setWatchlist}
             selected={focusedSymbol} onSelect={setSymbol} />
@@ -219,7 +221,7 @@ function KidInvest() {
               }))} />
           </div>
         </div>
-        <div className="min-h-0 overflow-y-auto rounded-tile bg-surface p-4">
+        <div className="min-h-0 overflow-y-auto rounded-tile bg-surface ring-1 ring-inset ring-edge p-4">
           <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio}
             refreshKey={data.reloadKey} onPlaced={() => { setTradeError(null); data.reload(); }} />
         </div>
@@ -234,7 +236,7 @@ const TABS = [['positions', 'Positions'], ['orders', 'Orders'], ['history', 'His
 function BottomTabs({ familyId, data, onSymbol, onCancel, cancelingId }) {
   const [tab, setTab] = useState('positions');
   return (
-    <div className="rounded-tile bg-surface p-4">
+    <div className="rounded-tile bg-surface ring-1 ring-inset ring-edge p-4">
       <div className="mb-3 flex gap-1 border-b border-divider" role="tablist">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}

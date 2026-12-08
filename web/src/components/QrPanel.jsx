@@ -44,7 +44,7 @@ export function QrPanel({ qrValue, link, expiresAt, onExpire }) {
       <p className={`text-[15px] font-medium ${left || refreshing ? 'text-muted' : 'text-loss'}`}>
         {refreshing ? 'Getting a new code…' : left === 0 ? 'Expired' : long ? `Expires ${new Date(expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : `Expires in ${mm}:${ss}`}
       </p>
-      <button type="button" onClick={copy} className="flex w-full items-center gap-2 rounded-field bg-surface-2 px-4 py-3 text-left text-[14px] hover:bg-[#2c3449]">
+      <button type="button" onClick={copy} className="flex w-full items-center gap-2 rounded-field bg-surface-2 px-4 py-3 text-left text-[14px] hover:bg-surface-3">
         <span className="min-w-0 flex-1 truncate text-muted">{link}</span>
         {copied ? <Check className="size-4 text-gain" /> : <Copy className="size-4" />}
         <span className="sr-only">Copy link</span>

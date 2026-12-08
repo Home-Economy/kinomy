@@ -100,6 +100,8 @@ data class ActivityItem(
     val createdAt: String,
     val memo: String? = null,
     val amountCents: Long,
+    /** Trades only: the profit (+) or loss (−) settled; amountCents is what moved into or out of Cash. */
+    val pnlCents: Long? = null,
     val direction: String,
     val from: MemberCard? = null,
     val to: MemberCard? = null,

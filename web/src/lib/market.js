@@ -135,7 +135,7 @@ export function changePct(price, prevClose) {
   return ((p - c) / c) * 100;
 }
 
-export const formatPct = (pct) => (pct == null ? '' : `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`);
+export const formatPct = (pct) => (pct == null ? '' : `${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`.replace('-', '\u2212'));
 
 /** Tailwind text color for an up/down number. */
 export const tone = (n) => (n > 0 ? 'text-gain' : n < 0 ? 'text-loss' : 'text-muted');

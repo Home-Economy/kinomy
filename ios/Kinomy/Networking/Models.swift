@@ -102,6 +102,8 @@ struct ActivityItem: Decodable, Identifiable, Hashable {
   let createdAt: Date
   let memo: String?
   let amountCents: Int
+  /// Trades only: the profit (+) or loss (−) settled; amountCents is what moved into or out of Cash.
+  let pnlCents: Int?
   let direction: Direction
   let from: MemberCard?
   let to: MemberCard?

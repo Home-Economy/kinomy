@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { errorMessage } from '../lib/errors.js';
-import { parseCents } from '../lib/money.js';
+import { formatMoney, parseCents } from '../lib/money.js';
 
 const BUTTON = {
   primary: 'bg-accent text-white hover:bg-accent-hover disabled:bg-surface-2 disabled:text-muted',
-  secondary: 'bg-surface-2 text-ink hover:bg-[#2c3449] disabled:text-muted',
+  secondary: 'bg-surface-2 text-ink ring-1 ring-inset ring-edge hover:bg-surface-3 disabled:text-muted',
   danger: 'bg-loss/15 text-loss hover:bg-loss/25 disabled:text-muted',
   ghost: 'text-accent-text hover:bg-surface-2',
 };
 
 export const pillClass = (variant = 'primary', className = '') =>
-  `inline-flex h-[50px] items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold transition active:scale-[0.98] ${BUTTON[variant]} ${className}`;
+  `inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[16px] font-semibold transition active:scale-[0.98] ${BUTTON[variant]} ${className}`;
 
 /** A pill button. If onClick returns a promise, it shows a spinner until it settles. */
 export function Button({ variant = 'primary', className = '', onClick, busy: busyProp, disabled, children, ...rest }) {
@@ -41,14 +41,25 @@ export function Button({ variant = 'primary', className = '', onClick, busy: bus
 export function IconButton({ label, className = '', children, ...rest }) {
   return (
     <button type="button" aria-label={label} title={label} {...rest}
-      className={`grid size-10 place-items-center rounded-full bg-surface-2 text-ink transition hover:bg-[#2c3449] ${className}`}>
+      className={`grid size-10 place-items-center rounded-full bg-surface-2 text-ink transition hover:bg-surface-3 ${className}`}>
       {children}
     </button>
   );
 }
 
 export function Card({ className = '', children, ...rest }) {
-  return <section {...rest} className={`rounded-card bg-surface p-5 ${className}`}>{children}</section>;
+  return <section {...rest} className={`rounded-card bg-surface p-5 ring-1 ring-inset ring-edge ${className}`}>{children}</section>;
+}
+
+/** A hero amount: dollars at full size, cents stepped down (see .money-fraction). */
+export function Money({ cents, className = '' }) {
+  const text = formatMoney(cents);
+  const dot = text.lastIndexOf('.');
+  return (
+    <span className={`tabular-nums ${className}`} aria-label={text}>
+      <span aria-hidden="true">{text.slice(0, dot)}<span className="money-fraction">{text.slice(dot)}</span></span>
+    </span>
+  );
 }
 
 export function Spinner({ className = '' }) {
@@ -139,10 +150,10 @@ export function AmountInput({ label = 'Amount', value, onChange, autoFocus, hint
 
 export function Segmented({ value, onChange, options, label }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-full bg-surface-2 p-1">
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-full bg-bg p-1 ring-1 ring-inset ring-edge">
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`h-9 rounded-full text-[14px] font-semibold transition ${value === v ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`}>
+          className={`h-9 rounded-full text-[14px] font-semibold transition ${value === v ? 'bg-surface-3 text-ink shadow-sm shadow-black/40' : 'text-muted hover:text-ink'}`}>
           {text}
         </button>
       ))}
