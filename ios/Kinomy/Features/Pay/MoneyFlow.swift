@@ -15,7 +15,12 @@ struct MoneyFlow: View {
   @State private var path: [Step] = []
   @State private var receipt: Receipt?
 
-  enum Step: Hashable { case recipient }
+  /// The amount rides in the path value: the root body never reads `cents`, so a
+  /// destination closure reading it directly can be built from a stale body and show $0.
+  enum Step: Hashable {
+    case recipient(cents: Int)
+    var cents: Int { switch self { case .recipient(let cents): cents } }
+  }
   struct Receipt { let amount: Int; let who: String; let memo: String? }
 
   var body: some View {
@@ -28,15 +33,16 @@ struct MoneyFlow: View {
               removal: .opacity
             ))
         } else {
-          AmountEntry(mode: mode, cents: $cents) { path.append(.recipient) }
+          AmountEntry(mode: mode, cents: $cents) { amount in path.append(.recipient(cents: amount)) }
             .transition(.opacity)
         }
       }
       .animation(KinomyMotion.snappy, value: receipt != nil)
-      .navigationDestination(for: Step.self) { _ in
-        RecipientStep(mode: mode, cents: cents) { who, note in
+      .navigationDestination(for: Step.self) { step in
+        let amount = step.cents
+        RecipientStep(mode: mode, cents: amount) { who, note in
           withAnimation(KinomyMotion.snappy) {
-            receipt = Receipt(amount: cents, who: who, memo: note)
+            receipt = Receipt(amount: amount, who: who, memo: note)
             path = []
           }
           Task { await model.refresh() }
@@ -60,7 +66,7 @@ struct MoneyFlow: View {
 private struct AmountEntry: View {
   let mode: MoneyFlow.Mode
   @Binding var cents: Int
-  let next: () -> Void
+  let next: (Int) -> Void
   @Environment(AppModel.self) private var model
   @State private var bump = 0
   @State private var popTick = 0
@@ -156,7 +162,7 @@ private struct AmountEntry: View {
 
       Button(mode == .pay ? "Choose who to pay" : mode == .request ? "Choose who to ask" : "Choose kid") {
         Haptics.tap()
-        next()
+        next(cents)
       }
       .buttonStyle(.pill)
       .disabled(!canContinue)
