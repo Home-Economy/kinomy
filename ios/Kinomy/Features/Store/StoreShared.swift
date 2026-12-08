@@ -19,7 +19,7 @@ final class StoreModel {
   }
 }
 
-/// An item's picture: its photo (private, loaded through the API), else its emoji, else a bag.
+/// An item's picture: its photo (private, loaded through the API), else its sticker, else its emoji, else a bag.
 struct ItemArt: View {
   @Environment(AppModel.self) private var app
   let item: StoreItem
@@ -38,6 +38,12 @@ struct ItemArt: View {
       Theme.surface2
       if let shown {
         Image(uiImage: shown).resizable().scaledToFill()
+      } else if let sticker = Stickers.find(item.icon) {
+        GeometryReader { geo in
+          Image(sticker.imageName).resizable().scaledToFit()
+            .frame(width: geo.size.width * 0.72, height: geo.size.height * 0.72)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
       } else if let emoji = item.emoji, !emoji.isEmpty {
         Text(emoji).font(.system(size: emojiSize))
       } else {
@@ -108,12 +114,30 @@ struct ItemTile: View {
   }
 }
 
+/// A receipt or cart line's picture at row size: its sticker, else its emoji, else a dot.
+struct LineArt: View {
+  let icon: String?
+  let emoji: String?
+  var size: CGFloat = 20
+
+  var body: some View {
+    Group {
+      if let sticker = Stickers.find(icon) {
+        Image(sticker.imageName).resizable().scaledToFit().frame(width: size, height: size)
+      } else {
+        Text(emoji ?? "•").font(.system(size: size))
+      }
+    }
+    .accessibilityHidden(true)
+  }
+}
+
 struct SaleIcon: View {
   let sale: StoreSale
   var body: some View {
     Group {
-      if let emoji = sale.emoji {
-        Text(emoji).font(.system(size: 20))
+      if let line = sale.artLine {
+        LineArt(icon: line.icon, emoji: line.emoji, size: 22)
       } else {
         Image(systemName: "bag.fill").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.accentText)
       }

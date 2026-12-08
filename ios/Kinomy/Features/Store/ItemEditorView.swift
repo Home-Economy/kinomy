@@ -8,7 +8,8 @@ struct ItemEditorView: View {
   @Environment(\.dismiss) private var dismiss
   @State private var name = ""
   @State private var emoji = ""
-  @State private var useEmoji = true
+  @State private var icon: String?
+  @State private var useSticker = true
   @State private var photoPath: String?
   @State private var pickerItem: PhotosPickerItem?
   @State private var preview: UIImage?
@@ -23,29 +24,28 @@ struct ItemEditorView: View {
     guard let item else { return }
     _name = State(initialValue: item.name)
     _emoji = State(initialValue: item.emoji ?? "")
-    _useEmoji = State(initialValue: item.photoPath == nil)
+    _icon = State(initialValue: item.icon)
+    _useSticker = State(initialValue: item.photoPath == nil)
     _photoPath = State(initialValue: item.photoPath)
     _priceCents = State(initialValue: item.priceCents)
     _stockText = State(initialValue: item.stock.map(String.init) ?? "")
     _kidCanBuy = State(initialValue: item.kidCanBuy)
   }
 
-  private static let suggestions = ["🍫", "🍬", "🍦", "🍕", "📺", "🎮", "📱", "🛌", "🍽️", "🚗", "🎬", "⭐"]
-
   var body: some View {
     NavigationStack {
       FormScreen(title: item == nil ? "New item" : "Edit item", actionTitle: item == nil ? "Add to store" : "Save",
-                 actionEnabled: !name.trimmed.isEmpty && priceCents > 0 && !uploading && (useEmoji || photoPath != nil),
+                 actionEnabled: !name.trimmed.isEmpty && priceCents > 0 && !uploading && (useSticker || photoPath != nil),
                  error: $error) {
         try await save()
       } fields: {
         LabeledField("Name", text: $name, prompt: "Candy bar")
-        Picker("Picture", selection: $useEmoji) {
-          Text("Emoji").tag(true)
+        Picker("Picture", selection: $useSticker) {
+          Text("Sticker").tag(true)
           Text("Photo").tag(false)
         }
         .pickerStyle(.segmented)
-        if useEmoji { emojiPicker } else { photoPicker }
+        if useSticker { stickerPicker } else { photoPicker }
         MoneyField(label: "Price", cents: $priceCents)
         LabeledField("Stock (blank = unlimited)", text: $stockText, prompt: "∞", keyboard: .numberPad)
           .onChange(of: stockText) { _, new in
@@ -68,18 +68,37 @@ struct ItemEditorView: View {
     .onChange(of: pickerItem) { _, new in Task { await upload(new) } }
   }
 
-  private var emojiPicker: some View {
+  private var stickerPicker: some View {
     VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-      LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: Theme.Spacing.s) {
-        ForEach(Self.suggestions, id: \.self) { e in
-          Button { emoji = e; Haptics.tap() } label: {
-            Text(e).font(.system(size: 24)).frame(width: 46, height: 46)
-              .background(emoji == e ? Theme.accent : Theme.surface2, in: Circle())
+      ForEach(Stickers.groups, id: \.self) { group in
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+          Text(group).font(Theme.body(13, weight: .semibold)).foregroundStyle(Theme.muted)
+          LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: Theme.Spacing.s) {
+            ForEach(Stickers.all.filter { $0.group == group }) { sticker in
+              Button {
+                icon = sticker.id
+                emoji = sticker.emoji
+                Haptics.tap()
+              } label: {
+                Image(sticker.imageName).resizable().scaledToFit().padding(8)
+                  .frame(width: 56, height: 56)
+                  .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.Radius.field, style: .continuous))
+                  .overlay {
+                    RoundedRectangle(cornerRadius: Theme.Radius.field, style: .continuous)
+                      .strokeBorder(Theme.accent, lineWidth: icon == sticker.id ? 2 : 0)
+                  }
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(sticker.label)
+              .accessibilityAddTraits(icon == sticker.id ? .isSelected : [])
+            }
           }
-          .buttonStyle(.plain)
         }
       }
-      LabeledField("Or any emoji", text: $emoji, prompt: "😀")
+      LabeledField("Something else? Use an emoji", text: Binding(
+        get: { icon == nil ? emoji : "" },
+        set: { icon = nil; emoji = $0 }
+      ), prompt: "😀")
     }
   }
 
@@ -126,8 +145,10 @@ struct ItemEditorView: View {
     guard let familyId = app.selectedFamilyId else { return }
     let _: ItemSaved = try await app.api.call("save_store_item", [
       "family_id": familyId, "item_id": item?.itemId, "name": name.trimmed,
-      "emoji": useEmoji ? (emoji.trimmed.isEmpty ? nil : emoji.trimmed) : nil,
-      "photo_path": useEmoji ? nil : photoPath,
+      // A sticker saves its emoji too, so apps without stickers still show one.
+      "emoji": useSticker ? (emoji.trimmed.isEmpty ? nil : emoji.trimmed) : nil,
+      "icon": useSticker ? icon : nil,
+      "photo_path": useSticker ? nil : photoPath,
       "price_cents": priceCents, "stock": Int(stockText), "kid_can_buy": kidCanBuy,
       // What the editor showed: stock only changes if the parent changed it.
       "expected_stock": item?.stock,

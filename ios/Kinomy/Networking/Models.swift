@@ -197,6 +197,8 @@ struct StoreItem: Decodable, Identifiable, Hashable {
   let itemId: String
   let name: String
   let emoji: String?
+  /// A sticker id from Stickers.all; unknown ids fall back to the emoji.
+  let icon: String?
   let photoPath: String?
   let priceCents: Int
   /// nil = unlimited.
@@ -228,6 +230,7 @@ struct SaleLine: Decodable, Hashable {
   let itemId: String?
   let name: String
   let emoji: String?
+  let icon: String?
   let unitPriceCents: Int
   let quantity: Int
 }
@@ -252,7 +255,8 @@ struct StoreSale: Decodable, Identifiable, Hashable {
   var id: String { saleId }
 
   var title: String { memo ?? "Store" }
-  var emoji: String? { lines.first { $0.emoji != nil }?.emoji }
+  /// The first line with a picture, for the sale's icon.
+  var artLine: SaleLine? { lines.first { $0.icon != nil || $0.emoji != nil } }
   var methodLabel: String {
     switch method {
     case "phone": "Bought on their phone"

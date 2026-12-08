@@ -75,7 +75,7 @@ struct RegisterView: View {
             ForEach(items) { item in
               let inCart = cart.quantity(of: item)
               let left = item.stock.map { $0 - inCart }
-              ItemTile(item: StoreItem(itemId: item.itemId, name: item.name, emoji: item.emoji, photoPath: item.photoPath,
+              ItemTile(item: StoreItem(itemId: item.itemId, name: item.name, emoji: item.emoji, icon: item.icon, photoPath: item.photoPath,
                                        priceCents: item.priceCents, stock: left, kidCanBuy: item.kidCanBuy, sortOrder: item.sortOrder),
                        badge: inCart) {
                 withAnimation(.snappy) { cart.add(item) }
@@ -96,7 +96,7 @@ struct RegisterView: View {
     ListCard {
       ForEach(cart.lines) { line in
         HStack(spacing: Theme.Spacing.m) {
-          Text(line.item.emoji ?? "•").frame(width: 28)
+          LineArt(icon: line.item.icon, emoji: line.item.emoji).frame(width: 28)
           Text(line.item.name).font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.text).lineLimit(1)
           Spacer()
           Stepper("\(line.item.name) ×\(line.quantity)", value: Binding(

@@ -198,7 +198,7 @@ struct SaleDetailView: View {
           VStack(spacing: 0) {
             ForEach(Array(sale.lines.enumerated()), id: \.offset) { _, line in
               HStack {
-                Text(line.emoji ?? "•").frame(width: 28)
+                LineArt(icon: line.icon, emoji: line.emoji).frame(width: 28)
                 Text(line.quantity > 1 ? "\(line.name) ×\(line.quantity)" : line.name)
                   .font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text)
                 Spacer()
