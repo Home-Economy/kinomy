@@ -94,7 +94,7 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit, openInvest: () -> Unit) 
             } else {
                 Panel {
                     Text(if (app.isParent) "Family bank" else "Cash balance", color = Cobalt.Muted)
-                    Display(if (app.isParent) "∞" else money(home.balances.cashCents ?: 0), 54)
+                    if (app.isParent) Display("∞", 54) else RollingMoney(home.balances.cashCents ?: 0, 54)
                     if (app.isParent) {
                         val treasury = home.balances.treasuryCents ?: 0
                         val printed = if (treasury < 0) money(treasury).removePrefix("-") else money(0)
@@ -475,7 +475,7 @@ private fun SavingsScreen(app: AppModel, close: () -> Unit) {
         ?.setScale(0, RoundingMode.FLOOR)?.toLong() ?: 0L
     if (direction == null) FeaturePage("Savings", close) {
         Panel {
-            Display(money(savings), 52)
+            RollingMoney(savings, 52)
             Text(if (rate > 0) "Earning ${rate(rate)} a year, paid monthly" else "Your parents haven't set an interest rate yet",
                 color = if (rate > 0) Cobalt.Gain else Cobalt.Muted)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
