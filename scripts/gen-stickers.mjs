@@ -8,15 +8,17 @@
 // Then run scripts/sticker-assets.mjs to build the app images.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { copyFile, mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { readStickerCatalog } from './sticker-catalog.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sharp = createRequire(path.join(root, 'server/package.json'))('sharp');
 const dir = path.join(root, 'assets/stickers');
-const generated = path.join(os.homedir(), '.codex/generated_images');
+const generated = path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'generated_images');
 const refs = [path.join(root, 'assets/bo/saving.png'), path.join(dir, 'ice-cream.png')];
 
 const SUBJECTS = {
@@ -87,46 +89,44 @@ const prompt = (subject) => 'Use your image generation tool. Attached are two re
 
 const exists = (p) => stat(p).then(() => true, () => false);
 
-async function listGenerated() {
-  const out = new Set();
-  if (!(await exists(generated))) return out;
-  for (const session of await readdir(generated)) {
-    const sdir = path.join(generated, session);
-    if (!(await stat(sdir)).isDirectory()) continue;
-    for (const f of await readdir(sdir)) if (f.endsWith('.png')) out.add(path.join(sdir, f));
-  }
-  return out;
-}
-
 function codex(subject, cwd) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const args = ['exec', '--skip-git-repo-check', '-C', cwd, ...refs.map((r) => `--image=${r}`), '-'];
     const child = spawn('codex', args, { stdio: ['pipe', 'pipe', 'pipe'] });
     let log = '';
-    child.stdout.on('data', (d) => { log += d; });
+    child.stdout.resume();
     child.stderr.on('data', (d) => { log += d; });
+    child.on('error', reject);
+    child.stdin.on('error', reject);
     child.on('close', (code) => resolve({ code, log }));
     child.stdin.end(prompt(subject));
   });
 }
 
-// Codex sessions run concurrently, so a new file belongs to the run whose own
-// session id appears in its log ("session id: <uuid>"), else to the only new file.
 async function generate(id) {
-  const before = await listGenerated();
   const cwd = await mkdtemp(path.join(os.tmpdir(), `sticker-${id}-`));
-  const { log } = await codex(SUBJECTS[id], cwd);
-  await rm(cwd, { recursive: true, force: true });
-  const fresh = [...await listGenerated()].filter((f) => !before.has(f));
-  const session = log.match(/session id:\s*([0-9a-f-]{36})/i)?.[1];
-  const mine = fresh.filter((f) => (session ? f.includes(session) : true));
-  if (mine.length === 0) {
-    console.error(`✗ ${id}: no image generated`);
+  try {
+    const { code, log } = await codex(SUBJECTS[id], cwd);
+    if (code !== 0) throw new Error(`Codex exited with status ${code}`);
+    const session = log.match(/^session id: ([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\s*$/im)?.[1];
+    if (!session) throw new Error('Codex did not report a session id');
+
+    const sessionDir = path.join(generated, session);
+    const files = await readdir(sessionDir, { withFileTypes: true }).catch((err) => {
+      if (err.code === 'ENOENT') return [];
+      throw err;
+    });
+    const images = files.filter((file) => file.isFile() && file.name.endsWith('.png'));
+    if (images.length !== 1) throw new Error(`Expected one PNG in the session, found ${images.length}`);
+    await copyFile(path.join(sessionDir, images[0].name), path.join(dir, `${id}.png`));
+    console.log(`✓ ${id}`);
+    return true;
+  } catch (err) {
+    console.error(`✗ ${id}: ${err.message}`);
     return false;
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
-  await copyFile(mine.sort().at(-1), path.join(dir, `${id}.png`));
-  console.log(`✓ ${id}`);
-  return true;
 }
 
 async function contactSheet(catalog) {
@@ -147,11 +147,13 @@ async function contactSheet(catalog) {
 }
 
 async function main() {
-  const argv = process.argv.slice(2);
-  const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
-  const catalog = JSON.parse(await readFile(path.join(dir, 'catalog.json'), 'utf8'));
-  const only = flag('--only')?.split(',').map((s) => s.trim()).filter(Boolean);
-  const jobs = Math.max(1, Number(flag('--jobs') ?? 3));
+  const { values } = parseArgs({ options: { only: { type: 'string' }, jobs: { type: 'string', default: '3' } } });
+  const jobs = Number(values.jobs);
+  if (!/^\d+$/.test(values.jobs) || !Number.isSafeInteger(jobs) || jobs < 1) {
+    throw new Error('--jobs must be a positive integer');
+  }
+  const catalog = await readStickerCatalog();
+  const only = values.only?.split(',').map((s) => s.trim()).filter(Boolean);
 
   for (const s of catalog) if (!SUBJECTS[s.id]) throw new Error(`No subject for ${s.id}`);
   const todo = [];
@@ -170,7 +172,10 @@ async function main() {
 
   await contactSheet(catalog);
   console.log(`Generated ${todo.length - failed.length}/${todo.length}. Contact sheet: assets/stickers/contact-sheet.png`);
-  if (failed.length) console.log(`Failed: ${failed.join(',')}`);
+  if (failed.length) {
+    console.error(`Failed: ${failed.join(', ')}`);
+    process.exitCode = 1;
+  }
 }
 
 main().catch((err) => { console.error(err); process.exit(1); });
