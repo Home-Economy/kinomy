@@ -10,6 +10,7 @@ import PositionsTable from './PositionsTable.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import Watchlist from './Watchlist.jsx';
 import Leaderboard from './Leaderboard.jsx';
+import AssetDetails from './AssetDetails.jsx';
 import { useChartTrade } from './useChartTrade.js';
 import { useOrderHistory } from './useInvest.js';
 
@@ -34,6 +35,9 @@ export default function MobileInvest({ familyId, data, symbol, onSymbol, panel, 
         className="flex h-12 items-center justify-center gap-2 rounded-full bg-accent text-[16px] font-semibold text-white hover:bg-accent-hover">
         <ArrowLeftRight className="size-5" /> Trade {symbol}
       </button>
+      <Card>
+        <AssetDetails familyId={familyId} symbol={symbol} pos={portfolio.positions.find((p) => p.symbol === symbol)} />
+      </Card>
       <Card>
         <h2 className="section-label mb-2">Watchlist</h2>
         <Watchlist familyId={familyId} items={watchlist} onChange={setWatchlist} selected={symbol} onSelect={onSymbol} />

@@ -151,6 +151,8 @@ export const api = {
   // Market data (see server/src/routes/market.js)
   marketBars: (familyId, symbol, range, interval) =>
     send({ method: 'GET', url: '/api/market/bars', params: { family_id: familyId, symbol, range, interval: interval || undefined } }),
+  marketStats: (familyId, symbol) =>
+    send({ method: 'GET', url: '/api/market/stats', params: { family_id: familyId, symbol } }),
   marketQuote: (familyId, symbol) =>
     send({ method: 'GET', url: '/api/market/quote', params: { family_id: familyId, symbol } }),
 

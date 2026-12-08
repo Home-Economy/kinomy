@@ -6,13 +6,15 @@ import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react';
 import RollingNumber from '../../components/RollingNumber.jsx';
 import { Button, Card } from '../../components/ui.jsx';
 import { formatMoney, signedMoney } from '../../lib/money.js';
-import { changePct, formatPct, formatPrice, formatQty, tone, usePrice, usePrices } from '../../lib/market.js';
+import { changePct, formatPct, formatPrice, tone, usePrice, usePrices } from '../../lib/market.js';
 import { dayChange, liveValue } from './format.js';
 import ModeSwitch from './ModeSwitch.jsx';
+import AssetDetails from './AssetDetails.jsx';
 import SimpleChart from './SimpleChart.jsx';
 import SimpleTrade from './SimpleTrade.jsx';
 import SymbolSearch from './SymbolSearch.jsx';
 
+const pctAbs = (n) => `${n.toFixed(2)}%`;
 const RANGE_TEXT = { '1D': 'today', '1W': 'past week', '1M': 'past month', '1Y': 'past year', ALL: 'all time' };
 
 export default function SimpleInvest({ familyId, data, symbol, onSymbol, dealOpen = false }) {
@@ -38,10 +40,10 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol, dealOpe
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-6">
         <Card className="flex flex-col gap-4">
           <SelectedAssetHeader familyId={familyId} symbol={symbol} meta={meta} hover={hover} span={span} />
           <SimpleChart familyId={familyId} symbol={symbol} onHover={setHover} onChange={setSpan} />
-          {pos && <SelectedPositionStrip familyId={familyId} pos={pos} />}
           {pos?.side === 'short' ? (
             <p className="text-center text-[14px] text-muted">This is a short. Switch to Advanced to cover it.</p>
           ) : (
@@ -51,6 +53,10 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol, dealOpe
             </div>
           )}
         </Card>
+        <Card>
+          <AssetDetails familyId={familyId} symbol={symbol} pos={pos} />
+        </Card>
+        </div>
 
         <div className="flex flex-col gap-4">
           <SymbolSearch familyId={familyId} onPick={(s) => onSymbol(s)} placeholder="Find a stock or coin" />
@@ -116,34 +122,26 @@ const PortfolioTotal = memo(function PortfolioTotal({ familyId, positions }) {
 const SelectedAssetHeader = memo(function SelectedAssetHeader({ familyId, symbol, meta, hover, span }) {
   const quote = usePrice(familyId, symbol);
   const shownPrice = hover?.price ?? quote?.price ?? meta?.price;
-  const spanPct = span ? changePct(hover?.price ?? span.last, span.first) : null;
+  const endPrice = hover?.price ?? (Number.isFinite(Number(quote?.price)) ? Number(quote.price) : span?.last);
+  const spanPct = span ? changePct(endPrice, span.first) : null;
+  const spanCents = span && Number.isFinite(endPrice) ? Math.round((endPrice - span.first) * 100) : null;
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="truncate text-[15px] text-muted">{meta?.name ?? symbol}</p>
         <p className="display text-[36px] tabular-nums"><RollingNumber value={Number(shownPrice)} format={formatPrice} pulse={!hover} /></p>
         {spanPct != null && (
-          <p className={`text-[15px] font-semibold tabular-nums ${tone(spanPct)}`}>
-            {formatPct(spanPct)} <span className="font-medium text-muted">{hover ? '' : RANGE_TEXT[span.range]}</span>
+          <p className={`flex items-center gap-1 text-[15px] font-semibold tabular-nums ${tone(spanPct)}`}>
+            {spanPct >= 0 ? <ArrowUpRight className="size-4" /> : <ArrowDownRight className="size-4" />}
+            <span>
+              {spanCents != null && <><RollingNumber value={Math.abs(spanCents)} format={formatMoney} />{' '}</>}
+              (<RollingNumber value={Math.abs(spanPct)} format={pctAbs} />)
+              <span className="font-medium text-muted"> {hover ? '' : RANGE_TEXT[span.range]}</span>
+            </span>
           </p>
         )}
       </div>
       <AssetBadge symbol={symbol} size={48} />
-    </div>
-  );
-});
-
-const SelectedPositionStrip = memo(function SelectedPositionStrip({ familyId, pos }) {
-  const quote = usePrice(familyId, pos.symbol);
-  const posLive = liveValue(pos, quote?.price);
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-surface-2/60 px-4 py-3 text-[15px]">
-      <span className="text-muted">
-        {pos.side === 'short' ? 'Short' : 'You own'} {formatQty(pos.quantity.replace('-', ''))} {pos.kind === 'crypto' ? '' : 'shares'}
-      </span>
-      <span className="font-semibold tabular-nums">
-        {formatMoney(posLive.value)} <span className={tone(posLive.gain)}>{signedMoney(posLive.gain)}</span>
-      </span>
     </div>
   );
 });

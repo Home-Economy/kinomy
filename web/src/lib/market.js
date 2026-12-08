@@ -188,3 +188,11 @@ export function sanitizeDecimal(text, places = 8) {
 }
 
 export const RANGES = ['1D', '1W', '1M', '3M', '1Y', '5Y', 'ALL'];
+
+const compact = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 2 });
+
+/** "$43.7B" for big dollar amounts (a decimal string or number of dollars). */
+export function formatCompactUsd(v) {
+  const n = Number(v);
+  return v == null || !Number.isFinite(n) ? '—' : compact.format(n);
+}
