@@ -130,3 +130,12 @@ export async function bars(symbol, timeframe, start) {
   } while (pageToken && out.length < 20_000);
   return out;
 }
+
+// Today's and yesterday's daily bars (IEX): {day: {o,h,l,c,v}, prev: {...}} or null.
+export async function snapshot(symbol) {
+  if (!hasAlpaca()) return null;
+  const body = await fetchJson(
+    `${config.alpacaDataUrl}/v2/stocks/${encodeURIComponent(symbol)}/snapshot?feed=iex`, { headers: alpacaHeaders() });
+  if (!body) return null;
+  return { day: body.dailyBar ?? null, prev: body.prevDailyBar ?? null };
+}

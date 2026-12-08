@@ -122,3 +122,8 @@ export async function candles(productId, granularity, startSec, endSec) {
   const seen = new Set();
   return out.filter((b) => !seen.has(b.t) && seen.add(b.t)).sort((a, b) => a.t - b.t);
 }
+
+// 24-hour stats: {open, high, low, last, volume, volume_30day} as strings (volume in coins).
+export async function stats(productId) {
+  return fetchJson(`${config.coinbaseRestUrl}/products/${encodeURIComponent(productId)}/stats`);
+}

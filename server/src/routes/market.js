@@ -6,6 +6,7 @@
 //   (IEX) bars or Coinbase candles, cached in memory. With interval (5s ...
 //   1w) the bars are that size over a fitting lookback and range is ignored;
 //   5s and 15s bars are built from recorded trades.
+// GET /api/market/stats?family_id&symbol        -> day, 52-week and all-time stats
 // GET /api/market/quote?family_id&symbol        -> api.instrument(...)
 //   Refreshes a stock's price by REST (at most every 5 s per symbol) when it
 //   isn't streaming, then returns the instrument.
@@ -146,6 +147,77 @@ async function barAccess(req) {
   }
 }
 
+/** Bars for a range (or interval), through the shared cache. */
+async function loadBars(inst, range, interval = null) {
+  const key = interval ? `${inst.symbol}:i:${interval}` : `${inst.symbol}:${range}`;
+  const hit = cached(key);
+  if (hit) return hit;
+  let pending = inflight.get(key);
+  if (!pending) {
+    pending = (interval ? fetchIntervalBars(inst, interval) : fetchBars(inst, range))
+      .then((fresh) => {
+        const secs = interval ? INTERVALS[interval].secs : null;
+        const ttl = secs == null ? (range === '1D' ? 60_000 : 3_600_000)
+          : secs < 60 ? 2_000 : secs < 3600 ? 15_000 : secs < DAY ? 300_000 : 1_800_000;
+        remember(key, fresh, ttl);
+        return fresh;
+      })
+      .finally(() => inflight.delete(key));
+    inflight.set(key, pending);
+  }
+  try {
+    return await pending;
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error(`bars ${key}: ${err.message}`);
+    throw new HttpError(502, 'market_data_unavailable');
+  }
+}
+
+/** Highest high and lowest low (with when the high was) over bars. */
+function extremes(bars) {
+  let high = null;
+  let low = null;
+  let highAt = null;
+  for (const b of bars) {
+    if (high == null || Number(b.h) > Number(high)) { high = b.h; highAt = b.t; }
+    if (low == null || Number(b.l) < Number(low)) low = b.l;
+  }
+  return { high: high == null ? null : String(high), low: low == null ? null : String(low), highAt };
+}
+
+const str = (v) => (v == null || v === '' ? null : String(v));
+
+async function computeStats(inst) {
+  const yearBars = loadBars(inst, '1Y').catch(() => []);
+  if (inst.kind === 'crypto') {
+    const [day, year, all] = await Promise.all([
+      coinbase.stats(inst.symbol).catch(() => null),
+      yearBars,
+      loadBars(inst, 'ALL').catch(() => []),
+    ]);
+    const y = extremes(year);
+    const a = extremes(all);
+    const last = Number(day?.last);
+    const usd = (v) => (Number.isFinite(Number(v)) && Number.isFinite(last) ? String(Math.round(Number(v) * last)) : null);
+    return {
+      open: str(day?.open), high: str(day?.high), low: str(day?.low),
+      volume: str(day?.volume), volume_usd: usd(day?.volume), volume_30d_usd: usd(day?.volume_30day),
+      high_52w: y.high, low_52w: y.low,
+      all_time_high: a.high, all_time_high_at: a.highAt ? new Date(a.highAt * 1000).toISOString() : null,
+    };
+  }
+  const [snap, year] = await Promise.all([
+    hasAlpaca() ? alpaca.snapshot(inst.symbol).catch(() => null) : null,
+    yearBars,
+  ]);
+  const y = extremes(year);
+  return {
+    open: str(snap?.day?.o), high: str(snap?.day?.h), low: str(snap?.day?.l),
+    high_52w: y.high, low_52w: y.low,
+  };
+}
+
 export const marketRouter = Router();
 
 marketRouter.get('/market/bars', async (req, res, next) => {
@@ -156,35 +228,36 @@ marketRouter.get('/market/bars', async (req, res, next) => {
     if (interval && !Object.hasOwn(INTERVALS, interval)) throw new HttpError(400, 'invalid_input', 'interval');
     const inst = await barAccess(req);
     if (!inst?.ok) return sendResult(res, inst);
-    const key = interval ? `${inst.symbol}:i:${interval}` : `${inst.symbol}:${range}`;
-    let bars = cached(key);
-    if (!bars) {
-      let pending = inflight.get(key);
-      if (!pending) {
-        pending = (interval ? fetchIntervalBars(inst, interval) : fetchBars(inst, range))
-          .then((fresh) => {
-            const secs = interval ? INTERVALS[interval].secs : null;
-            const ttl = secs == null ? (range === '1D' ? 60_000 : 3_600_000)
-              : secs < 60 ? 2_000 : secs < 3600 ? 15_000 : secs < DAY ? 300_000 : 1_800_000;
-            remember(key, fresh, ttl);
-            return fresh;
-          })
-          .finally(() => inflight.delete(key));
-        inflight.set(key, pending);
-      }
-      try {
-        bars = await pending;
-      } catch (err) {
-        if (err instanceof HttpError) throw err;
-        console.error(`bars ${key}: ${err.message}`);
-        throw new HttpError(502, 'market_data_unavailable');
-      }
-    }
+    const bars = await loadBars(inst, range, interval);
     const maxAge = interval
       ? (INTERVALS[interval].secs < 60 ? 1 : INTERVALS[interval].secs < 3600 ? 15 : 60)
       : (range === '1D' ? 30 : 300);
     res.set('Cache-Control', `private, max-age=${maxAge}`);
     res.json({ ok: true, symbol: inst.symbol, range, interval, bars });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/market/stats?family_id&symbol -> { ok, symbol, kind, stats }
+//   Day open/high/low, 52-week range; coins add 24 h and 30 d volume (USD)
+//   and the all-time high on Coinbase. Prices are decimal strings, null when
+//   the vendor has nothing.
+const statsCache = new Map();
+marketRouter.get('/market/stats', async (req, res, next) => {
+  try {
+    const inst = await barAccess(req);
+    if (!inst?.ok) return sendResult(res, inst);
+    let hit = statsCache.get(inst.symbol);
+    if (!hit || hit.expires < Date.now()) {
+      // computeStats swallows vendor errors, so a cached promise never rejects.
+      hit = { promise: computeStats(inst), expires: Date.now() + 60_000 };
+      statsCache.set(inst.symbol, hit);
+      if (statsCache.size > CACHE_MAX) statsCache.delete(statsCache.keys().next().value);
+    }
+    const stats = await hit.promise;
+    res.set('Cache-Control', 'private, max-age=30');
+    res.json({ ok: true, symbol: inst.symbol, kind: inst.kind, stats });
   } catch (err) {
     next(err);
   }

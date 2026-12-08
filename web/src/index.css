@@ -166,7 +166,7 @@
 
 /* RollingNumber (components/RollingNumber.jsx): odometer digits. */
 .rolling-digit { height: 1lh; }
-.rolling-column { transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05); }
+.rolling-column { transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
 .rolling-char { animation: rolling-in 0.35s ease-out both; }
 @keyframes rolling-in { from { opacity: 0; transform: translateY(0.3em); } to { opacity: 1; transform: none; } }
 
