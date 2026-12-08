@@ -63,7 +63,8 @@ export async function callApi(userId, fn, args = {}, { readOnly = false } = {}) 
 // Calls multiple read-only api.* functions in a single READ ONLY transaction
 // and a single SQL round trip. If any call raises an error (e.g. a speculative
 // startup fetch for a stale family_id), falls back to per-call SAVEPOINTs so
-// every other call in the batch still succeeds.
+// every other call in the batch still succeeds. The fallback is read-write so
+// `me` can create a first-time caller's users row.
 export async function callApiBatch(userId, calls) {
   if (!calls.length) return [];
   const claimsJson = JSON.stringify({ sub: userId });
@@ -96,6 +97,6 @@ export async function callApiBatch(userId, calls) {
         }
       }
       return out;
-    }, { readOnly: true });
+    });
   }
 }
