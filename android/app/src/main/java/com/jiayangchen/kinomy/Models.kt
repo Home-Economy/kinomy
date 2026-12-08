@@ -138,6 +138,8 @@ data class StoreItem(
     val itemId: String,
     val name: String,
     val emoji: String? = null,
+    /** A sticker id from [Stickers.all]; unknown ids fall back to the emoji. */
+    val icon: String? = null,
     val photoPath: String? = null,
     val priceCents: Long,
     /** null = unlimited. */
@@ -164,6 +166,7 @@ data class SaleLine(
     val itemId: String? = null,
     val name: String,
     val emoji: String? = null,
+    val icon: String? = null,
     val unitPriceCents: Long,
     val quantity: Int,
 )
@@ -188,7 +191,8 @@ data class StoreSale(
     val cardLast4: String? = null,
 ) {
     val title: String get() = memo ?: "Store"
-    val emoji: String? get() = lines.firstOrNull { it.emoji != null }?.emoji
+    /** The first line with a picture, for the sale's icon. */
+    val artLine: SaleLine? get() = lines.firstOrNull { it.icon != null || it.emoji != null }
     val methodLabel: String
         get() = when (method) {
             "phone" -> "Bought on their phone"

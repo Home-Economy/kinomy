@@ -6,9 +6,9 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,15 +19,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role as SemanticRole
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private val emojiSuggestions = listOf("🍫", "🍬", "🍦", "🍕", "📺", "🎮", "📱", "🛌", "🍽️", "🚗", "🎬", "⭐")
 
 /** Add or edit a store item (parents). */
 @Composable
@@ -37,7 +38,8 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
     val action = remember { FeatureAction() }
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
     var emoji by rememberSaveable { mutableStateOf(item?.emoji.orEmpty()) }
-    var useEmoji by rememberSaveable { mutableStateOf(item?.photoPath == null) }
+    var icon by rememberSaveable { mutableStateOf(item?.icon) }
+    var useSticker by rememberSaveable { mutableStateOf(item?.photoPath == null) }
     var photoPath by rememberSaveable { mutableStateOf(item?.photoPath) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var uploading by remember { mutableStateOf(false) }
@@ -68,25 +70,35 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
     FeaturePage(if (item == null) "New item" else "Edit item", close, action) {
         FeatureInput(name, { if (it.length <= 40) name = it }, "Name")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(true to "Emoji", false to "Photo").forEachIndexed { index, (value, label) ->
-                SegmentedButton(useEmoji == value, { useEmoji = value },
+            listOf(true to "Sticker", false to "Photo").forEachIndexed { index, (value, label) ->
+                SegmentedButton(useSticker == value, { useSticker = value },
                     SegmentedButtonDefaults.itemShape(index, 2), icon = {}) { Text(label) }
             }
         }
-        if (useEmoji) {
-            emojiSuggestions.chunked(6).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    row.forEach { option ->
-                        Box(
-                            Modifier.size(46.dp).clip(CircleShape)
-                                .background(if (emoji == option) Cobalt.Accent else Cobalt.Surface2)
-                                .clickable(role = SemanticRole.RadioButton) { emoji = option },
-                            contentAlignment = Alignment.Center,
-                        ) { Text(option, fontSize = 24.sp) }
+        if (useSticker) {
+            Stickers.groups.forEach { group ->
+                Text(group, style = MaterialTheme.typography.labelMedium, color = Cobalt.Muted)
+                Stickers.all.filter { it.group == group }.chunked(5).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { sticker ->
+                            val selected = icon == sticker.id
+                            Box(
+                                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Cobalt.Surface2)
+                                    .border(if (selected) 2.dp else 0.dp, Cobalt.Accent, RoundedCornerShape(16.dp))
+                                    .clickable(role = SemanticRole.RadioButton) {
+                                        icon = sticker.id
+                                        emoji = sticker.emoji
+                                    }
+                                    .semantics { contentDescription = sticker.label; this.selected = selected },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Image(painterResource(sticker.drawable), null, Modifier.size(40.dp), contentScale = ContentScale.Fit)
+                            }
+                        }
                     }
                 }
             }
-            FeatureInput(emoji, { emoji = it }, "Or any emoji")
+            FeatureInput(if (icon == null) emoji else "", { icon = null; emoji = it }, "Something else? Use an emoji")
         } else {
             Box(
                 Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(28.dp)).background(Cobalt.Surface2)
@@ -114,13 +126,15 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
             Switch(kidCanBuy, { kidCanBuy = it })
         }
         FeatureButton(if (item == null) "Add to store" else "Save", action,
-            trimmedName.isNotEmpty() && priceCents in 1..100_000 && !uploading && (useEmoji || photoPath != null)) {
+            trimmedName.isNotEmpty() && priceCents in 1..100_000 && !uploading && (useSticker || photoPath != null)) {
             app.api.call<ItemSaved>("save_store_item",
                 "family_id" to app.familyId,
                 "item_id" to item?.itemId,
                 "name" to trimmedName,
-                "emoji" to if (useEmoji) emoji.trim().ifEmpty { null } else null,
-                "photo_path" to if (useEmoji) null else photoPath,
+                // A sticker saves its emoji too, so apps without stickers still show one.
+                "emoji" to if (useSticker) emoji.trim().ifEmpty { null } else null,
+                "icon" to if (useSticker) icon else null,
+                "photo_path" to if (useSticker) null else photoPath,
                 "price_cents" to priceCents,
                 "stock" to stock.toIntOrNull(),
                 "kid_can_buy" to kidCanBuy,

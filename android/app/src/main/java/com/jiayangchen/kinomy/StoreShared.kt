@@ -29,6 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.OffsetDateTime
@@ -81,7 +83,7 @@ internal fun relativeTime(value: String?): String {
     }.getOrDefault(value)
 }
 
-/** An item's picture: its photo (private, loaded through the API), else its emoji, else a bag. */
+/** An item's picture: its photo (private, loaded through the API), else its sticker, else its emoji, else a bag. */
 @Composable
 fun ItemArt(app: AppModel, item: StoreItem, emojiSize: Int = 44, modifier: Modifier = Modifier) {
     val maxPx = if (emojiSize <= 28) 192 else 480
@@ -102,11 +104,14 @@ fun ItemArt(app: AppModel, item: StoreItem, emojiSize: Int = 44, modifier: Modif
     }
     Box(modifier.background(Cobalt.Surface2), contentAlignment = Alignment.Center) {
         val photo = image
+        val sticker = Stickers.find(item.icon)
         when {
             photo != null -> {
                 val bitmap = remember(photo) { photo.asImageBitmap() }
                 Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
+            sticker != null -> Image(painterResource(sticker.drawable), null, Modifier.fillMaxSize(.72f),
+                contentScale = ContentScale.Fit)
             !item.emoji.isNullOrEmpty() -> Text(item.emoji, fontSize = emojiSize.sp)
             else -> Icon(painterResource(R.drawable.ic_store), null, Modifier.size((emojiSize * .6f).dp), tint = Cobalt.Muted)
         }
@@ -155,10 +160,18 @@ fun ItemTile(app: AppModel, item: StoreItem, badge: Int = 0, onClick: () -> Unit
 @Composable
 private fun SaleIcon(sale: StoreSale) {
     Box(Modifier.size(40.dp).background(Cobalt.Surface2, CircleShape), contentAlignment = Alignment.Center) {
-        val emoji = sale.emoji
-        if (emoji != null) Text(emoji, fontSize = 20.sp)
+        val line = sale.artLine
+        if (line != null) LineArt(line.icon, line.emoji, 22.dp)
         else Icon(painterResource(R.drawable.ic_store), null, Modifier.size(18.dp), tint = Cobalt.AccentText)
     }
+}
+
+/** A receipt or cart line's picture at row size: its sticker, else its emoji, else a dot. */
+@Composable
+fun LineArt(icon: String?, emoji: String?, size: Dp = 20.dp) {
+    val sticker = Stickers.find(icon)
+    if (sticker != null) Image(painterResource(sticker.drawable), null, Modifier.size(size), contentScale = ContentScale.Fit)
+    else Text(emoji ?: "•", fontSize = with(LocalDensity.current) { size.toSp() })
 }
 
 /** A sale in a list. The subtitle defaults to its status and when. */

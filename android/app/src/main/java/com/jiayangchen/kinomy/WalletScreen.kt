@@ -132,8 +132,8 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                     Panel {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).background(Cobalt.Surface2, CircleShape), contentAlignment = Alignment.Center) {
-                                val emoji = sale.emoji
-                                if (emoji != null) Text(emoji)
+                                val line = sale.artLine
+                                if (line != null) LineArt(line.icon, line.emoji, 22.dp)
                                 else Icon(painterResource(R.drawable.ic_store), null, Modifier.size(18.dp), tint = Cobalt.AccentText)
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

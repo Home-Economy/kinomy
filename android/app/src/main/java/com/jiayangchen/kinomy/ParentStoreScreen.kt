@@ -257,7 +257,7 @@ internal fun SaleDetail(app: AppModel, sale: StoreSale, close: () -> Unit) {
             shown.lines.forEachIndexed { index, line ->
                 if (index > 0) HorizontalDivider(color = Cobalt.Divider)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(line.emoji ?: "•", Modifier.width(28.dp))
+                    Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { LineArt(line.icon, line.emoji) }
                     Column(Modifier.weight(1f)) {
                         Text(if (line.quantity > 1) "${line.name} ×${line.quantity}" else line.name,
                             style = MaterialTheme.typography.bodyLarge)

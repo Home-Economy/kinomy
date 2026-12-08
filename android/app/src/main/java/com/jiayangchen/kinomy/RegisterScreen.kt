@@ -280,7 +280,7 @@ private fun ItemsPane(app: AppModel, session: RegisterSession, store: StoreModel
                 session.cart.lines.forEachIndexed { index, line ->
                     if (index > 0) HorizontalDivider(color = Cobalt.Divider)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(line.item.emoji ?: "•", Modifier.width(28.dp))
+                        Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { LineArt(line.item.icon, line.item.emoji) }
                         Text(line.item.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         FilledTonalButton({ session.cart = session.cart.set(line.item, line.quantity - 1) }) { Text("−") }
                         Text("${line.quantity}", Modifier.widthIn(min = 24.dp), textAlign = TextAlign.Center,
