@@ -123,6 +123,10 @@ export const READ_ONLY_FUNCTIONS = new Set([
   'leaderboard', 'drawings', 'desk_layout',
 ]);
 
+// `me` is batchable (the batch path retries without READ ONLY), but it creates the
+// caller's users row on first sight, so a single call must not run READ ONLY.
+const WRITES_USER_ROW = new Set(['me']);
+
 const MAX_BATCH_CALLS = 12;
 
 function validateRpcArgs(fn, rawBody) {
@@ -192,7 +196,9 @@ rpcRouter.post('/rpc/:fn', async (req, res, next) => {
   try {
     const fn = req.params.fn;
     const args = validateRpcArgs(fn, req.body);
-    const result = await callApi(req.userId, fn, args, { readOnly: READ_ONLY_FUNCTIONS.has(fn) });
+    const result = await callApi(req.userId, fn, args, {
+      readOnly: READ_ONLY_FUNCTIONS.has(fn) && !WRITES_USER_ROW.has(fn),
+    });
     sendResult(res, result);
   } catch (err) {
     next(err);
