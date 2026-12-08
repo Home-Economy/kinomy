@@ -41,7 +41,7 @@ struct ItemArt: View {
       } else if let sticker = Stickers.find(item.icon) {
         GeometryReader { geo in
           Image(sticker.imageName).resizable().scaledToFit()
-            .frame(width: geo.size.width * 0.72, height: geo.size.height * 0.72)
+            .frame(width: geo.size.width * 0.78, height: geo.size.height * 0.78)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       } else if let emoji = item.emoji, !emoji.isEmpty {

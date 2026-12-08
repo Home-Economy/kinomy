@@ -110,7 +110,7 @@ fun ItemArt(app: AppModel, item: StoreItem, emojiSize: Int = 44, modifier: Modif
                 val bitmap = remember(photo) { photo.asImageBitmap() }
                 Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
-            sticker != null -> Image(painterResource(sticker.drawable), null, Modifier.fillMaxSize(.72f),
+            sticker != null -> Image(painterResource(sticker.drawable), null, Modifier.fillMaxSize(.78f),
                 contentScale = ContentScale.Fit)
             !item.emoji.isNullOrEmpty() -> Text(item.emoji, fontSize = emojiSize.sp)
             else -> Icon(painterResource(R.drawable.ic_store), null, Modifier.size((emojiSize * .6f).dp), tint = Cobalt.Muted)

@@ -6,7 +6,7 @@ import { centsToInput, parseCents } from '../../lib/money.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import ItemArt from './ItemArt.jsx';
-import { STICKER_GROUPS, STICKERS } from './stickers.js';
+import { STICKER_GROUPS, STICKERS, stickerFor } from './stickers.js';
 
 /** Add or edit a store item (parents). */
 export default function ItemEditorModal({ item, onClose, onSaved }) {
@@ -49,6 +49,7 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
         family_id: familyId, item_id: item?.item_id ?? null, name,
         // A sticker saves its emoji too, so apps without stickers still show one.
         emoji: art === 'sticker' ? emoji : null, icon: art === 'sticker' ? icon : null,
+        clear_icon: art === 'sticker' && icon === null,
         photo_path: art === 'photo' ? photoPath : null,
         price_cents: cents, stock: stock === '' ? null : Number(stock), kid_can_buy: kidCanBuy,
         // What the editor showed: stock only changes if the parent changed it.
@@ -70,6 +71,11 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
         <Segmented label="Picture" value={art} onChange={setArt} options={[['sticker', 'Sticker'], ['photo', 'Photo']]} />
         {art === 'sticker' ? (
           <div className="flex flex-col gap-4">
+            {icon && !stickerFor(icon) && (
+              <p role="status" className="text-sm text-muted">
+                {emoji && <span aria-hidden>{emoji} </span>}Current sticker (from a newer version)
+              </p>
+            )}
             {STICKER_GROUPS.map((group) => (
               <div key={group}>
                 <h3 className="mb-2 text-[13px] font-semibold text-muted">{group}</h3>

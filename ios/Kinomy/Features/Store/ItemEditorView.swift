@@ -70,6 +70,13 @@ struct ItemEditorView: View {
 
   private var stickerPicker: some View {
     VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+      if let icon, Stickers.find(icon) == nil {
+        HStack {
+          if !emoji.isEmpty { Text(emoji).accessibilityHidden(true) }
+          Text("Current sticker (from a newer version)")
+        }
+        .font(Theme.body(13, weight: .medium)).foregroundStyle(Theme.muted)
+      }
       ForEach(Stickers.groups, id: \.self) { group in
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
           Text(group).font(Theme.body(13, weight: .semibold)).foregroundStyle(Theme.muted)
@@ -97,7 +104,12 @@ struct ItemEditorView: View {
       }
       LabeledField("Something else? Use an emoji", text: Binding(
         get: { icon == nil ? emoji : "" },
-        set: { icon = nil; emoji = $0 }
+        set: { value in
+          // SwiftUI can write the displayed empty value when the field gets focus.
+          guard icon == nil || !value.isEmpty else { return }
+          icon = nil
+          emoji = value
+        }
       ), prompt: "😀")
     }
   }
@@ -148,6 +160,7 @@ struct ItemEditorView: View {
       // A sticker saves its emoji too, so apps without stickers still show one.
       "emoji": useSticker ? (emoji.trimmed.isEmpty ? nil : emoji.trimmed) : nil,
       "icon": useSticker ? icon : nil,
+      "clear_icon": useSticker && icon == nil,
       "photo_path": useSticker ? nil : photoPath,
       "price_cents": priceCents, "stock": Int(stockText), "kid_can_buy": kidCanBuy,
       // What the editor showed: stock only changes if the parent changed it.

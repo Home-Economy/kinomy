@@ -76,6 +76,13 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
             }
         }
         if (useSticker) {
+            if (icon != null && Stickers.find(icon) == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (emoji.isNotEmpty()) Text(emoji, style = MaterialTheme.typography.labelMedium)
+                    Text("Current sticker (from a newer version)", style = MaterialTheme.typography.labelMedium,
+                        color = Cobalt.Muted)
+                }
+            }
             Stickers.groups.forEach { group ->
                 Text(group, style = MaterialTheme.typography.labelMedium, color = Cobalt.Muted)
                 Stickers.all.filter { it.group == group }.chunked(5).forEach { row ->
@@ -98,7 +105,12 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
                     }
                 }
             }
-            FeatureInput(if (icon == null) emoji else "", { icon = null; emoji = it }, "Something else? Use an emoji")
+            FeatureInput(if (icon == null) emoji else "", { value ->
+                if (icon == null || value.isNotEmpty()) {
+                    icon = null
+                    emoji = value
+                }
+            }, "Something else? Use an emoji")
         } else {
             Box(
                 Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(28.dp)).background(Cobalt.Surface2)
@@ -134,6 +146,7 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
                 // A sticker saves its emoji too, so apps without stickers still show one.
                 "emoji" to if (useSticker) emoji.trim().ifEmpty { null } else null,
                 "icon" to if (useSticker) icon else null,
+                "clear_icon" to (useSticker && icon == null),
                 "photo_path" to if (useSticker) null else photoPath,
                 "price_cents" to priceCents,
                 "stock" to stock.toIntOrNull(),
