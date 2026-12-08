@@ -90,6 +90,7 @@ async function fetchIntervalBars(inst, interval) {
 // Small LRU: Map keeps insertion order; re-insert on hit.
 const CACHE_MAX = 500;
 const cache = new Map();
+const inflight = new Map();
 function cached(key) {
   const hit = cache.get(key);
   if (!hit || hit.expires < Date.now()) return null;
@@ -102,8 +103,8 @@ function remember(key, value, ttlMs) {
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
 }
 
-const etDate = (unixSec) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(unixSec * 1000));
+const ET_DATE_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
+const etDate = (unixSec) => ET_DATE_FMT.format(new Date(unixSec * 1000));
 
 async function fetchBars(inst, range) {
   const r = RANGES[range];
@@ -129,6 +130,22 @@ async function instrumentFor(req) {
   return callApi(req.userId, 'instrument', { family_id: familyId, symbol });
 }
 
+async function barAccess(req) {
+  const { family_id: familyId, symbol } = req.query;
+  if (typeof familyId !== 'string' || typeof symbol !== 'string' || symbol.length > 20) {
+    throw new HttpError(400, 'invalid_input');
+  }
+  try {
+    return await callApi(req.userId, 'instrument_access', { family_id: familyId, symbol });
+  } catch (err) {
+    // Graceful fallback if migration 0037 hasn't been applied yet.
+    if (err?.code === '42883') {
+      return callApi(req.userId, 'instrument', { family_id: familyId, symbol });
+    }
+    throw err;
+  }
+}
+
 export const marketRouter = Router();
 
 marketRouter.get('/market/bars', async (req, res, next) => {
@@ -137,24 +154,36 @@ marketRouter.get('/market/bars', async (req, res, next) => {
     if (!Object.hasOwn(RANGES, range)) throw new HttpError(400, 'invalid_input', 'range');
     const interval = typeof req.query.interval === 'string' && req.query.interval ? req.query.interval : null;
     if (interval && !Object.hasOwn(INTERVALS, interval)) throw new HttpError(400, 'invalid_input', 'interval');
-    const inst = await instrumentFor(req);
+    const inst = await barAccess(req);
     if (!inst?.ok) return sendResult(res, inst);
     const key = interval ? `${inst.symbol}:i:${interval}` : `${inst.symbol}:${range}`;
     let bars = cached(key);
     if (!bars) {
+      let pending = inflight.get(key);
+      if (!pending) {
+        pending = (interval ? fetchIntervalBars(inst, interval) : fetchBars(inst, range))
+          .then((fresh) => {
+            const secs = interval ? INTERVALS[interval].secs : null;
+            const ttl = secs == null ? (range === '1D' ? 60_000 : 3_600_000)
+              : secs < 60 ? 2_000 : secs < 3600 ? 15_000 : secs < DAY ? 300_000 : 1_800_000;
+            remember(key, fresh, ttl);
+            return fresh;
+          })
+          .finally(() => inflight.delete(key));
+        inflight.set(key, pending);
+      }
       try {
-        bars = interval ? await fetchIntervalBars(inst, interval) : await fetchBars(inst, range);
+        bars = await pending;
       } catch (err) {
         if (err instanceof HttpError) throw err;
         console.error(`bars ${key}: ${err.message}`);
         throw new HttpError(502, 'market_data_unavailable');
       }
-      const secs = interval ? INTERVALS[interval].secs : null;
-      const ttl = secs == null ? (range === '1D' ? 60_000 : 3_600_000)
-        : secs < 60 ? 2_000 : secs < 3600 ? 15_000 : 60_000;
-      remember(key, bars, ttl);
     }
-    res.set('Cache-Control', `private, max-age=${interval && INTERVALS[interval].secs < 60 ? 1 : 30}`);
+    const maxAge = interval
+      ? (INTERVALS[interval].secs < 60 ? 1 : INTERVALS[interval].secs < 3600 ? 15 : 60)
+      : (range === '1D' ? 30 : 300);
+    res.set('Cache-Control', `private, max-age=${maxAge}`);
     res.json({ ok: true, symbol: inst.symbol, range, interval, bars });
   } catch (err) {
     next(err);
@@ -162,6 +191,16 @@ marketRouter.get('/market/bars', async (req, res, next) => {
 });
 
 const lastPoll = new Map();
+let cachedMarketOpen = { open: false, expires: 0 };
+
+async function isMarketOpen(userId, familyId) {
+  const now = Date.now();
+  if (now < cachedMarketOpen.expires) return cachedMarketOpen.open;
+  const status = await callApi(userId, 'market_status', { family_id: familyId });
+  const open = Boolean(status?.market_open);
+  cachedMarketOpen = { open, expires: now + 15_000 };
+  return open;
+}
 
 marketRouter.get('/market/quote', async (req, res, next) => {
   try {
@@ -171,8 +210,7 @@ marketRouter.get('/market/quote', async (req, res, next) => {
     const now = Date.now();
     if (inst.kind !== 'crypto' && stale && hasAlpaca() && now - (lastPoll.get(inst.symbol) || 0) > 5_000) {
       lastPoll.set(inst.symbol, now);
-      const status = await callApi(req.userId, 'market_status', { family_id: req.query.family_id });
-      if (status?.market_open) {
+      if (await isMarketOpen(req.userId, req.query.family_id)) {
         try {
           const t = await alpaca.latestTrade(inst.symbol);
           if (t) {

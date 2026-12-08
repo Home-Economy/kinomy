@@ -1,6 +1,7 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { authMiddleware, requireUser } from './auth.js';
+import { compressMiddleware } from './compress.js';
 import { errorHandler } from './errors.js';
 import { rpcRouter } from './routes/rpc.js';
 import { photosRouter } from './routes/photos.js';
@@ -25,6 +26,7 @@ export function createApp() {
   app.use(kidLoginRouter);
 
   // 96kb: chart drawings may be up to 64 KB of JSON.
+  app.use('/api', compressMiddleware());
   app.use('/api', express.json({ limit: '96kb' }));
   app.use('/api', authMiddleware(), requireUser);
   app.use('/api', rateLimit({
@@ -33,6 +35,7 @@ export function createApp() {
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     keyGenerator: (req) => req.userId,
+    skip: (req) => req.method === 'GET' && req.path.endsWith('/photo'),
     message: { ok: false, error: 'rate_limited' },
   }));
   app.use('/api', rpcRouter, marketRouter, photosRouter, storePhotosRouter, adminRouter);

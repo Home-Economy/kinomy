@@ -6,8 +6,8 @@ import path from 'node:path';
 
 const LOCAL_DIR = path.resolve(process.env.LOCAL_STORAGE_DIR || '.data/uploads');
 
-// chores/<uuid>/<uuid>/<name>.jpg only: no traversal, no surprises.
-const SAFE_PATH = /^chores\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[A-Za-z0-9._-]{1,100}$/;
+// chores/<uuid>/<uuid>/<name>.jpg or store/<uuid>/<name>.jpg only: no traversal, no surprises.
+const SAFE_PATH = /^(chores\/[0-9a-f-]{36}\/[0-9a-f-]{36}|store\/[0-9a-f-]{36})\/[A-Za-z0-9._-]{1,100}$/;
 
 function check(p) {
   if (!SAFE_PATH.test(p) || p.includes('..')) throw new Error(`unsafe storage path: ${p}`);

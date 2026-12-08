@@ -19,7 +19,8 @@ import { asService } from './db.js';
 import { userIdFromToken } from './auth.js';
 import { events } from './events.js';
 
-const MEMBERSHIP_REFRESH_MS = 60_000;
+// Periodic fallback refresh (instant revocations already arrive via realtime_access).
+const MEMBERSHIP_REFRESH_MS = 5 * 60_000;
 const MAX_SYMBOLS = 50;
 const SYMBOL = /^[A-Z0-9.\-]{1,20}$/;
 
@@ -68,13 +69,48 @@ export function attachRealtime(server) {
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, userId));
   });
 
+  // Symbol -> Set of socket price handlers so price broadcasts only visit
+  // sockets subscribed to that symbol and JSON.stringify runs once per tick.
+  const symbolListeners = new Map();
+  const dispatchPrice = (p) => {
+    const listeners = symbolListeners.get(p.s);
+    if (!listeners || listeners.size === 0) return;
+    const payload = JSON.stringify({ type: 'price', symbol: p.s, price: p.p, time: p.t, prev_close: p.pc });
+    for (const send of listeners) send(p, payload);
+  };
+  events.on('price', dispatchPrice);
+
   wss.on('connection', (ws, userId) => {
     let memberships = [];
     let refreshVersion = 0;
     let verifiedUntil = 0;
     let pendingRefresh;
+    let reconnectTimer;
     // Each symbol keeps the families that requested it.
     const subs = new Map();
+
+    const sendPrice = (p, payload) => {
+      if (ws.readyState !== ws.OPEN || Date.now() >= verifiedUntil) return;
+      const families = subs.get(p.s);
+      if (!families || !memberships.some((m) => families.has(m.family_id) && (p.k === 'crypto' || m.stocks_enabled))) return;
+      ws.send(payload);
+    };
+
+    function addSymbolListener(symbol) {
+      let set = symbolListeners.get(symbol);
+      if (!set) {
+        set = new Set();
+        symbolListeners.set(symbol, set);
+      }
+      set.add(sendPrice);
+    }
+
+    function removeSymbolListener(symbol) {
+      const set = symbolListeners.get(symbol);
+      if (!set) return;
+      set.delete(sendPrice);
+      if (set.size === 0) symbolListeners.delete(symbol);
+    }
 
     function refresh() {
       const version = ++refreshVersion;
@@ -95,11 +131,19 @@ export function attachRealtime(server) {
       for (const symbol of symbols) {
         const families = subs.get(symbol);
         if (msg.type === 'unsubscribe') {
-          if (msg.family_id == null) subs.delete(symbol); // Older clients unsubscribe by symbol.
-          else if (families?.delete(msg.family_id) && !families.size) subs.delete(symbol);
+          if (msg.family_id == null) {
+            subs.delete(symbol); // Older clients unsubscribe by symbol.
+            removeSymbolListener(symbol);
+          } else if (families?.delete(msg.family_id) && !families.size) {
+            subs.delete(symbol);
+            removeSymbolListener(symbol);
+          }
         } else if (memberships.some((m) => m.family_id === msg.family_id)) {
           if (families) families.add(msg.family_id);
-          else if (subs.size < MAX_SYMBOLS) subs.set(symbol, new Set([msg.family_id]));
+          else if (subs.size < MAX_SYMBOLS) {
+            subs.set(symbol, new Set([msg.family_id]));
+            addSymbolListener(symbol);
+          }
         }
       }
     }
@@ -117,17 +161,11 @@ export function attachRealtime(server) {
       if (msg?.type === 'subscribe' || msg?.type === 'unsubscribe') onSubscribe(msg);
     });
 
-    const onPrice = (p) => {
-      if (ws.readyState !== ws.OPEN || Date.now() >= verifiedUntil) return;
-      const families = subs.get(p.s);
-      if (!families || !memberships.some((m) => families.has(m.family_id) && (p.k === 'crypto' || m.stocks_enabled))) return;
-      ws.send(JSON.stringify({ type: 'price', symbol: p.s, price: p.p, time: p.t, prev_close: p.pc }));
-    };
-    events.on('price', onPrice);
-
     const onConnected = () => {
       verifiedUntil = 0;
-      return refresh();
+      clearTimeout(reconnectTimer);
+      // Jitter reconnect refresh to prevent a DB pool stampede across all open sockets.
+      reconnectTimer = setTimeout(() => { refresh(); }, Math.floor(Math.random() * 1500));
     };
     events.on('connected', onConnected);
 
@@ -157,8 +195,10 @@ export function attachRealtime(server) {
     ws.on('close', () => {
       clearInterval(timer);
       clearInterval(ping);
+      clearTimeout(reconnectTimer);
+      for (const symbol of subs.keys()) removeSymbolListener(symbol);
+      subs.clear();
       events.off('event', onEvent);
-      events.off('price', onPrice);
       events.off('connected', onConnected);
     });
   });

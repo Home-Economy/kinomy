@@ -8,6 +8,10 @@ import { pool } from './db.js';
 const port = Number(process.env.PORT || 8787);
 
 const server = http.createServer(createApp());
+// Keep connections alive longer than upstream reverse proxies (Traefik/nginx)
+// to avoid premature socket resets on mobile clients.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 attachRealtime(server);
 await startEvents();
 const stopPush = startPushWorker();

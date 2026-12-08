@@ -91,20 +91,34 @@ export async function latestTrade(productId) {
 }
 
 // Candles (≤ 300 per call), oldest first: [{t, o, h, l, c, v}].
+// Fetches chunks with bounded concurrency (4) to stay under Coinbase's 10 req/s
+// public limit while cutting multi-chunk ranges (1Y/5Y/ALL/4h) by ~3-4x.
 export async function candles(productId, granularity, startSec, endSec) {
-  const out = [];
   const step = granularity * 300;
+  const windows = [];
   for (let from = startSec; from < endSec; from += step) {
-    const to = Math.min(from + step, endSec);
-    const params = new URLSearchParams({
-      granularity: String(granularity),
-      start: new Date(from * 1000).toISOString(),
-      end: new Date(to * 1000).toISOString(),
-    });
-    const rows = await fetchJson(`${config.coinbaseRestUrl}/products/${encodeURIComponent(productId)}/candles?${params}`);
-    // Coinbase rows: [time, low, high, open, close, volume], newest first.
-    for (const r of rows || []) out.push({ t: Number(r[0]), l: r[1], h: r[2], o: r[3], c: r[4], v: r[5] });
+    windows.push([from, Math.min(from + step, endSec)]);
   }
+  const out = [];
+  const encoded = encodeURIComponent(productId);
+  const concurrency = Math.min(4, windows.length || 1);
+  let nextIdx = 0;
+
+  async function worker() {
+    while (nextIdx < windows.length) {
+      const [from, to] = windows[nextIdx++];
+      const params = new URLSearchParams({
+        granularity: String(granularity),
+        start: new Date(from * 1000).toISOString(),
+        end: new Date(to * 1000).toISOString(),
+      });
+      const rows = await fetchJson(`${config.coinbaseRestUrl}/products/${encoded}/candles?${params}`);
+      // Coinbase rows: [time, low, high, open, close, volume], newest first.
+      for (const r of rows || []) out.push({ t: Number(r[0]), l: r[1], h: r[2], o: r[3], c: r[4], v: r[5] });
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, worker));
   const seen = new Set();
   return out.filter((b) => !seen.has(b.t) && seen.add(b.t)).sort((a, b) => a.t - b.t);
 }
