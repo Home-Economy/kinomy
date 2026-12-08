@@ -48,6 +48,18 @@
     "group": "Treats"
   },
   {
+    "id": "cupcake",
+    "label": "Cupcake",
+    "emoji": "🧁",
+    "group": "Treats"
+  },
+  {
+    "id": "chips",
+    "label": "Chips",
+    "emoji": "🥔",
+    "group": "Treats"
+  },
+  {
     "id": "soda",
     "label": "Soda",
     "emoji": "🥤",
@@ -78,6 +90,12 @@
     "group": "Drinks"
   },
   {
+    "id": "slushie",
+    "label": "Slushie",
+    "emoji": "🧊",
+    "group": "Drinks"
+  },
+  {
     "id": "pizza",
     "label": "Pizza",
     "emoji": "🍕",
@@ -99,6 +117,12 @@
     "id": "taco",
     "label": "Taco",
     "emoji": "🌮",
+    "group": "Food"
+  },
+  {
+    "id": "pancakes",
+    "label": "Pancakes",
+    "emoji": "🥞",
     "group": "Food"
   },
   {
@@ -132,6 +156,30 @@
     "group": "Screen time"
   },
   {
+    "id": "extra-time",
+    "label": "Extra time",
+    "emoji": "⏳",
+    "group": "Screen time"
+  },
+  {
+    "id": "headphones",
+    "label": "Headphones",
+    "emoji": "🎧",
+    "group": "Screen time"
+  },
+  {
+    "id": "game-coins",
+    "label": "Game coins",
+    "emoji": "🪙",
+    "group": "Screen time"
+  },
+  {
+    "id": "gift-card",
+    "label": "Gift card",
+    "emoji": "🎁",
+    "group": "Screen time"
+  },
+  {
     "id": "ticket",
     "label": "Ticket",
     "emoji": "🎟️",
@@ -159,6 +207,30 @@
     "id": "friend-over",
     "label": "Friend over",
     "emoji": "🏠",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "arcade",
+    "label": "Arcade",
+    "emoji": "🕹️",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "bowling",
+    "label": "Bowling",
+    "emoji": "🎳",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "pool",
+    "label": "Pool",
+    "emoji": "🛟",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "mall",
+    "label": "Mall trip",
+    "emoji": "🛍️",
     "group": "Fun and outings"
   },
   {
@@ -198,6 +270,36 @@
     "group": "Things"
   },
   {
+    "id": "blocks",
+    "label": "Building blocks",
+    "emoji": "🧱",
+    "group": "Things"
+  },
+  {
+    "id": "trading-cards",
+    "label": "Trading cards",
+    "emoji": "🃏",
+    "group": "Things"
+  },
+  {
+    "id": "slime",
+    "label": "Slime",
+    "emoji": "🫧",
+    "group": "Things"
+  },
+  {
+    "id": "bike",
+    "label": "Bike",
+    "emoji": "🚲",
+    "group": "Things"
+  },
+  {
+    "id": "nail-polish",
+    "label": "Nail polish",
+    "emoji": "💅",
+    "group": "Things"
+  },
+  {
     "id": "stay-up-late",
     "label": "Stay up late",
     "emoji": "🌙",
@@ -219,6 +321,24 @@
     "id": "pick-dinner",
     "label": "Pick dinner",
     "emoji": "🍽️",
+    "group": "Privileges"
+  },
+  {
+    "id": "front-seat",
+    "label": "Front seat",
+    "emoji": "💺",
+    "group": "Privileges"
+  },
+  {
+    "id": "pick-music",
+    "label": "Pick the music",
+    "emoji": "🎵",
+    "group": "Privileges"
+  },
+  {
+    "id": "skip-veggies",
+    "label": "Skip veggies",
+    "emoji": "🥦",
     "group": "Privileges"
   }
 ]

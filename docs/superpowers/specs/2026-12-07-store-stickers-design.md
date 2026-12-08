@@ -9,7 +9,7 @@ art style covers nearly every item and makes the store look like one designed th
 
 ## Goals
 
-- A set of about 37 stickers in Bo's style (thick dark-brown outline, soft cel shading, warm colors,
+- A set of about 57 stickers in Bo's style (thick dark-brown outline, soft cel shading, warm colors,
   transparent background), without Bo himself in them.
 - Stickers are the default way to picture a store item on all three clients.
 - Existing items using one of the 12 preset emoji show the matching sticker with no action from parents.
@@ -48,15 +48,15 @@ came back as a 1254×1254 transparent PNG, the same format as the Bo masters.
 
 `assets/stickers/catalog.json` is the one list: `{ id, label, emoji, group }` per sticker, in display order.
 
-| Group | Stickers (id → fallback emoji) |
+| Group | Stickers (id → fallback emoji). The second half of each row was added after the first set, on request for more popular rewards. |
 |-------|--------------------------------|
-| Treats | ice-cream 🍦, candy 🍬, chocolate 🍫, lollipop 🍭, cookie 🍪, donut 🍩, cake 🍰, popcorn 🍿 |
-| Drinks | soda 🥤, boba 🧋, juice 🧃, hot-chocolate ☕, milkshake 🥛 |
-| Food | pizza 🍕, burger 🍔, fries 🍟, taco 🌮 |
-| Screen time | tv 📺, video-game 🎮, tablet 📱, phone 📱, movie 🎬 |
-| Fun and outings | ticket 🎟️, trip 🚗, park 🛝, sleepover 🏕️, friend-over 🏠 |
-| Things | toy 🧸, book 📚, gift 🎁, ball ⚽, art 🎨, star ⭐ |
-| Privileges | stay-up-late 🌙, sleep-in 🛌, skip-chore 🎫, pick-dinner 🍽️ |
+| Treats | ice-cream 🍦, candy 🍬, chocolate 🍫, lollipop 🍭, cookie 🍪, donut 🍩, cake 🍰, popcorn 🍿, cupcake 🧁, chips 🥔 |
+| Drinks | soda 🥤, boba 🧋, juice 🧃, hot-chocolate ☕, milkshake 🥛, slushie 🧊 |
+| Food | pizza 🍕, burger 🍔, fries 🍟, taco 🌮, pancakes 🥞 |
+| Screen time | tv 📺, video-game 🎮, tablet 📱, phone 📱, movie 🎬, extra-time ⏳, headphones 🎧, game-coins 🪙, gift-card 🎁 |
+| Fun and outings | ticket 🎟️, trip 🚗, park 🛝, sleepover 🏕️, friend-over 🏠, arcade 🕹️, bowling 🎳, pool 🛟, mall 🛍️ |
+| Things | toy 🧸, book 📚, gift 🎁, ball ⚽, art 🎨, star ⭐, blocks 🧱, trading-cards 🃏, slime 🫧, bike 🚲, nail-polish 💅 |
+| Privileges | stay-up-late 🌙, sleep-in 🛌, skip-chore 🎫, pick-dinner 🍽️, front-seat 💺, pick-music 🎵, skip-veggies 🥦 |
 
 ### Art pipeline
 
