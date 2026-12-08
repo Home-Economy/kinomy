@@ -31,7 +31,7 @@ private data class WalletReceipt(val title: String, val amount: Long, val memo: 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
+fun WalletScreen(app: AppModel, openAlerts: () -> Unit, openInvest: () -> Unit) = key(app.familyId) {
     val action = remember { FeatureAction() }
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
@@ -119,6 +119,15 @@ fun WalletScreen(app: AppModel, openAlerts: () -> Unit) = key(app.familyId) {
                 if (!app.isParent) Panel(Modifier.fillMaxWidth().clickable(role = SemanticRole.Button) { savings = true }) {
                     FeatureRow("Savings", "${rate(home.family.savingsRateBps)} a year") {
                         Text(money(home.balances.savingsCents ?: 0) + " ›")
+                    }
+                }
+                home.investing?.takeIf { !app.isParent }?.let { investing ->
+                    Panel(Modifier.fillMaxWidth().clickable(role = SemanticRole.Button, onClick = openInvest)) {
+                        val change = investing.dayChangeCents
+                        FeatureRow("Investing",
+                            if (change == 0L) "Buy and sell shares" else Market.signed(change) + " today") {
+                            Text(money(investing.valueCents) + " ›")
+                        }
                     }
                 }
                 if (!app.isParent) {
@@ -271,6 +280,18 @@ private fun activityTitle(item: ActivityItem, parent: Boolean): String {
         "member_removal" -> "$from left"
         "store_purchase" -> if (parent) "$from at the store" else "Store"
         "store_refund" -> if (parent) "Store refund to $to" else "Store refund"
+        in tradeKinds -> {
+            val verb = when (item.kind) {
+                "trade_buy" -> "Bought"
+                "trade_sell" -> "Sold"
+                "short_open" -> "Shorted"
+                "short_cover" -> "Covered"
+                "margin_call" -> "Margin call"
+                else -> "Closed out"
+            }
+            val who = if (parent) (item.from?.displayName ?: item.to?.displayName)?.let { "$it · " }.orEmpty() else ""
+            "$who$verb ${item.memo.orEmpty()}".trim()
+        }
         else -> when (item.direction) {
             "in" -> from
             "out" -> to
@@ -288,9 +309,17 @@ private fun activityPnl(item: ActivityItem): String? = item.pnlCents?.takeIf { i
     (if (it > 0) "Made " else "Lost ") + money(kotlin.math.abs(it))
 }
 
+private val tradeKinds = setOf("trade_buy", "trade_sell", "short_open", "short_cover", "margin_call", "position_closeout")
+
 /** The row's second line: its note and any trade result, or the date when it has neither. */
-private fun activitySubtitle(item: ActivityItem): String =
-    listOfNotNull(activityMemo(item), activityPnl(item)).joinToString(" · ").ifEmpty { featureDate(item.createdAt) }
+private fun activitySubtitle(item: ActivityItem): String {
+    // Trades carry the symbol in the title; the result (or "Investing") goes here.
+    if (item.kind in tradeKinds) {
+        val label = activityPnl(item) ?: if (item.kind == "margin_call") "Short bought back" else "Investing"
+        return "$label · ${featureDate(item.createdAt)}"
+    }
+    return listOfNotNull(activityMemo(item), activityPnl(item)).joinToString(" · ").ifEmpty { featureDate(item.createdAt) }
+}
 
 private fun activityAmount(item: ActivityItem): String = when (item.direction) {
     "in" -> "+" + money(item.amountCents)

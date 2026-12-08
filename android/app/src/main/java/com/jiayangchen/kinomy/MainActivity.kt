@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -176,10 +175,10 @@ private fun KinomyRoot(app: AppModel) {
                 alerts -> AlertsScreen(app, back = { alerts = false })
                 app.showAccount -> AccountScreen(app)
                 else -> when (tab) {
-                    Tab.HOME -> WalletScreen(app, openAlerts = { alerts = true })
+                    Tab.HOME -> WalletScreen(app, openAlerts = { alerts = true }, openInvest = { tab = Tab.INVEST })
                     Tab.CHORES -> ChoresScreen(app)
                     Tab.STORE -> if (app.isParent) ParentStoreScreen(app, openRegister = app::openRegister) else ShopScreen(app)
-                    Tab.INVEST -> ComingSoon("Invest", "Buy pretend shares of real companies. Coming soon.")
+                    Tab.INVEST -> InvestScreen(app)
                     Tab.ME -> MeScreen(app)
                 }
             }
@@ -199,15 +198,4 @@ private enum class Tab(val label: String, val icon: Int) {
     STORE("Store", R.drawable.ic_store),
     INVEST("Invest", R.drawable.ic_invest),
     ME("Me", R.drawable.ic_me),
-}
-
-@Composable
-private fun ComingSoon(title: String, subtitle: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Bo(130, BoPose.Thinking)
-            Display(title)
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }
