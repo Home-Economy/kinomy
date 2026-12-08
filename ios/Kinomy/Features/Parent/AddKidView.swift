@@ -60,29 +60,30 @@ struct KidLoginCodeView: View {
         Text("On \(kidName)'s phone: open kinomy, tap “I'm a kid: scan”, and point it here.")
           .font(Theme.body(16)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
 
-        ZStack {
-          RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Color.white)
-          if let code {
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-              let live = code.expiresAt > ctx.date
-              QRCodeImage(value: KidLoginLink.url(code: code.code)).padding(Theme.Spacing.l)
-                .opacity(live ? 1 : 0.2)
-                .blur(radius: live ? 0 : 4)
-            }
-          } else {
-            ProgressView().tint(Theme.background)
-          }
-        }
-        .frame(width: 280, height: 280)
-
         if let code {
           TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let left = code.expiresAt.timeIntervalSince(ctx.date)
-            Text(left > 0 ? "Works once · expires \(code.expiresAt.formatted(.relative(presentation: .numeric)))"
-                 : refreshing ? "Getting a new code…" : "Expired")
-              .font(Theme.body(15, weight: .medium))
-              .foregroundStyle(left > 0 || refreshing ? Theme.muted : Theme.loss)
+            VStack(spacing: Theme.Spacing.xl) {
+              ZStack {
+                RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Color.white)
+                QRCodeImage(value: KidLoginLink.url(code: code.code)).padding(Theme.Spacing.l)
+                  .opacity(left > 0 ? 1 : 0.2)
+                  .blur(radius: left > 0 ? 0 : 4)
+              }
+              .frame(width: 280, height: 280)
+
+              Text(left > 0 ? "Works once · expires \(code.expiresAt.formatted(.relative(presentation: .numeric)))"
+                   : refreshing ? "Getting a new code…" : "Expired")
+                .font(Theme.body(15, weight: .medium))
+                .foregroundStyle(left > 0 || refreshing ? Theme.muted : Theme.loss)
+            }
           }
+        } else {
+          ZStack {
+            RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous).fill(Color.white)
+            ProgressView().tint(Theme.background)
+          }
+          .frame(width: 280, height: 280)
         }
         ErrorText(message: error)
         Button("Done", action: done).buttonStyle(.pill)

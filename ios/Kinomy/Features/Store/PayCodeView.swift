@@ -60,7 +60,7 @@ struct PayCodeView: View {
     // Easier to scan with the screen bright.
     .onAppear { savedBrightness = UIScreen.main.brightness; UIScreen.main.brightness = 1 }
     .onDisappear { if let savedBrightness { UIScreen.main.brightness = savedBrightness } }
-    .task(id: app.version) { await checkUsed() }
+    .task(id: app.storeVersion) { await checkUsed() }
   }
 
   private func checkUsed() async {

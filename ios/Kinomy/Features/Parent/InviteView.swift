@@ -107,7 +107,7 @@ struct FamilySettingsView: View {
         "timezone": app.home?.family.timezone, "savings_rate_bps": bps,
       ])
       Haptics.success()
-      await app.bootstrap()
+      await app.refreshFamilyMetadata()
       dismiss()
     } fields: {
       LabeledField("Family name", text: $name)

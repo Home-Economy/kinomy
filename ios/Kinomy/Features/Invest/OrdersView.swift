@@ -33,7 +33,7 @@ struct OrdersView: View {
     .scrollContentBackground(.hidden)
     .screenBackground()
     .navigationTitle("Orders")
-    .task(id: model.version) { await load() }
+    .task(id: model.tradingVersion) { await load() }
     .refreshable { await load() }
   }
 

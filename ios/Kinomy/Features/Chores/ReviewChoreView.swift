@@ -77,8 +77,9 @@ struct ReviewChoreView: View {
 
   private func loadPhoto() async {
     guard occurrence.hasPhoto, let familyId = app.selectedFamilyId else { return }
-    if let data = try? await app.api.chorePhoto(familyId: familyId, occurrenceId: occurrence.occurrenceId) {
-      photo = UIImage(data: data)
+    let key = "chore|\(occurrence.occurrenceId)"
+    photo = await PhotoCache.shared.image(forKey: key, maxPixelSize: 1200) {
+      try await app.api.chorePhoto(familyId: familyId, occurrenceId: occurrence.occurrenceId)
     }
   }
 

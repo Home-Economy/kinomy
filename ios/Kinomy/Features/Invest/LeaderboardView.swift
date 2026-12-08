@@ -40,7 +40,7 @@ struct LeaderboardView: View {
     }
     .screenBackground()
     .navigationTitle(linksToKids ? "Investing" : "Leaderboard")
-    .task(id: "\(period)|\(model.version)") { await load() }
+    .task(id: "\(period)|\(model.tradingVersion)") { await load() }
   }
 
   private func row(_ i: Int, _ e: LeaderboardResponse.Entry) -> some View {

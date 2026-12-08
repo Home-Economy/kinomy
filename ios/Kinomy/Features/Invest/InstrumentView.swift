@@ -7,6 +7,7 @@ struct InstrumentView: View {
   let symbol: String
   @State private var detail: InstrumentDetail?
   @State private var portfolio: Portfolio?
+  @State private var watchingOverride: Bool?
   @State private var scrub: (Decimal, Date)?
   @State private var ticket: OrderSide?
   @State private var editingExits: Position?
@@ -17,7 +18,19 @@ struct InstrumentView: View {
       VStack(alignment: .leading, spacing: Theme.Spacing.l) {
         if let d = detail {
           header(d)
+        } else if let error {
+          ErrorText(message: error)
+        } else {
+          VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text(symbol).font(Theme.body(15)).foregroundStyle(Theme.muted)
+            ProgressView().tint(Theme.muted).frame(height: 54)
+          }
+        }
+        // Start loading chart bars immediately in parallel with instrument detail.
+        if error == nil || detail != nil {
           PriceChart(symbol: symbol, onScrub: { scrub = $0 })
+        }
+        if let d = detail {
           stats(d)
           if let pos = d.position { positionCard(pos) }
           if !d.openOrders.isEmpty {
@@ -26,10 +39,6 @@ struct InstrumentView: View {
             }
           }
           if !model.isParent { tradeButtons(d) }
-        } else if let error {
-          ErrorText(message: error)
-        } else {
-          ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 80)
         }
       }
       .padding(Theme.Spacing.l)
@@ -39,17 +48,18 @@ struct InstrumentView: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if let d = detail, !model.isParent {
+        let isWatching = watchingOverride ?? d.watching
         ToolbarItem(placement: .topBarTrailing) {
-          Button { Task { await toggleWatch(d) } } label: {
-            Image(systemName: d.watching ? "star.fill" : "star")
+          Button { Task { await toggleWatch(isWatching) } } label: {
+            Image(systemName: isWatching ? "star.fill" : "star")
           }
-          .foregroundStyle(d.watching ? Theme.caramel : Theme.text)
-          .accessibilityLabel(d.watching ? "Stop watching" : "Watch")
+          .foregroundStyle(isWatching ? Theme.caramel : Theme.text)
+          .accessibilityLabel(isWatching ? "Stop watching" : "Watch")
         }
       }
     }
     .livePrices([symbol])
-    .task(id: model.version) { await load() }
+    .task(id: model.tradingVersion) { await load() }
     .sheet(item: $editingExits) { pos in
       NavigationStack { PositionExitsView(position: pos) { Task { await load() } } }
         .presentationBackground(Theme.background)
@@ -63,7 +73,7 @@ struct InstrumentView: View {
   }
 
   private func header(_ d: InstrumentDetail) -> some View {
-    let live = model.realtime.prices[symbol]
+    let live = model.realtime.price(for: symbol)
     let px = scrub?.0 ?? live?.price ?? d.price
     let pct = Market.changePct(live?.price ?? d.price, live?.prevClose ?? d.prevClose)
     return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -89,7 +99,7 @@ struct InstrumentView: View {
   }
 
   private func positionCard(_ pos: Position) -> some View {
-    let live = Market.live(pos, price: model.realtime.prices[symbol]?.price)
+    let live = Market.live(pos, price: model.realtime.price(for: symbol)?.price)
     return investSection(pos.isShort ? "Your short" : "Your position") {
       stat(pos.kind == .crypto ? "Coins" : "Shares", Market.qty(pos.quantity))
       stat("Value", Money.format(live.value))
@@ -149,23 +159,33 @@ struct InstrumentView: View {
   private func load() async {
     guard let familyId = model.selectedFamilyId else { return }
     do {
-      detail = try await model.api.instrument(familyId: familyId, symbol: symbol)
-      if !model.isParent { portfolio = try await model.api.portfolio(familyId: familyId) }
+      if model.isParent {
+        detail = try await model.api.instrument(familyId: familyId, symbol: symbol)
+      } else {
+        async let instTask = model.api.instrument(familyId: familyId, symbol: symbol)
+        async let portTask: Portfolio? = try? model.api.portfolio(familyId: familyId)
+        let (inst, port) = try await (instTask, portTask)
+        detail = inst
+        if let port { portfolio = port }
+      }
+      watchingOverride = nil
       error = nil
     } catch {
       self.error = errorMessage(error)
     }
   }
 
-  private func toggleWatch(_ d: InstrumentDetail) async {
+  private func toggleWatch(_ currentlyWatching: Bool) async {
     guard let familyId = model.selectedFamilyId else { return }
+    let target = !currentlyWatching
+    watchingOverride = target
+    Haptics.tap()
     do {
       let current = try await model.api.watchlist(familyId: familyId).map(\.symbol)
-      let next = d.watching ? current.filter { $0 != symbol } : current + [symbol]
+      let next = target ? (current.contains(symbol) ? current : current + [symbol]) : current.filter { $0 != symbol }
       _ = try await model.api.setWatchlist(familyId: familyId, symbols: next)
-      Haptics.tap()
-      await load()
     } catch {
+      watchingOverride = currentlyWatching
       self.error = errorMessage(error)
     }
   }

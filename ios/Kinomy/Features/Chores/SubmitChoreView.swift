@@ -30,7 +30,8 @@ struct SubmitChoreView: View {
     .presentationBackground(Theme.background)
     .onChange(of: pickerItem) { _, item in
       Task {
-        if let data = try? await item?.loadTransferable(type: Data.self) { image = UIImage(data: data) }
+        guard let data = try? await item?.loadTransferable(type: Data.self) else { return }
+        image = await Task.detached(priority: .userInitiated) { UIImage(data: data) }.value
       }
     }
     .fullScreenCover(isPresented: $showCamera) {
@@ -72,8 +73,13 @@ struct SubmitChoreView: View {
   private func submit() async throws {
     guard let familyId = app.selectedFamilyId else { return }
     var path: String?
-    if let image, let jpeg = image.resizedForUpload().jpegData(compressionQuality: 0.8) {
-      path = try await app.api.uploadChorePhoto(familyId: familyId, occurrenceId: occurrence.occurrenceId, jpeg: jpeg)
+    if let image {
+      let jpeg = await Task.detached(priority: .userInitiated) {
+        image.resizedForUpload().jpegData(compressionQuality: 0.8)
+      }.value
+      if let jpeg {
+        path = try await app.api.uploadChorePhoto(familyId: familyId, occurrenceId: occurrence.occurrenceId, jpeg: jpeg)
+      }
     }
     try await app.api.run("submit_chore", [
       "family_id": familyId, "occurrence_id": occurrence.occurrenceId,

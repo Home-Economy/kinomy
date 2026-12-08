@@ -16,12 +16,15 @@ struct PortfolioChart: View {
 
   var body: some View {
     let up = (points.last?.valueCents ?? 0) >= (points.first?.valueCents ?? 0)
+    let hit = nearest(to: selected)
     VStack(spacing: Theme.Spacing.m) {
-      Chart(points, id: \.at) { p in
-        LineMark(x: .value("Time", p.at), y: .value("Value", Double(p.valueCents) / 100))
-          .interpolationMethod(.monotone)
-          .foregroundStyle(up ? Theme.gain : Theme.loss)
-        if let s = selectedPoint, s.at == p.at {
+      Chart {
+        ForEach(points, id: \.at) { p in
+          LineMark(x: .value("Time", p.at), y: .value("Value", Double(p.valueCents) / 100))
+            .interpolationMethod(.monotone)
+            .foregroundStyle(up ? Theme.gain : Theme.loss)
+        }
+        if let s = hit {
           RuleMark(x: .value("Time", s.at)).foregroundStyle(Theme.muted.opacity(0.5))
         }
       }
@@ -30,16 +33,26 @@ struct PortfolioChart: View {
       .chartYScale(domain: .automatic(includesZero: false))
       .chartXSelection(value: $selected)
       .frame(height: 160)
-      .onChange(of: selected) { _, _ in onScrub(selectedPoint) }
+      .onChange(of: selected) { _, newDate in onScrub(nearest(to: newDate)) }
 
       RangePicker(ranges: Self.ranges, selection: $range)
     }
-    .task(id: "\(range)|\(model.version)") { await load() }
+    .task(id: "\(range)|\(model.tradingVersion)") { await load() }
   }
 
-  private var selectedPoint: PortfolioHistory.Point? {
-    guard let selected else { return nil }
-    return points.min { abs($0.at.timeIntervalSince(selected)) < abs($1.at.timeIntervalSince(selected)) }
+  /// O(log N) binary search over chronologically sorted portfolio snapshots.
+  private func nearest(to target: Date?) -> PortfolioHistory.Point? {
+    guard let target, !points.isEmpty else { return nil }
+    var lo = 0
+    var hi = points.count - 1
+    while lo < hi {
+      let mid = (lo + hi) / 2
+      if points[mid].at < target { lo = mid + 1 } else { hi = mid }
+    }
+    if lo == 0 { return points[0] }
+    let prev = points[lo - 1]
+    let curr = points[lo]
+    return abs(prev.at.timeIntervalSince(target)) <= abs(curr.at.timeIntervalSince(target)) ? prev : curr
   }
 
   private func load() async {

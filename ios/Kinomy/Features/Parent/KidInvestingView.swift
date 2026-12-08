@@ -37,7 +37,7 @@ struct KidInvestingView: View {
     .navigationTitle(name)
     .navigationBarTitleDisplayMode(.inline)
     .livePrices(portfolio?.positions.map(\.symbol) ?? [])
-    .task(id: app.version) { await load() }
+    .task(id: app.tradingVersion) { await load() }
   }
 
   private func controls(_ p: Portfolio) -> some View {
@@ -71,7 +71,7 @@ struct KidInvestingView: View {
     investSection("Holdings") {
       if p.positions.isEmpty { Text("No positions yet.").font(Theme.body(15)).foregroundStyle(Theme.muted) }
       ForEach(p.positions) { pos in
-        let live = Market.live(pos, price: app.realtime.prices[pos.symbol]?.price)
+        let live = Market.live(pos, price: app.realtime.price(for: pos.symbol)?.price)
         HStack {
           VStack(alignment: .leading, spacing: 2) {
             Text(pos.symbol + (pos.isShort ? " · Short" : "")).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)

@@ -6,6 +6,7 @@ import SwiftUI
 struct RootView: View {
   @Environment(Clerk.self) private var clerk
   @Environment(AppModel.self) private var model
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
     Group {
@@ -18,7 +19,18 @@ struct RootView: View {
       }
     }
     .task(id: clerk.user?.id) {
-      if clerk.user != nil { await model.bootstrap() }
+      if let userId = clerk.user?.id { await model.bootstrap(userId: userId) }
+    }
+    .onChange(of: scenePhase) { _, phase in
+      switch phase {
+      case .active:
+        model.realtime.setForeground(true)
+        if model.phase == .ready { Task { await model.refresh() } }
+      case .background:
+        model.realtime.setForeground(false)
+      default:
+        break
+      }
     }
     .pinHost()
   }

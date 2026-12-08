@@ -46,7 +46,7 @@ struct OrderTicketView: View {
   private var cents: Int { Money.cents(fromKeypad: amountText) }
   private var qty: Decimal? { Market.decimal(from: qtyText, places: wholeOnly ? 0 : 8) }
   private var price: Decimal? { Market.decimal(from: priceText) }
-  private var lastPrice: Decimal? { model.realtime.prices[symbol]?.price ?? instrument.price }
+  private var lastPrice: Decimal? { model.realtime.price(for: symbol)?.price ?? instrument.price }
   private var refPrice: Decimal? { type == .market ? lastPrice : price }
   private var maxSize: MaxSize? { instrument.max?[side] }
 
@@ -163,7 +163,7 @@ struct OrderTicketView: View {
     .pinHost()
     .livePrices([symbol])
     // Fills and cancels arrive as realtime events.
-    .task(id: model.version) { await refreshPlaced() }
+    .task(id: model.tradingVersion) { await refreshPlaced() }
     // Typing a size replaces a % chip.
     .onChange(of: amountText) { _, new in if !new.isEmpty { sizePct = nil } }
     .onChange(of: qtyText) { _, new in if !new.isEmpty { sizePct = nil } }

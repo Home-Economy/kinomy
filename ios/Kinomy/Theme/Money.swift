@@ -76,11 +76,18 @@ struct BalanceText: View {
   }
 }
 
+@MainActor
 enum Haptics {
-  static func success() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
-  static func error() { UINotificationFeedbackGenerator().notificationOccurred(.error) }
-  static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-  static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
-  static func confirm() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
-  static func received() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+  private static let notification = UINotificationFeedbackGenerator()
+  private static let light = UIImpactFeedbackGenerator(style: .light)
+  private static let medium = UIImpactFeedbackGenerator(style: .medium)
+  private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
+  private static let selection = UISelectionFeedbackGenerator()
+
+  static func success() { notification.notificationOccurred(.success) }
+  static func error() { notification.notificationOccurred(.error) }
+  static func tap() { light.impactOccurred() }
+  static func tick() { selection.selectionChanged() }
+  static func confirm() { heavy.impactOccurred() }
+  static func received() { medium.impactOccurred() }
 }

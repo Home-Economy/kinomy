@@ -104,11 +104,16 @@ struct ItemEditorView: View {
   }
 
   private func upload(_ picked: PhotosPickerItem?) async {
-    guard let picked, let familyId = app.selectedFamilyId,
-          let data = try? await picked.loadTransferable(type: Data.self), let image = UIImage(data: data),
-          let jpeg = image.resizedForUpload(maxSide: 1200).jpegData(compressionQuality: 0.85) else { return }
+    guard let picked, let familyId = app.selectedFamilyId else { return }
     uploading = true
     defer { uploading = false }
+    guard let data = try? await picked.loadTransferable(type: Data.self) else { return }
+    let prepared: (UIImage, Data)? = await Task.detached(priority: .userInitiated) {
+      guard let image = UIImage(data: data),
+            let jpeg = image.resizedForUpload(maxSide: 1200).jpegData(compressionQuality: 0.85) else { return nil }
+      return (image, jpeg)
+    }.value
+    guard let (image, jpeg) = prepared else { return }
     do {
       photoPath = try await app.api.uploadItemPhoto(familyId: familyId, jpeg: jpeg)
       preview = image

@@ -2,9 +2,17 @@ import AVFoundation
 import CoreImage.CIFilterBuiltins
 import SwiftUI
 
-/// Renders a string as a crisp QR code.
+/// Renders a string as a crisp QR code, cached by value with a shared CIContext
+/// so periodic countdown views never re-rasterize the same QR bitmap.
 struct QRCodeImage: View {
   let value: String
+
+  private static let context = CIContext()
+  private static let cache: NSCache<NSString, UIImage> = {
+    let c = NSCache<NSString, UIImage>()
+    c.countLimit = 24
+    return c
+  }()
 
   var body: some View {
     if let image = Self.render(value) {
@@ -17,12 +25,16 @@ struct QRCodeImage: View {
   }
 
   static func render(_ value: String) -> UIImage? {
+    let key = value as NSString
+    if let hit = cache.object(forKey: key) { return hit }
     let filter = CIFilter.qrCodeGenerator()
     filter.message = Data(value.utf8)
     filter.correctionLevel = "M"
-    guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 12, y: 12)),
-          let cg = CIContext().createCGImage(output, from: output.extent) else { return nil }
-    return UIImage(cgImage: cg)
+    guard let output = filter.outputImage,
+          let cg = context.createCGImage(output, from: output.extent) else { return nil }
+    let img = UIImage(cgImage: cg)
+    cache.setObject(img, forKey: key)
+    return img
   }
 }
 
@@ -70,25 +82,34 @@ private struct CameraQRView: UIViewControllerRepresentable {
   final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
     var onFound: ((String) -> Void)?
     private let session = AVCaptureSession()
+    private let sessionQueue = DispatchQueue(label: "com.jiayangchen.kinomy.qr-camera", qos: .userInitiated)
+    private var configured = false
     private var preview: AVCaptureVideoPreviewLayer?
     private var reported = false
 
     override func viewDidLoad() {
       super.viewDidLoad()
       view.backgroundColor = .black
-      guard let device = AVCaptureDevice.default(for: .video),
-            let input = try? AVCaptureDeviceInput(device: device),
-            session.canAddInput(input) else { return }
-      session.addInput(input)
-      let output = AVCaptureMetadataOutput()
-      guard session.canAddOutput(output) else { return }
-      session.addOutput(output)
-      output.setMetadataObjectsDelegate(self, queue: .main)
-      output.metadataObjectTypes = [.qr]
       let layer = AVCaptureVideoPreviewLayer(session: session)
       layer.videoGravity = .resizeAspectFill
       view.layer.addSublayer(layer)
       preview = layer
+
+      sessionQueue.async { [weak self] in
+        guard let self else { return }
+        self.session.beginConfiguration()
+        defer { self.session.commitConfiguration() }
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device),
+              self.session.canAddInput(input) else { return }
+        self.session.addInput(input)
+        let output = AVCaptureMetadataOutput()
+        guard self.session.canAddOutput(output) else { return }
+        self.session.addOutput(output)
+        output.setMetadataObjectsDelegate(self, queue: .main)
+        output.metadataObjectTypes = [.qr]
+        self.configured = true
+      }
     }
 
     override func viewDidLayoutSubviews() {
@@ -98,13 +119,18 @@ private struct CameraQRView: UIViewControllerRepresentable {
 
     override func viewWillAppear(_ animated: Bool) {
       super.viewWillAppear(animated)
-      let session = session
-      DispatchQueue.global(qos: .userInitiated).async { session.startRunning() }
+      sessionQueue.async { [weak self] in
+        guard let self, self.configured, !self.session.isRunning else { return }
+        self.session.startRunning()
+      }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
       super.viewWillDisappear(animated)
-      session.stopRunning()
+      sessionQueue.async { [weak self] in
+        guard let self, self.session.isRunning else { return }
+        self.session.stopRunning()
+      }
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {

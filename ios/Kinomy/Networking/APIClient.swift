@@ -1,5 +1,8 @@
 import ClerkKit
 import Foundation
+import ImageIO
+import os
+import UIKit
 
 /// An error from the kinomy API. `code` is the server's stable code
 /// (insufficient_funds, wrong_pin, ...).
@@ -100,10 +103,19 @@ final class APIClient {
     let config = URLSessionConfiguration.default
     config.timeoutIntervalForRequest = 20
     config.waitsForConnectivity = false
+    config.httpMaximumConnectionsPerHost = 8
+    config.urlCache = URLCache(
+      memoryCapacity: 20 * 1024 * 1024,
+      diskCapacity: 100 * 1024 * 1024
+    )
     return URLSession(configuration: config)
   }()
 
-  let decoder: JSONDecoder = {
+  private var inFlightToken: Task<String, Error>?
+  private var barsCache: [String: (bars: [BarsResponse.Bar], expires: Date)] = [:]
+  private var inFlightBars: [String: Task<[BarsResponse.Bar], Error>] = [:]
+
+  nonisolated static func makeDecoder() -> JSONDecoder {
     let d = JSONDecoder()
     d.keyDecodingStrategy = .convertFromSnakeCase
     d.dateDecodingStrategy = .custom { decoder in
@@ -112,7 +124,16 @@ final class APIClient {
       throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "bad date \(raw)"))
     }
     return d
-  }()
+  }
+
+  let decoder: JSONDecoder = APIClient.makeDecoder()
+
+  /// Decode JSON off the main actor so large payloads don't stall UI frames.
+  func decodeOffMain<T: Decodable>(_ type: T.Type, from data: Data) async throws -> T {
+    try await Task.detached(priority: .userInitiated) {
+      try APIClient.makeDecoder().decode(T.self, from: data)
+    }.value
+  }
 
   /// A fresh key for one user intent (one tap of Pay). Reuse it on retries.
   static func newIdempotencyKey() -> String { UUID().uuidString }
@@ -121,10 +142,17 @@ final class APIClient {
 
   /// POST /api/rpc/<fn>. nil arguments are sent as JSON null.
   func call<T: Decodable>(_ fn: String, _ args: [String: Any?] = [:], as _: T.Type = T.self) async throws -> T {
+    let data = try await callRaw(fn, args)
+    if T.self == OKResult.self { return OKResult() as! T }
+    return try await decodeOffMain(T.self, from: data)
+  }
+
+  /// POST /api/rpc/<fn> returning raw response JSON bytes (for snapshot caching).
+  func callRaw(_ fn: String, _ args: [String: Any?] = [:]) async throws -> Data {
     var body: [String: Any] = [:]
     for (k, v) in args { body[k] = v ?? NSNull() }
     let data = try JSONSerialization.data(withJSONObject: body)
-    return try await send(path: "/api/rpc/\(fn)", method: "POST", body: data, contentType: "application/json")
+    return try await sendRaw(path: "/api/rpc/\(fn)", method: "POST", body: data, contentType: "application/json")
   }
 
   @discardableResult
@@ -176,7 +204,7 @@ final class APIClient {
     request.httpBody = try JSONSerialization.data(withJSONObject: body)
     let (data, response) = try await perform(request)
     guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
-    return try decoder.decode(T.self, from: data)
+    return try await decodeOffMain(T.self, from: data)
   }
 
   // MARK: Chore photos
@@ -225,11 +253,25 @@ final class APIClient {
 
   // MARK: Plumbing
 
+  /// Coalesces concurrent token requests so parallel screen loads share one Clerk fetch.
   func bearerToken() async throws -> String {
-    guard let token = try await Clerk.shared.auth.getToken() else {
-      throw APIError(status: 401, code: "not_authenticated")
+    if let existing = inFlightToken {
+      return try await existing.value
     }
-    return token
+    let task = Task<String, Error> {
+      guard let token = try await Clerk.shared.auth.getToken() else {
+        throw APIError(status: 401, code: "not_authenticated")
+      }
+      return token
+    }
+    inFlightToken = task
+    defer { inFlightToken = nil }
+    return try await task.value
+  }
+
+  func clearCaches() {
+    barsCache.removeAll()
+    PhotoCache.shared.clear()
   }
 
   private func authorizedRequest(path: String, method: String) async throws -> URLRequest {
@@ -240,14 +282,19 @@ final class APIClient {
     return request
   }
 
-  private func send<T: Decodable>(path: String, method: String, body: Data?, contentType: String = "application/json") async throws -> T {
+  private func sendRaw(path: String, method: String, body: Data?, contentType: String = "application/json") async throws -> Data {
     var request = try await authorizedRequest(path: path, method: method)
     request.httpBody = body
     request.setValue(contentType, forHTTPHeaderField: "Content-Type")
     let (data, response) = try await perform(request)
     guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    return data
+  }
+
+  private func send<T: Decodable>(path: String, method: String, body: Data?, contentType: String = "application/json") async throws -> T {
+    let data = try await sendRaw(path: path, method: method, body: body, contentType: contentType)
     if T.self == OKResult.self { return OKResult() as! T }
-    return try decoder.decode(T.self, from: data)
+    return try await decodeOffMain(T.self, from: data)
   }
 
   private func perform(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -370,24 +417,102 @@ extension APIClient {
     return r.controls
   }
 
-  /// Chart bars, oldest first (GET /api/market/bars).
+  /// Chart bars, oldest first (GET /api/market/bars), cached briefly in memory
+  /// with in-flight deduplication so switching ranges or reopening symbols is instant.
   func marketBars(familyId: String, symbol: String, range: String) async throws -> [BarsResponse.Bar] {
-    var c = URLComponents()
-    c.queryItems = [.init(name: "family_id", value: familyId), .init(name: "symbol", value: symbol), .init(name: "range", value: range)]
-    var request = try await authorizedRequest(path: "/api/market/bars", method: "GET")
-    if let url = request.url, var full = URLComponents(url: url, resolvingAgainstBaseURL: false) {
-      full.queryItems = c.queryItems
-      request.url = full.url
+    let key = "\(familyId)|\(symbol)|\(range)"
+    if let hit = barsCache[key], hit.expires > Date() {
+      return hit.bars
     }
-    let (data, response) = try await perform(request)
-    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
-    return try decoder.decode(BarsResponse.self, from: data).bars
+    if let pending = inFlightBars[key] {
+      return try await pending.value
+    }
+    let task = Task<[BarsResponse.Bar], Error> {
+      var c = URLComponents()
+      c.queryItems = [.init(name: "family_id", value: familyId), .init(name: "symbol", value: symbol), .init(name: "range", value: range)]
+      var request = try await authorizedRequest(path: "/api/market/bars", method: "GET")
+      if let url = request.url, var full = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+        full.queryItems = c.queryItems
+        request.url = full.url
+      }
+      let (data, response) = try await perform(request)
+      guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+      return try await decodeOffMain(BarsResponse.self, from: data).bars
+    }
+    inFlightBars[key] = task
+    defer { inFlightBars[key] = nil }
+    let bars = try await task.value
+    let ttl: TimeInterval = range == "1D" ? 30 : 300
+    barsCache[key] = (bars, Date().addingTimeInterval(ttl))
+    if barsCache.count > 120 {
+      let now = Date()
+      barsCache = barsCache.filter { $0.value.expires > now }
+    }
+    return bars
+  }
+}
+
+/// Shared memory cache + background ImageIO thumbnail downsampling for store and chore photos.
+@MainActor
+final class PhotoCache {
+  static let shared = PhotoCache()
+
+  private let cache: NSCache<NSString, UIImage> = {
+    let c = NSCache<NSString, UIImage>()
+    c.countLimit = 150
+    c.totalCostLimit = 40 * 1024 * 1024
+    return c
+  }()
+  private var inFlight: [String: Task<UIImage?, Never>] = [:]
+
+  func cachedImage(forKey key: String) -> UIImage? {
+    cache.object(forKey: key as NSString)
+  }
+
+  func image(forKey key: String, maxPixelSize: Int, fetch: @escaping () async throws -> Data) async -> UIImage? {
+    if let hit = cache.object(forKey: key as NSString) { return hit }
+    if let pending = inFlight[key] { return await pending.value }
+    let task = Task<UIImage?, Never> {
+      guard let data = try? await fetch() else { return nil }
+      return await Task.detached(priority: .userInitiated) {
+        PhotoCache.downsample(data: data, maxPixelSize: maxPixelSize)
+      }.value
+    }
+    inFlight[key] = task
+    let img = await task.value
+    inFlight[key] = nil
+    if let img {
+      let cost = Int(img.size.width * img.size.height * img.scale * img.scale * 4)
+      cache.setObject(img, forKey: key as NSString, cost: max(cost, 1))
+    }
+    return img
+  }
+
+  func clear() {
+    cache.removeAllObjects()
+  }
+
+  private nonisolated static func downsample(data: Data, maxPixelSize: Int) -> UIImage? {
+    let sourceOpts: [CFString: Any] = [kCGImageSourceShouldCache: false]
+    guard let source = CGImageSourceCreateWithData(data as CFData, sourceOpts as CFDictionary) else {
+      return UIImage(data: data)
+    }
+    let thumbOpts: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceShouldCacheImmediately: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+    ]
+    guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOpts as CFDictionary) else {
+      return UIImage(data: data)
+    }
+    return UIImage(cgImage: cgImage)
   }
 }
 
 /// Postgres JSON timestamps look like 2026-12-03T12:13:14.123456+00:00.
 enum PostgresDate {
-  private static let formats = [
+  private static let lock = OSAllocatedUnfairLock<[DateFormatter]>(initialState: [
     "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXXXX",
     "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX",
     "yyyy-MM-dd'T'HH:mm:ssXXXXX",
@@ -396,16 +521,18 @@ enum PostgresDate {
     f.locale = Locale(identifier: "en_US_POSIX")
     f.dateFormat = format
     return f
-  }
+  })
 
   static func parse(_ raw: String) -> Date? {
-    for f in formats { if let d = f.date(from: raw) { return d } }
-    // Other fraction lengths: trim to 6 digits and retry.
-    if let dot = raw.firstIndex(of: "."), let tz = raw[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
-      var digits = String(raw[raw.index(after: dot)..<tz])
-      digits = String((digits + "000000").prefix(6))
-      return formats[0].date(from: String(raw[..<dot]) + "." + digits + String(raw[tz...]))
+    lock.withLock { formats in
+      for f in formats { if let d = f.date(from: raw) { return d } }
+      // Other fraction lengths: trim to 6 digits and retry.
+      if let dot = raw.firstIndex(of: "."), let tz = raw[dot...].firstIndex(where: { $0 == "+" || $0 == "-" || $0 == "Z" }) {
+        var digits = String(raw[raw.index(after: dot)..<tz])
+        digits = String((digits + "000000").prefix(6))
+        return formats[0].date(from: String(raw[..<dot]) + "." + digits + String(raw[tz...]))
+      }
+      return nil
     }
-    return nil
   }
 }

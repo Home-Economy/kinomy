@@ -26,11 +26,18 @@ struct ItemArt: View {
   var emojiSize: CGFloat = 44
   @State private var image: UIImage?
 
+  private var cacheKey: String? {
+    guard let path = item.photoPath else { return nil }
+    let bucket = emojiSize <= 28 ? 200 : 480
+    return "item|\(item.itemId)|\(path)|\(bucket)"
+  }
+
   var body: some View {
+    let shown = image ?? cacheKey.flatMap { PhotoCache.shared.cachedImage(forKey: $0) }
     ZStack {
       Theme.surface2
-      if let image {
-        Image(uiImage: image).resizable().scaledToFill()
+      if let shown {
+        Image(uiImage: shown).resizable().scaledToFill()
       } else if let emoji = item.emoji, !emoji.isEmpty {
         Text(emoji).font(.system(size: emojiSize))
       } else {
@@ -40,12 +47,18 @@ struct ItemArt: View {
     .clipped()
     .accessibilityHidden(true)
     .task(id: item.photoPath) {
-      guard item.photoPath != nil, let familyId = app.selectedFamilyId,
-            let data = try? await app.api.itemPhoto(familyId: familyId, itemId: item.itemId) else {
+      guard let key = cacheKey, let familyId = app.selectedFamilyId else {
         image = nil
         return
       }
-      image = UIImage(data: data)
+      if let hit = PhotoCache.shared.cachedImage(forKey: key) {
+        image = hit
+        return
+      }
+      let maxPx = emojiSize <= 28 ? 200 : 480
+      image = await PhotoCache.shared.image(forKey: key, maxPixelSize: maxPx) {
+        try await app.api.itemPhoto(familyId: familyId, itemId: item.itemId)
+      }
     }
   }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import LocalAuthentication
+import os
 import Security
 
 /// Keeps a member's PIN in the Keychain behind Face ID / Touch ID, so
@@ -8,15 +9,28 @@ import Security
 enum PinVault {
   private static let service = "com.jiayangchen.kinomy.pin"
 
-  static var biometryAvailable: Bool {
-    LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+  private struct BiometrySnapshot {
+    let available: Bool
+    let name: String
+    let checkedAt: Date
+  }
+  private static let biometryCache = OSAllocatedUnfairLock<BiometrySnapshot?>(initialState: nil)
+
+  private static func biometryInfo() -> BiometrySnapshot {
+    biometryCache.withLock { cached in
+      if let cached, Date().timeIntervalSince(cached.checkedAt) < 5 { return cached }
+      let context = LAContext()
+      let ok = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+      let name = context.biometryType == .touchID ? "Touch ID" : "Face ID"
+      let fresh = BiometrySnapshot(available: ok, name: name, checkedAt: Date())
+      cached = fresh
+      return fresh
+    }
   }
 
-  static var biometryName: String {
-    let context = LAContext()
-    _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-    return context.biometryType == .touchID ? "Touch ID" : "Face ID"
-  }
+  static var biometryAvailable: Bool { biometryInfo().available }
+
+  static var biometryName: String { biometryInfo().name }
 
   /// Stores the PIN; reading it back requires biometrics enrolled now.
   static func save(_ pin: String, membershipId: String) -> Bool {

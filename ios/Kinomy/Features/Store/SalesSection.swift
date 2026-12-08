@@ -46,7 +46,7 @@ struct SalesSection: View {
         ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 40)
       }
     }
-    .task(id: "\(kidId ?? "all")-\(app.version)") { await load() }
+    .task(id: "\(kidId ?? "all")-\(app.storeVersion)") { await load() }
     .sheet(item: $open, onDismiss: { Task { await load() } }) { SaleDetailView(sale: $0) }
   }
 

@@ -53,30 +53,37 @@ struct UnlockChip: View {
   @Environment(AppModel.self) private var model
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-      let expires = model.tradeUnlock.expiresAt(for: model.current)
-      let left = expires.map { Int($0.timeIntervalSince(ctx.date).rounded(.up)) } ?? 0
-      if left > 0 {
-        Button {
-          Haptics.tap()
-          Task { await model.tradeUnlock.lock(api: model.api) }
-        } label: {
-          Label(String(format: "%d:%02d", left / 60, left % 60), systemImage: "lock.open.fill")
-            .font(Theme.body(13, weight: .semibold)).monospacedDigit()
-            .foregroundStyle(Theme.gain)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(Theme.gain.opacity(0.14), in: Capsule())
+    if let expires = model.tradeUnlock.expiresAt(for: model.current), expires > Date() {
+      TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        let left = Int(expires.timeIntervalSince(ctx.date).rounded(.up))
+        if left > 0 {
+          Button {
+            Haptics.tap()
+            Task { await model.tradeUnlock.lock(api: model.api) }
+          } label: {
+            Label(String(format: "%d:%02d", left / 60, left % 60), systemImage: "lock.open.fill")
+              .font(Theme.body(13, weight: .semibold)).monospacedDigit()
+              .foregroundStyle(Theme.gain)
+              .padding(.horizontal, 10).padding(.vertical, 5)
+              .background(Theme.gain.opacity(0.14), in: Capsule())
+          }
+          .accessibilityLabel("Trading unlocked for \(left / 60) minutes. Lock now")
+        } else {
+          lockedLabel
         }
-        .accessibilityLabel("Trading unlocked for \(left / 60) minutes. Lock now")
-      } else {
-        Label("Locked", systemImage: "lock.fill")
-          .font(Theme.body(13, weight: .semibold))
-          .foregroundStyle(Theme.muted)
-          .padding(.horizontal, 10).padding(.vertical, 5)
-          .background(Theme.surface2.opacity(0.7), in: Capsule())
-          .accessibilityLabel("Trading locked. Your next trade asks for your PIN")
       }
+    } else {
+      lockedLabel
     }
+  }
+
+  private var lockedLabel: some View {
+    Label("Locked", systemImage: "lock.fill")
+      .font(Theme.body(13, weight: .semibold))
+      .foregroundStyle(Theme.muted)
+      .padding(.horizontal, 10).padding(.vertical, 5)
+      .background(Theme.surface2.opacity(0.7), in: Capsule())
+      .accessibilityLabel("Trading locked. Your next trade asks for your PIN")
   }
 }
 
@@ -94,7 +101,7 @@ struct PositionExitsView: View {
   @State private var error: String?
 
   private var long: Bool { !position.isShort }
-  private var ref: Decimal? { model.realtime.prices[position.symbol]?.price ?? position.price }
+  private var ref: Decimal? { model.realtime.price(for: position.symbol)?.price ?? position.price }
   private var tp: Decimal? { tpOn ? Market.decimal(from: tpText) : nil }
   private var sl: Decimal? { slOn ? Market.decimal(from: slText) : nil }
 

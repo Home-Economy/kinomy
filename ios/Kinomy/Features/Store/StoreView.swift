@@ -14,6 +14,6 @@ struct StoreView: View {
       }
     }
     .task(id: app.selectedFamilyId) { await model.load(app) }
-    .onChange(of: app.version) { _, _ in Task { await model.load(app) } }
+    .onChange(of: app.storeVersion) { _, _ in Task { await model.load(app) } }
   }
 }

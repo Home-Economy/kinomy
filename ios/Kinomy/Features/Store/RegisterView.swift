@@ -29,7 +29,7 @@ struct RegisterView: View {
     .screenBackground()
     .pinHost()
     .task(id: app.selectedFamilyId) { await store.load(app) }
-    .onChange(of: app.version) { _, _ in Task { await store.load(app) } }
+    .onChange(of: app.storeVersion) { _, _ in Task { await store.load(app) } }
     .onChange(of: store.data?.items) { _, items in if let items { cart.refresh(items) } }
     .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
     .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -245,7 +245,7 @@ private struct CheckoutView: View {
         Task { await chargeCode(code) }
       } onCancel: { scanning = false }
     }
-    .task(id: app.version) { await checkRequest() }
+    .task(id: app.storeVersion) { await checkRequest() }
     .task(id: sale?.expiresAt) {
       // Check again just after a request expires (the server marks it on read).
       guard step == .waiting, let expires = sale?.expiresAt else { return }

@@ -157,7 +157,7 @@ struct QuoteRowView: View {
   var trailingCaption: String? = nil
 
   var body: some View {
-    let live = model.realtime.prices[symbol]
+    let live = model.realtime.price(for: symbol)
     let px = live?.price ?? price
     let pct = Market.changePct(px, live?.prevClose ?? prevClose)
     HStack(spacing: Theme.Spacing.m) {

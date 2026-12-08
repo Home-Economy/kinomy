@@ -54,12 +54,12 @@ private struct KidInvestView: View {
       }
     }
     .livePrices((portfolio?.positions.map(\.symbol) ?? []) + watchlist.map(\.symbol))
-    .task(id: model.version) { await load() }
+    .task(id: model.tradingVersion) { await load() }
     .refreshable { await load() }
   }
 
   private func header(_ p: Portfolio) -> some View {
-    let live = p.positions.map { Market.live($0, price: model.realtime.prices[$0.symbol]?.price) }
+    let live = p.positions.map { Market.live($0, price: model.realtime.price(for: $0.symbol)?.price) }
     let value = scrub?.valueCents ?? live.reduce(0) { $0 + $1.value }
     let day = live.reduce(0) { $0 + $1.day }
     return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -91,7 +91,7 @@ private struct KidInvestView: View {
     if !p.positions.isEmpty {
       investSection("Holdings") {
         ForEach(p.positions) { pos in
-          let live = Market.live(pos, price: model.realtime.prices[pos.symbol]?.price)
+          let live = Market.live(pos, price: model.realtime.price(for: pos.symbol)?.price)
           NavigationLink { InstrumentView(symbol: pos.symbol) } label: {
             HStack {
               VStack(alignment: .leading, spacing: 2) {

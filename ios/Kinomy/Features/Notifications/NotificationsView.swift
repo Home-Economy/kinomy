@@ -48,7 +48,8 @@ struct NotificationsView: View {
     .presentationBackground(Theme.background)
     .task {
       await load(more: false)
-      if let familyId = app.selectedFamilyId {
+      let hasUnread = items.contains { !$0.read } || (app.home?.unreadNotifications ?? 0) > 0
+      if hasUnread, let familyId = app.selectedFamilyId {
         try? await app.api.run("mark_notifications_read", ["family_id": familyId])
         await app.refresh()
       }
