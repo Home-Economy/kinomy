@@ -23,5 +23,8 @@ export function methodLabel(sale) {
   }[sale.method] ?? 'Store';
 }
 
-/** The first line's emoji, for a sale's icon. */
-export const saleEmoji = (sale) => sale.lines?.find((l) => l.emoji)?.emoji ?? null;
+/** The first line with a picture ({icon, emoji}), for a sale's icon, or null. */
+export function saleArt(sale) {
+  const line = sale.lines?.find((l) => l.icon || l.emoji);
+  return line ? { icon: line.icon ?? null, emoji: line.emoji ?? null } : null;
+}

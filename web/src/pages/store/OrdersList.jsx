@@ -2,7 +2,8 @@ import { ShoppingBag } from 'lucide-react';
 import { Card } from '../../components/ui.jsx';
 import { formatMoney } from '../../lib/money.js';
 import { relative } from '../../lib/dates.js';
-import { saleEmoji, statusLabel } from './saleText.js';
+import LineArt from './LineArt.jsx';
+import { saleArt, statusLabel } from './saleText.js';
 
 const STATUS_COLOR = { to_hand_over: 'text-caramel', handed_over: 'text-gain', refunded: 'text-muted' };
 
@@ -20,10 +21,10 @@ export default function OrdersList({ orders }) {
 }
 
 export function SaleIcon({ sale }) {
-  const emoji = saleEmoji(sale);
+  const art = saleArt(sale);
   return (
     <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-[20px]">
-      {emoji ?? <ShoppingBag className="size-[18px] text-accent-text" />}
+      {art ? <LineArt icon={art.icon} emoji={art.emoji} size={22} /> : <ShoppingBag className="size-[18px] text-accent-text" />}
     </span>
   );
 }

@@ -7,6 +7,7 @@ import { shortDateTime } from '../../lib/dates.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { methodLabel, statusLabel } from './saleText.js';
+import LineArt from './LineArt.jsx';
 
 /** One sale for a parent: what was bought, by whom, how; hand it over or refund it. */
 export default function SaleModal({ sale: initial, onClose, onChanged }) {
@@ -38,7 +39,7 @@ export default function SaleModal({ sale: initial, onClose, onChanged }) {
         <ul className="divide-y divide-divider rounded-tile bg-surface-2 px-4">
           {sale.lines.map((l, i) => (
             <li key={i} className="flex items-center gap-3 py-3">
-              <span aria-hidden className="w-7 text-center text-[20px]">{l.emoji ?? '•'}</span>
+              <span className="grid w-7 place-items-center"><LineArt icon={l.icon} emoji={l.emoji} /></span>
               <span className="min-w-0 flex-1 truncate text-[16px] font-medium">{l.name}{l.quantity > 1 ? ` ×${l.quantity}` : ''}</span>
               <span className="text-[16px] tabular-nums">{formatMoney(l.unit_price_cents * l.quantity)}</span>
             </li>

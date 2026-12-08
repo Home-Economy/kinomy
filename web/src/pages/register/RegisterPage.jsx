@@ -11,6 +11,7 @@ import { useStore } from '../store/useStore.js';
 import { cartArgs, cartCount, cartReducer, emptyCart } from './Cart.js';
 import Checkout from './Checkout.jsx';
 import Keypad from './Keypad.jsx';
+import LineArt from '../store/LineArt.jsx';
 
 /**
  * The register: full screen, no navigation. Leaving needs the parent's PIN,
@@ -115,7 +116,7 @@ function CartPanel({ cart, dispatch, mode, total, onCharge }) {
         <ul className="divide-y divide-divider">
           {cart.lines.map(({ item, qty }) => (
             <li key={item.item_id} className="flex items-center gap-3 py-2.5">
-              <span aria-hidden className="w-7 text-center text-[20px]">{item.emoji ?? '•'}</span>
+              <span className="grid w-7 place-items-center"><LineArt icon={item.icon} emoji={item.emoji} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{item.name}</span>
                 <span className="block text-[13px] tabular-nums text-muted">{formatMoney(item.price_cents)}</span>

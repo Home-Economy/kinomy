@@ -6,14 +6,14 @@ import { centsToInput, parseCents } from '../../lib/money.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import ItemArt from './ItemArt.jsx';
-
-const EMOJI = ['🍫', '🍬', '🍦', '🍕', '📺', '🎮', '📱', '🛌', '🍽️', '🚗', '🎬', '⭐'];
+import { STICKER_GROUPS, STICKERS } from './stickers.js';
 
 /** Add or edit a store item (parents). */
 export default function ItemEditorModal({ item, onClose, onSaved }) {
   const { familyId } = useFamily();
   const [name, setName] = useState(item?.name ?? '');
-  const [art, setArt] = useState(item?.photo_path ? 'photo' : 'emoji');
+  const [art, setArt] = useState(item?.photo_path ? 'photo' : 'sticker');
+  const [icon, setIcon] = useState(item?.icon ?? null);
   const [emoji, setEmoji] = useState(item?.emoji ?? '');
   const [photoPath, setPhotoPath] = useState(item?.photo_path ?? null);
   const [preview, setPreview] = useState(null);
@@ -47,7 +47,9 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
     run(async () => {
       await rpc('save_store_item', {
         family_id: familyId, item_id: item?.item_id ?? null, name,
-        emoji: art === 'emoji' ? emoji : null, photo_path: art === 'photo' ? photoPath : null,
+        // A sticker saves its emoji too, so apps without stickers still show one.
+        emoji: art === 'sticker' ? emoji : null, icon: art === 'sticker' ? icon : null,
+        photo_path: art === 'photo' ? photoPath : null,
         price_cents: cents, stock: stock === '' ? null : Number(stock), kid_can_buy: kidCanBuy,
         // What the editor showed: stock only changes if the parent changed it.
         expected_stock: item ? item.stock : null,
@@ -65,19 +67,27 @@ export default function ItemEditorModal({ item, onClose, onSaved }) {
       <form onSubmit={save} className="flex flex-col gap-5">
         <TextInput label="Name" value={name} maxLength={40} autoFocus={!item} placeholder="Candy bar"
           onChange={(e) => setName(e.target.value)} />
-        <Segmented label="Picture" value={art} onChange={setArt} options={[['emoji', 'Emoji'], ['photo', 'Photo']]} />
-        {art === 'emoji' ? (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-2">
-              {EMOJI.map((e) => (
-                <button key={e} type="button" onClick={() => setEmoji(e)} aria-pressed={emoji === e}
-                  className={`grid size-11 place-items-center rounded-full text-[22px] transition ${emoji === e ? 'bg-accent' : 'bg-surface-2 hover:bg-surface-3'}`}>
-                  {e}
-                </button>
-              ))}
-            </div>
-            <input className="field" value={emoji} maxLength={8} placeholder="Or type any emoji" aria-label="Emoji"
-              onChange={(e) => setEmoji(e.target.value)} />
+        <Segmented label="Picture" value={art} onChange={setArt} options={[['sticker', 'Sticker'], ['photo', 'Photo']]} />
+        {art === 'sticker' ? (
+          <div className="flex flex-col gap-4">
+            {STICKER_GROUPS.map((group) => (
+              <div key={group}>
+                <h3 className="mb-2 text-[13px] font-semibold text-muted">{group}</h3>
+                <div className="flex flex-wrap gap-2">
+                  {STICKERS.filter((st) => st.group === group).map((st) => (
+                    <button key={st.id} type="button" title={st.label} aria-label={st.label} aria-pressed={icon === st.id}
+                      onClick={() => { setIcon(st.id); setEmoji(st.emoji); }}
+                      className={`grid size-14 place-items-center rounded-field bg-surface-2 transition hover:bg-surface-3 ${icon === st.id ? 'ring-2 ring-accent' : ''}`}>
+                      <img src={st.src} alt="" loading="lazy" draggable={false} className="size-10 select-none object-contain" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <Field label="Something else? Use an emoji">
+              <input className="field" value={icon ? '' : emoji} maxLength={8} placeholder="😀"
+                onChange={(e) => { setIcon(null); setEmoji(e.target.value); }} />
+            </Field>
           </div>
         ) : (
           <button type="button" onClick={() => file.current?.click()} disabled={uploading}
