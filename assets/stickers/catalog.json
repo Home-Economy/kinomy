@@ -1,0 +1,224 @@
+[
+  {
+    "id": "ice-cream",
+    "label": "Ice cream",
+    "emoji": "🍦",
+    "group": "Treats"
+  },
+  {
+    "id": "candy",
+    "label": "Candy",
+    "emoji": "🍬",
+    "group": "Treats"
+  },
+  {
+    "id": "chocolate",
+    "label": "Chocolate",
+    "emoji": "🍫",
+    "group": "Treats"
+  },
+  {
+    "id": "lollipop",
+    "label": "Lollipop",
+    "emoji": "🍭",
+    "group": "Treats"
+  },
+  {
+    "id": "cookie",
+    "label": "Cookie",
+    "emoji": "🍪",
+    "group": "Treats"
+  },
+  {
+    "id": "donut",
+    "label": "Donut",
+    "emoji": "🍩",
+    "group": "Treats"
+  },
+  {
+    "id": "cake",
+    "label": "Cake",
+    "emoji": "🍰",
+    "group": "Treats"
+  },
+  {
+    "id": "popcorn",
+    "label": "Popcorn",
+    "emoji": "🍿",
+    "group": "Treats"
+  },
+  {
+    "id": "soda",
+    "label": "Soda",
+    "emoji": "🥤",
+    "group": "Drinks"
+  },
+  {
+    "id": "boba",
+    "label": "Boba",
+    "emoji": "🧋",
+    "group": "Drinks"
+  },
+  {
+    "id": "juice",
+    "label": "Juice",
+    "emoji": "🧃",
+    "group": "Drinks"
+  },
+  {
+    "id": "hot-chocolate",
+    "label": "Hot chocolate",
+    "emoji": "☕",
+    "group": "Drinks"
+  },
+  {
+    "id": "milkshake",
+    "label": "Milkshake",
+    "emoji": "🥛",
+    "group": "Drinks"
+  },
+  {
+    "id": "pizza",
+    "label": "Pizza",
+    "emoji": "🍕",
+    "group": "Food"
+  },
+  {
+    "id": "burger",
+    "label": "Burger",
+    "emoji": "🍔",
+    "group": "Food"
+  },
+  {
+    "id": "fries",
+    "label": "Fries",
+    "emoji": "🍟",
+    "group": "Food"
+  },
+  {
+    "id": "taco",
+    "label": "Taco",
+    "emoji": "🌮",
+    "group": "Food"
+  },
+  {
+    "id": "tv",
+    "label": "TV",
+    "emoji": "📺",
+    "group": "Screen time"
+  },
+  {
+    "id": "video-game",
+    "label": "Video game",
+    "emoji": "🎮",
+    "group": "Screen time"
+  },
+  {
+    "id": "tablet",
+    "label": "Tablet",
+    "emoji": "📱",
+    "group": "Screen time"
+  },
+  {
+    "id": "phone",
+    "label": "Phone",
+    "emoji": "📱",
+    "group": "Screen time"
+  },
+  {
+    "id": "movie",
+    "label": "Movie",
+    "emoji": "🎬",
+    "group": "Screen time"
+  },
+  {
+    "id": "ticket",
+    "label": "Ticket",
+    "emoji": "🎟️",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "trip",
+    "label": "Trip",
+    "emoji": "🚗",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "park",
+    "label": "Park",
+    "emoji": "🛝",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "sleepover",
+    "label": "Sleepover",
+    "emoji": "🏕️",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "friend-over",
+    "label": "Friend over",
+    "emoji": "🏠",
+    "group": "Fun and outings"
+  },
+  {
+    "id": "toy",
+    "label": "Toy",
+    "emoji": "🧸",
+    "group": "Things"
+  },
+  {
+    "id": "book",
+    "label": "Book",
+    "emoji": "📚",
+    "group": "Things"
+  },
+  {
+    "id": "gift",
+    "label": "Gift",
+    "emoji": "🎁",
+    "group": "Things"
+  },
+  {
+    "id": "ball",
+    "label": "Ball",
+    "emoji": "⚽",
+    "group": "Things"
+  },
+  {
+    "id": "art",
+    "label": "Art supplies",
+    "emoji": "🎨",
+    "group": "Things"
+  },
+  {
+    "id": "star",
+    "label": "Star",
+    "emoji": "⭐",
+    "group": "Things"
+  },
+  {
+    "id": "stay-up-late",
+    "label": "Stay up late",
+    "emoji": "🌙",
+    "group": "Privileges"
+  },
+  {
+    "id": "sleep-in",
+    "label": "Sleep in",
+    "emoji": "🛌",
+    "group": "Privileges"
+  },
+  {
+    "id": "skip-chore",
+    "label": "Skip a chore",
+    "emoji": "🎫",
+    "group": "Privileges"
+  },
+  {
+    "id": "pick-dinner",
+    "label": "Pick dinner",
+    "emoji": "🍽️",
+    "group": "Privileges"
+  }
+]

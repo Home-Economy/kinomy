@@ -28,3 +28,6 @@ android/app/google-services.json
 
 # Playwright MCP screenshots and logs
 .playwright-mcp/
+
+# Sticker review sheet (scripts/gen-stickers.mjs)
+assets/stickers/contact-sheet.png
