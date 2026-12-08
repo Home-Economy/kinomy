@@ -1,11 +1,8 @@
 @import 'tailwindcss';
 
 /* Cobalt: the same tokens as ios/Kinomy/Theme/Theme.swift. */
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/fonts/Inter-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Bricolage'; src: url('/fonts/BricolageGrotesque-ExtraBold.ttf') format('truetype'); font-weight: 800; font-display: swap; }
+@font-face { font-family: 'Inter'; src: url('/fonts/inter-latin.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Bricolage'; src: url('/fonts/bricolage-latin.woff2') format('woff2'); font-weight: 400 800; font-stretch: 75% 100%; font-display: swap; }
 
 @theme {
   --color-bg: #0b0d14;
@@ -169,7 +166,7 @@
 
 /* RollingNumber (components/RollingNumber.jsx): odometer digits. */
 .rolling-digit { height: 1lh; }
-.rolling-column { transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05); will-change: transform; }
+.rolling-column { transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05); }
 .rolling-char { animation: rolling-in 0.35s ease-out both; }
 @keyframes rolling-in { from { opacity: 0; transform: translateY(0.3em); } to { opacity: 1; transform: none; } }
 

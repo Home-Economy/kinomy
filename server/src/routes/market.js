@@ -127,7 +127,7 @@ async function instrumentFor(req) {
   if (typeof familyId !== 'string' || typeof symbol !== 'string' || symbol.length > 20) {
     throw new HttpError(400, 'invalid_input');
   }
-  return callApi(req.userId, 'instrument', { family_id: familyId, symbol });
+  return callApi(req.userId, 'instrument', { family_id: familyId, symbol }, { readOnly: true });
 }
 
 async function barAccess(req) {
@@ -136,11 +136,11 @@ async function barAccess(req) {
     throw new HttpError(400, 'invalid_input');
   }
   try {
-    return await callApi(req.userId, 'instrument_access', { family_id: familyId, symbol });
+    return await callApi(req.userId, 'instrument_access', { family_id: familyId, symbol }, { readOnly: true });
   } catch (err) {
     // Graceful fallback if migration 0037 hasn't been applied yet.
     if (err?.code === '42883') {
-      return callApi(req.userId, 'instrument', { family_id: familyId, symbol });
+      return callApi(req.userId, 'instrument', { family_id: familyId, symbol }, { readOnly: true });
     }
     throw err;
   }
@@ -196,7 +196,7 @@ let cachedMarketOpen = { open: false, expires: 0 };
 async function isMarketOpen(userId, familyId) {
   const now = Date.now();
   if (now < cachedMarketOpen.expires) return cachedMarketOpen.open;
-  const status = await callApi(userId, 'market_status', { family_id: familyId });
+  const status = await callApi(userId, 'market_status', { family_id: familyId }, { readOnly: true });
   const open = Boolean(status?.market_open);
   cachedMarketOpen = { open, expires: now + 15_000 };
   return open;

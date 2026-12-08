@@ -49,11 +49,15 @@ storePhotosRouter.get('/families/:familyId/store-items/:itemId/photo', async (re
     if (!UUID.test(familyId) || !UUID.test(itemId)) throw new HttpError(400, 'invalid_input');
     // RLS: returns a row only to members of the family.
     const { rows } = await asUser(req.userId, (c) => c.query(
-      'SELECT photo_path FROM store_items WHERE id = $1 AND family_id = $2', [itemId, familyId]));
+      'SELECT photo_path FROM store_items WHERE id = $1 AND family_id = $2', [itemId, familyId]), { readOnly: true });
     if (!rows[0]?.photo_path) throw new HttpError(404, 'photo_not_found');
+    const etag = `"${rows[0].photo_path}"`;
+    if (req.get('if-none-match') === etag) {
+      return res.set({ ETag: etag, 'Cache-Control': 'private, max-age=3600' }).status(304).end();
+    }
     const file = await getFile(rows[0].photo_path);
     if (!file) throw new HttpError(404, 'photo_not_found');
-    res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' }).send(file);
+    res.set({ 'Content-Type': 'image/jpeg', ETag: etag, 'Cache-Control': 'private, max-age=3600' }).send(file);
   } catch (err) {
     next(err);
   }

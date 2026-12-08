@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowDownLeft, ArrowUpRight, CircleMinus, Infinity as InfinityIcon, Landmark, ScanLine, Snowflake, TrendingUp } from 'lucide-react';
 import { useFamily } from '../../state/FamilyProvider.jsx';
@@ -7,12 +7,14 @@ import { AnimatedMoney } from '../../components/Motion.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
 import BalanceGlow from '../../components/BalanceGlow.jsx';
 import { rpc } from '../../lib/api.js';
-import PayCodeModal from '../store/PayCodeModal.jsx';
+import { prefetchRoute } from '../../lib/routes.js';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import ActivityList from './ActivityList.jsx';
-import MoneyFlow from './MoneyFlow.jsx';
 import RequestsSection from './RequestsSection.jsx';
-import SavingsModal from './SavingsModal.jsx';
+
+const PayCodeModal = lazy(() => import('../store/PayCodeModal.jsx'));
+const MoneyFlow = lazy(() => import('./MoneyFlow.jsx'));
+const SavingsModal = lazy(() => import('./SavingsModal.jsx'));
 
 export default function HomePage() {
   const { home, activity, activityHasMore, loadMoreActivity, isParent, familyId } = useFamily();
@@ -66,9 +68,11 @@ export default function HomePage() {
         <RequestsSection />
         <ActivityList items={activity} isParent={isParent} hasMore={activityHasMore} onMore={loadMoreActivity} />
       </div>
-      {flow && <MoneyFlow mode={flow} onClose={() => setFlow(null)} />}
-      {savings && <SavingsModal onClose={() => setSavings(false)} />}
-      {payCode && <PayCodeModal code={payCode} onNewCode={newPayCode} onClose={() => setPayCode(null)} />}
+      <Suspense fallback={null}>
+        {flow && <MoneyFlow mode={flow} onClose={() => setFlow(null)} />}
+        {savings && <SavingsModal onClose={() => setSavings(false)} />}
+        {payCode && <PayCodeModal code={payCode} onNewCode={newPayCode} onClose={() => setPayCode(null)} />}
+      </Suspense>
     </div>
   );
 }
@@ -109,7 +113,7 @@ function KidBalance({ home, onSavings }) {
 function InvestingCard({ investing }) {
   const change = investing.day_change_cents ?? 0;
   return (
-    <Link to="/invest" style={{ animationDelay: '100ms' }}
+    <Link to="/invest" onPointerEnter={() => prefetchRoute('/invest')} onFocus={() => prefetchRoute('/invest')} style={{ animationDelay: '100ms' }}
       className="motion-rise -mt-2 flex items-center gap-4 rounded-tile bg-surface p-4 ring-1 ring-inset ring-edge transition hover:bg-surface-2 active:scale-[0.985]">
       <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><TrendingUp className="size-5" /></span>
       <span className="flex-1">

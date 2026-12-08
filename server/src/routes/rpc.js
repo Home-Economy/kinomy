@@ -4,8 +4,8 @@
 // rules (membership, roles, PIN, balances, idempotency) are enforced inside
 // those functions; this layer only authenticates and forwards.
 import { Router } from 'express';
-import { callApi } from '../db.js';
-import { HttpError, sendResult } from '../errors.js';
+import { callApi, callApiBatch } from '../db.js';
+import { HttpError, mapError, resultStatus, sendResult } from '../errors.js';
 
 // Function -> the argument names it accepts (each maps to p_<name>).
 export const FUNCTIONS = {
@@ -113,29 +113,87 @@ function isFlatArray(value) {
   return value.every((v) => typeof v === 'number') || value.every((v) => typeof v === 'string' && v.length <= 64);
 }
 
+// Read-only functions that may run inside BEGIN READ ONLY and POST /api/rpc/batch.
+// (store_sale is intentionally omitted because it expires pending sales via UPDATE.)
+export const READ_ONLY_FUNCTIONS = new Set([
+  'me', 'home', 'activity', 'chores', 'notifications', 'kids',
+  'store', 'sales', 'pay_code',
+  'market_status', 'market_search', 'instrument', 'orders',
+  'portfolio', 'kid_portfolio', 'portfolio_history', 'watchlist',
+  'leaderboard', 'drawings', 'desk_layout',
+]);
+
+const MAX_BATCH_CALLS = 12;
+
+function validateRpcArgs(fn, rawBody) {
+  const allowed = Object.hasOwn(FUNCTIONS, fn) ? FUNCTIONS[fn] : null;
+  if (!allowed) throw new HttpError(404, 'unknown_function', fn);
+  const body = rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {};
+
+  // Every accepted argument is passed; omitted ones are null.
+  const args = Object.fromEntries(allowed.map((k) => [k, null]));
+  for (const [key, value] of Object.entries(body)) {
+    if (!allowed.includes(key)) throw new HttpError(400, 'unknown_argument', key);
+    if (OBJECT_ARGS.has(key)) {
+      if (value !== null && !isJsonDocument(value)) throw new HttpError(400, 'invalid_input', key);
+      args[key] = value === null ? null : JSON.stringify(value);
+      continue;
+    }
+    const ok = value === null || SCALAR.has(typeof value) || isFlatArray(value);
+    if (!ok) throw new HttpError(400, 'invalid_input', key);
+    args[key] = value;
+  }
+  return args;
+}
+
 export const rpcRouter = Router();
+
+// POST /api/rpc/batch  { calls: [{ fn, args }, ...] }
+// Runs multiple read-only RPCs in one HTTP request and one READ ONLY DB
+// transaction, cutting startup and tab-switch round trips dramatically.
+rpcRouter.post('/rpc/batch', async (req, res, next) => {
+  try {
+    const rawCalls = req.body?.calls;
+    if (!Array.isArray(rawCalls) || rawCalls.length === 0 || rawCalls.length > MAX_BATCH_CALLS) {
+      throw new HttpError(400, 'invalid_input', 'calls');
+    }
+    const calls = rawCalls.map((item) => {
+      if (!item || typeof item !== 'object' || typeof item.fn !== 'string') {
+        throw new HttpError(400, 'invalid_input', 'call');
+      }
+      if (!READ_ONLY_FUNCTIONS.has(item.fn)) {
+        throw new HttpError(400, 'batch_read_only', item.fn);
+      }
+      return { fn: item.fn, args: validateRpcArgs(item.fn, item.args) };
+    });
+
+    const settled = await callApiBatch(req.userId, calls);
+    const results = settled.map((entry) => {
+      if (entry.ok) {
+        const status = resultStatus(entry.result);
+        if (status !== 200) {
+          return { ok: false, status, data: entry.result };
+        }
+        return { ok: true, status: 200, data: entry.result };
+      }
+      const mapped = mapError(entry.error);
+      if (mapped) return { ok: false, status: mapped.status, data: mapped.body };
+      console.error(entry.error);
+      return { ok: false, status: 500, data: { ok: false, error: 'server_error' } };
+    });
+
+    res.json({ ok: true, results });
+  } catch (err) {
+    next(err);
+  }
+});
 
 rpcRouter.post('/rpc/:fn', async (req, res, next) => {
   try {
-    const allowed = Object.hasOwn(FUNCTIONS, req.params.fn) ? FUNCTIONS[req.params.fn] : null;
-    if (!allowed) throw new HttpError(404, 'unknown_function');
-    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-
-    // Every accepted argument is passed; omitted ones are null.
-    const args = Object.fromEntries(allowed.map((k) => [k, null]));
-    for (const [key, value] of Object.entries(body)) {
-      if (!allowed.includes(key)) throw new HttpError(400, 'unknown_argument', key);
-      if (OBJECT_ARGS.has(key)) {
-        if (value !== null && !isJsonDocument(value)) throw new HttpError(400, 'invalid_input', key);
-        args[key] = value === null ? null : JSON.stringify(value);
-        continue;
-      }
-      const ok = value === null || SCALAR.has(typeof value) || isFlatArray(value);
-      if (!ok) throw new HttpError(400, 'invalid_input', key);
-      args[key] = value;
-    }
-
-    sendResult(res, await callApi(req.userId, req.params.fn, args));
+    const fn = req.params.fn;
+    const args = validateRpcArgs(fn, req.body);
+    const result = await callApi(req.userId, fn, args, { readOnly: READ_ONLY_FUNCTIONS.has(fn) });
+    sendResult(res, result);
   } catch (err) {
     next(err);
   }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAuth } from '@clerk/react';
 import { setTokenGetter } from './lib/api.js';
@@ -6,8 +6,9 @@ import { FullScreenSpinner } from './components/ui.jsx';
 import { PinProvider } from './components/PinProvider.jsx';
 import { FamilyProvider } from './state/FamilyProvider.jsx';
 import { savePendingInvite } from './lib/pendingInvite.js';
-import SignedOutRoutes from './pages/auth/SignedOutRoutes.jsx';
 import SignedInApp from './SignedInApp.jsx';
+
+const SignedOutRoutes = lazy(() => import('./pages/auth/SignedOutRoutes.jsx'));
 
 export default function App() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
@@ -26,7 +27,7 @@ export default function App() {
   }, [location]);
 
   if (!isLoaded) return <FullScreenSpinner />;
-  if (!isSignedIn) return <SignedOutRoutes />;
+  if (!isSignedIn) return <Suspense fallback={<FullScreenSpinner />}><SignedOutRoutes /></Suspense>;
 
   return (
     <PinProvider>

@@ -8,11 +8,17 @@ const brotli = promisify(zlib.brotliCompress);
 const MIN_BYTES = 1024;
 const COMPRESSIBLE = /^(application\/json|text\/|application\/javascript|image\/svg\+xml)/i;
 
-function pickEncoding(header) {
+export function pickEncoding(header) {
   if (!header || typeof header !== 'string') return null;
   if (/\bbr\b/i.test(header)) return 'br';
   if (/\bgzip\b/i.test(header)) return 'gzip';
   return null;
+}
+
+export function compressBuffer(buf, encoding, { staticAsset = false } = {}) {
+  return encoding === 'br'
+    ? brotli(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: staticAsset ? 6 : 4 } })
+    : gzip(buf, { level: staticAsset ? 7 : 6 });
 }
 
 export function compressMiddleware() {
@@ -33,9 +39,7 @@ export function compressMiddleware() {
         return origSend(body);
       }
 
-      const work = encoding === 'br'
-        ? brotli(buf, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
-        : gzip(buf, { level: 6 });
+      const work = compressBuffer(buf, encoding);
 
       work.then((compressed) => {
         if (res.headersSent) return;

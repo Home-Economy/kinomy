@@ -17,7 +17,7 @@ const ENTRY_SIDES = ['buy', 'short'];
 export const priceText = (n) => (Number.isFinite(n) && n > 0 ? decimalText(n, n < 1 ? 6 : 2) : '');
 
 export function useTicket({ familyId, symbol, portfolio, refreshKey = 0 }) {
-  const { version } = useFamily();
+  const { versions } = useFamily();
   const [inst, setInst] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [side, setSide] = useState('buy');
@@ -37,7 +37,7 @@ export function useTicket({ familyId, symbol, portfolio, refreshKey = 0 }) {
       .then((r) => { if (alive) { seedQuote(r); setInst(r); setLoadError(null); } })
       .catch((err) => { if (alive) setLoadError(err); });
     return () => { alive = false; };
-  }, [familyId, symbol, version, refreshKey]);
+  }, [familyId, symbol, versions.invest, refreshKey]);
 
   // A new symbol starts a fresh ticket (the effect below drops the old draft).
   const [lastSymbol, setLastSymbol] = useState(symbol);

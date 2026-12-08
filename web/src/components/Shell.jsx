@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { Bell, Check, ChevronsUpDown, ClipboardCheck, House, Plus, Settings, ShoppingBag, TrendingUp, Users } from 'lucide-react';
 import { useFamily } from '../state/FamilyProvider.jsx';
-import { Avatar } from './ui.jsx';
+import { Avatar, FullScreenSpinner } from './ui.jsx';
 import { Wordmark } from '../pages/auth/AuthLayout.jsx';
-import FamilyStart from '../pages/onboarding/FamilyStart.jsx';
+import { FamilyStart, prefetchRoute } from '../lib/routes.js';
 
 /** Sidebar on wide screens, a bottom tab bar on phones. */
 export default function Shell({ children }) {
@@ -15,7 +15,7 @@ export default function Shell({ children }) {
   const { pathname } = useLocation();
   const wide = pathname === '/invest';
 
-  if (adding) return <FamilyStart onCancel={() => setAdding(false)} />;
+  if (adding) return <Suspense fallback={<FullScreenSpinner />}><FamilyStart onCancel={() => setAdding(false)} /></Suspense>;
 
   const tabs = [
     { to: '/', label: 'Home', icon: House, end: true },
@@ -44,6 +44,7 @@ export default function Shell({ children }) {
         <nav className="flex w-full flex-col gap-1">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end} title={t.label}
+              onPointerEnter={() => prefetchRoute(t.to)} onFocus={() => prefetchRoute(t.to)}
               className={({ isActive }) => `relative flex items-center gap-3 rounded-field py-2.5 text-[15px] font-semibold transition ${wide ? 'justify-center px-2 2xl:justify-start 2xl:px-3' : 'px-3'} ${isActive ? 'bg-surface-2 text-ink' : 'text-muted hover:bg-surface hover:text-ink'}`}>
               <t.icon className="size-5 shrink-0" />
               <span className={wide ? 'hidden flex-1 2xl:inline' : 'flex-1'}>{t.label}</span>
@@ -66,6 +67,7 @@ export default function Shell({ children }) {
         <nav className="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-divider bg-bg/90 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} end={t.end}
+              onPointerEnter={() => prefetchRoute(t.to)} onFocus={() => prefetchRoute(t.to)}
               className={({ isActive }) => `relative flex flex-col items-center gap-1 py-2.5 text-[11px] font-semibold ${isActive ? 'text-ink' : 'text-muted'}`}>
               <t.icon className="size-[22px]" />
               {t.label}

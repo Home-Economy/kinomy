@@ -81,28 +81,38 @@ export class HttpError extends Error {
   }
 }
 
+export function resultStatus(result) {
+  if (result && result.ok === false) return STATUS[result.error] || 422;
+  return 200;
+}
+
 // Sends an api.* result: ok -> 200, { ok: false } -> mapped status.
 export function sendResult(res, result) {
-  if (result && result.ok === false) {
-    return res.status(STATUS[result.error] || 422).json(result);
-  }
+  const status = resultStatus(result);
+  if (status !== 200) return res.status(status).json(result);
   return res.json(result);
 }
 
-export function errorHandler(err, req, res, _next) {
+export function mapError(err) {
   if (err instanceof HttpError) {
-    return res.status(err.status).json({ ok: false, error: err.code, detail: err.detail || undefined });
+    return { status: err.status, body: { ok: false, error: err.code, detail: err.detail || undefined } };
   }
-  if (err.code === 'P0001') {
-    return res.status(STATUS[err.message] || 422).json({ ok: false, error: err.message, detail: err.detail || undefined });
+  if (err?.code === 'P0001') {
+    return { status: STATUS[err.message] || 422, body: { ok: false, error: err.message, detail: err.detail || undefined } };
   }
   // Bad input the database rejected (invalid uuid, wrong type, constraint).
-  if (/^(22|23)/.test(err.code || '')) {
-    return res.status(400).json({ ok: false, error: 'invalid_input' });
+  if (/^(22|23)/.test(err?.code || '')) {
+    return { status: 400, body: { ok: false, error: 'invalid_input' } };
   }
-  if (err.type === 'entity.too.large') {
-    return res.status(413).json({ ok: false, error: 'too_large' });
+  if (err?.type === 'entity.too.large') {
+    return { status: 413, body: { ok: false, error: 'too_large' } };
   }
+  return null;
+}
+
+export function errorHandler(err, req, res, _next) {
+  const mapped = mapError(err);
+  if (mapped) return res.status(mapped.status).json(mapped.body);
   console.error(err);
   return res.status(500).json({ ok: false, error: 'server_error' });
 }

@@ -7,11 +7,11 @@
 // text shown. Digits are matched from the right, so "$9.99" -> "$10.01" keeps
 // the cents in place and the new tens digit slides in. Reduced motion turns
 // the roll into an instant change (index.css).
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-export default function RollingNumber({ value, format = String, pulse = false, className = '', prefix = null, suffix = null, splitCents = false }) {
+export default memo(function RollingNumber({ value, format = String, pulse = false, className = '', prefix = null, suffix = null, splitCents = false }) {
   const text = Number.isFinite(value) ? format(value) : format(value ?? 0);
   const prev = useRef(value);
   const [flash, setFlash] = useState(null); // 'up' | 'down'
@@ -48,9 +48,9 @@ export default function RollingNumber({ value, format = String, pulse = false, c
       {suffix}
     </span>
   );
-}
+});
 
-function Digit({ digit }) {
+const Digit = memo(function Digit({ digit }) {
   return (
     <span className="rolling-digit relative inline-block overflow-hidden">
       <span className="invisible">0</span>
@@ -59,4 +59,4 @@ function Digit({ digit }) {
       </span>
     </span>
   );
-}
+});

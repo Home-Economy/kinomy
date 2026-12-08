@@ -80,6 +80,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   const tradeRef = useRef(null);
   const retryDrawings = useRef(null);
   const liveBars = useRef([]); // the bars plus live updates, for the last candle
+  const liveBarsByTime = useRef(new Map()); // O(1) lookup for crosshair moves
   const [rangeLocal, setRangeLocal] = useState('1D');
   const [indLocal, setIndLocal] = useState(['volume']);
   const range = rangeProp ?? rangeLocal;
@@ -127,7 +128,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     tradeRef.current = new TradeOverlay({ chart, series: candle, container: box.current });
     chart.subscribeCrosshairMove((p) => {
       // The legend shows the real OHLC bar, whatever the style draws.
-      const bar = p?.time != null && p.seriesData?.get(candle) ? liveBars.current.find((b) => b.time === p.time) : null;
+      const bar = p?.time != null && p.seriesData?.get(candle) ? (liveBarsByTime.current.get(p.time) ?? null) : null;
       setLegend(bar ? { key: viewKeyRef.current, bar } : null);
     });
     const ro = new ResizeObserver(() => {
@@ -242,6 +243,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
   useEffect(() => {
     let alive = true;
     liveBars.current = [];
+    liveBarsByTime.current = new Map();
     if (candleRef.current) candleRef.current.setData([]);
     fetchBars(familyId, symbol, range, interval)
       .then((b) => { if (alive) setBarsState({ symbol, range, interval, data: b, error: null }); })
@@ -259,6 +261,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
     const chart = chartRef.current;
     if (!chart || !bars) return;
     liveBars.current = bars.slice();
+    liveBarsByTime.current = new Map(liveBars.current.map((b) => [b.time, b]));
     candleRef.current.setData(seriesData(bars, chartType));
     const refClose = bars.at(-1)?.close;
     const precision = refClose != null && refClose < 1 ? 6 : 2;
@@ -336,6 +339,7 @@ export default function ChartPanel({ familyId, symbol, range: rangeProp, onRange
       : { time: bucket, open: last.close, high: Math.max(last.close, price), low: Math.min(last.close, price), close: price, volume: 0 };
     if (bucket === last.time) lb[lb.length - 1] = bar;
     else lb.push(bar);
+    liveBarsByTime.current.set(bar.time, bar);
     try {
       candleRef.current.update(seriesPoint(lb, chartType));
       if (volRef.current) {

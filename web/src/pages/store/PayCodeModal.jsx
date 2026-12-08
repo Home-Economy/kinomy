@@ -11,7 +11,7 @@ import Receipt from './Receipt.jsx';
  * entered their PIN to get it. Switches to the receipt when the register uses it.
  */
 export default function PayCodeModal({ code, onNewCode, onClose }) {
-  const { familyId, home, version } = useFamily();
+  const { familyId, home, versions } = useFamily();
   const [now, setNow] = useState(() => Date.now());
   const [sale, setSale] = useState(null);
   const [error, setError] = useState(null);
@@ -29,7 +29,7 @@ export default function PayCodeModal({ code, onNewCode, onClose }) {
       if (live && r.status === 'used' && r.sale) setSale(r.sale);
     }, () => {});
     return () => { live = false; };
-  }, [familyId, code.pay_code_id, version]);
+  }, [familyId, code.pay_code_id, versions.store]);
 
   return (
     <Modal open onClose={onClose} title={sale ? 'Paid' : 'Pay at the store'}>

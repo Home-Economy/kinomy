@@ -82,12 +82,48 @@ export function usePrice(familyId, symbol) {
   return usePrices(familyId, symbol ? [symbol] : [])[symbol];
 }
 
+// Short-TTL in-memory cache + in-flight deduplication for chart bars so
+// switching ranges, tabs, or symbols renders cached charts immediately.
+const BARS_CACHE_MAX = 60;
+const barsCache = new Map();
+const barsInflight = new Map();
+
+function barsTtlMs(range, interval) {
+  if (interval === '5s' || interval === '15s') return 2_000;
+  if (interval === '1m' || interval === '5m' || interval === '15m') return 15_000;
+  if (interval) return 60_000;
+  return range === '1D' ? 25_000 : 120_000;
+}
+
+export function clearBarsCache() {
+  barsCache.clear();
+  barsInflight.clear();
+}
+
 /** Chart bars [{time (unix s), open, high, low, close, volume}] as numbers, for drawing only. */
 export async function fetchBars(familyId, symbol, range, interval = null) {
-  const res = await api.marketBars(familyId, symbol, range, interval);
-  return res.bars.map((b) => ({
-    time: b.t, open: Number(b.o), high: Number(b.h), low: Number(b.l), close: Number(b.c), volume: Number(b.v ?? 0),
-  }));
+  const key = `${familyId}|${symbol}|${range}|${interval ?? ''}`;
+  const hit = barsCache.get(key);
+  if (hit && hit.expires > Date.now()) {
+    barsCache.delete(key);
+    barsCache.set(key, hit);
+    return hit.bars;
+  }
+  let pending = barsInflight.get(key);
+  if (!pending) {
+    pending = api.marketBars(familyId, symbol, range, interval)
+      .then((res) => {
+        const bars = res.bars.map((b) => ({
+          time: b.t, open: Number(b.o), high: Number(b.h), low: Number(b.l), close: Number(b.c), volume: Number(b.v ?? 0),
+        }));
+        barsCache.set(key, { bars, expires: Date.now() + barsTtlMs(range, interval) });
+        while (barsCache.size > BARS_CACHE_MAX) barsCache.delete(barsCache.keys().next().value);
+        return bars;
+      })
+      .finally(() => barsInflight.delete(key));
+    barsInflight.set(key, pending);
+  }
+  return pending;
 }
 
 const usd2 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });

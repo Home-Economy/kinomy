@@ -3,34 +3,43 @@ import { Bell } from 'lucide-react';
 import { useFamily } from '../state/FamilyProvider.jsx';
 import { Button, Card, EmptyState, ErrorText, Spinner } from '../components/ui.jsx';
 import { rpc } from '../lib/api.js';
+import { getCached, setCached } from '../lib/cache.js';
 import { relative } from '../lib/dates.js';
 
 const PAGE = 50;
 
 export default function NotificationsPage() {
-  const { familyId, version, refresh } = useFamily();
-  const [items, setItems] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
+  const { familyId, versions, refresh } = useFamily();
+  const cacheKey = familyId ? `notifications:${familyId}` : null;
+  const cached = cacheKey ? getCached(cacheKey) : undefined;
+  const [state, setState] = useState(() => (cached ? { familyId, ...cached } : { familyId, items: null, hasMore: false }));
   const [error, setError] = useState(null);
+
+  const items = state.familyId === familyId ? state.items : (cached?.items ?? null);
+  const hasMore = state.familyId === familyId ? state.hasMore : (cached?.hasMore ?? false);
 
   // Opening the page (or a new notification arriving) marks everything shown as read.
   useEffect(() => {
     let live = true;
     rpc('notifications', { family_id: familyId, limit: PAGE }).then((page) => {
+      const next = { items: page.items, hasMore: page.items.length === PAGE };
+      if (cacheKey) setCached(cacheKey, next);
       if (!live) return;
-      setItems(page.items);
-      setHasMore(page.items.length === PAGE);
+      setState({ familyId, ...next });
       if (page.items.some((n) => !n.read)) {
         rpc('mark_notifications_read', { family_id: familyId, up_to: page.items[0].created_at }).then(refresh, () => {});
       }
     }, (err) => live && setError(err));
     return () => { live = false; };
-  }, [familyId, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [familyId, cacheKey, versions.notifications]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function more() {
     const page = await rpc('notifications', { family_id: familyId, before_seq: items.at(-1).seq, limit: PAGE });
-    setItems((x) => [...x, ...page.items]);
-    setHasMore(page.items.length === PAGE);
+    setState((cur) => {
+      const next = { items: [...(cur.items ?? []), ...page.items], hasMore: page.items.length === PAGE };
+      if (cacheKey) setCached(cacheKey, next);
+      return { familyId, ...next };
+    });
   }
 
   return (

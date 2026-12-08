@@ -3,23 +3,31 @@ import { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { Avatar, ErrorText, Segmented, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
+import { getCached, setCached } from '../../lib/cache.js';
 import { tone } from '../../lib/market.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { bpsText } from './format.js';
 
 export default function Leaderboard({ onSelect }) {
-  const { familyId, version, home } = useFamily();
+  const { familyId, versions, home } = useFamily();
   const [period, setPeriod] = useState('week');
-  const [data, setData] = useState(null);
+  const cacheKey = familyId ? `leaderboard:${familyId}:${period}` : null;
+  const cached = cacheKey ? getCached(cacheKey) : undefined;
+  const [state, setState] = useState(() => (cached ? { cacheKey, data: cached } : { cacheKey, data: null }));
   const [error, setError] = useState(null);
+
+  const data = state.cacheKey === cacheKey ? state.data : (cached ?? null);
 
   useEffect(() => {
     let alive = true;
     rpc('leaderboard', { family_id: familyId, period })
-      .then((r) => { if (alive) { setData(r); setError(null); } })
+      .then((r) => {
+        if (cacheKey) setCached(cacheKey, r);
+        if (alive) { setState({ cacheKey, data: r }); setError(null); }
+      })
       .catch((err) => { if (alive) setError(err); });
     return () => { alive = false; };
-  }, [familyId, period, version]);
+  }, [familyId, period, cacheKey, versions.invest]);
 
   const myId = home?.me?.membership_id;
   return (

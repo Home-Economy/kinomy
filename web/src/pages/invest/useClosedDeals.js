@@ -6,7 +6,7 @@ import { useFamily } from '../../state/FamilyProvider.jsx';
 
 /** New closing fills since this hook mounted, oldest first, and a way to drop the first. */
 export function useClosedDeals(enabled) {
-  const { familyId, version } = useFamily();
+  const { familyId, versions } = useFamily();
   const seen = useRef(null);
   const [queue, setQueue] = useState([]);
 
@@ -28,7 +28,7 @@ export function useClosedDeals(enabled) {
       })
       .catch(() => {});
     return () => { alive = false; };
-  }, [enabled, familyId, version]);
+  }, [enabled, familyId, versions.invest]);
 
   return [queue[0] ?? null, () => setQueue((q) => q.slice(1))];
 }

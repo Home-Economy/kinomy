@@ -1,20 +1,24 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useFamily } from './state/FamilyProvider.jsx';
-import { Button, ErrorText, FullScreenSpinner, Mascot } from './components/ui.jsx';
+import { Button, ErrorText, FullScreenSpinner, Mascot, Spinner } from './components/ui.jsx';
 import { loadPendingInvite } from './lib/pendingInvite.js';
 import Shell from './components/Shell.jsx';
-import FamilyStart from './pages/onboarding/FamilyStart.jsx';
-import JoinFamily from './pages/onboarding/JoinFamily.jsx';
-import SetPin from './pages/onboarding/SetPin.jsx';
 import HomePage from './pages/home/HomePage.jsx';
-import ChoresPage from './pages/chores/ChoresPage.jsx';
-import KidsPage from './pages/kids/KidsPage.jsx';
-import NotificationsPage from './pages/NotificationsPage.jsx';
-import SettingsPage from './pages/settings/SettingsPage.jsx';
-import StorePage from './pages/store/StorePage.jsx';
-import RegisterPage from './pages/register/RegisterPage.jsx';
-import InvestPage from './pages/invest/InvestPage.jsx';
+import {
+  ChoresPage,
+  FamilyStart,
+  InvestPage,
+  JoinFamily,
+  KidsPage,
+  NotificationsPage,
+  RegisterPage,
+  SetPin,
+  SettingsPage,
+  StorePage,
+} from './lib/routes.js';
+
+const PageFallback = () => <div className="grid place-items-center py-24"><Spinner /></div>;
 
 export default function SignedInApp() {
   const family = useFamily();
@@ -36,26 +40,30 @@ export default function SignedInApp() {
       </div>
     );
   }
-  if (inviteToken) return <JoinFamily token={inviteToken} onDone={() => setInviteToken(null)} />;
-  if (family.phase === 'needsFamily') return <FamilyStart />;
-  if (family.phase === 'needsPin') return <SetPin />;
+  if (inviteToken) return <Suspense fallback={<FullScreenSpinner />}><JoinFamily token={inviteToken} onDone={() => setInviteToken(null)} /></Suspense>;
+  if (family.phase === 'needsFamily') return <Suspense fallback={<FullScreenSpinner />}><FamilyStart /></Suspense>;
+  if (family.phase === 'needsPin') return <Suspense fallback={<FullScreenSpinner />}><SetPin /></Suspense>;
 
   // The register is full screen, outside the app's navigation (parents only).
-  if (family.isParent && location.pathname === '/register') return <RegisterPage />;
+  if (family.isParent && location.pathname === '/register') {
+    return <Suspense fallback={<FullScreenSpinner />}><RegisterPage /></Suspense>;
+  }
 
   return (
     <Shell>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/chores" element={<ChoresPage />} />
-        <Route path="/store" element={<StorePage />} />
-        <Route path="/invest" element={<InvestPage />} />
-        <Route path="/kids" element={family.isParent ? <KidsPage /> : <Navigate to="/" replace />} />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/join" element={<Navigate to="/" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/chores" element={<ChoresPage />} />
+          <Route path="/store" element={<StorePage />} />
+          <Route path="/invest" element={<InvestPage />} />
+          <Route path="/kids" element={family.isParent ? <KidsPage /> : <Navigate to="/" replace />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/join" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </Shell>
   );
 }

@@ -3,20 +3,29 @@ import { CalendarDays, ChevronRight, Lock, Plus, Snowflake } from 'lucide-react'
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { Avatar, Button, Card, EmptyState, ErrorText, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
+import { getCached, setCached } from '../../lib/cache.js';
 import { formatMoney } from '../../lib/money.js';
 import { allowanceText } from './allowance.js';
 import InviteModal from './InviteModal.jsx';
 import KidDetail from './KidDetail.jsx';
 
 export default function KidsPage() {
-  const { familyId, version } = useFamily();
-  const [kids, setKids] = useState(null);
+  const { familyId, versions } = useFamily();
+  const cacheKey = familyId ? `kids:${familyId}` : null;
+  const cached = cacheKey ? getCached(cacheKey) : undefined;
+  const [state, setState] = useState(() => (cached ? { familyId, kids: cached } : { familyId, kids: null }));
   const [error, setError] = useState(null);
   const [inviting, setInviting] = useState(false);
   const [openId, setOpenId] = useState(null);
 
-  const load = useCallback(() => rpc('kids', { family_id: familyId }).then((r) => setKids(r.kids), setError), [familyId]);
-  useEffect(() => { load(); }, [load, version]);
+  const kids = state.familyId === familyId ? state.kids : (cached ?? null);
+
+  const load = useCallback(() => rpc('kids', { family_id: familyId }).then((r) => {
+    if (cacheKey) setCached(cacheKey, r.kids);
+    setState({ familyId, kids: r.kids });
+    setError(null);
+  }, setError), [familyId, cacheKey]);
+  useEffect(() => { load(); }, [load, versions.home]);
 
   const open = kids?.find((k) => k.membership_id === openId);
 

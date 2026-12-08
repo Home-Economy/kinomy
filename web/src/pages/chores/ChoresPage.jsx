@@ -3,6 +3,7 @@ import { Archive, BadgeCheck, Camera, ClipboardCheck, Plus, Repeat } from 'lucid
 import { useFamily } from '../../state/FamilyProvider.jsx';
 import { Avatar, Button, Card, EmptyState, ErrorText, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
+import { getCached, setCached } from '../../lib/cache.js';
 import { formatMoney } from '../../lib/money.js';
 import { WEEKDAYS, plainDate, relative, shortDateTime } from '../../lib/dates.js';
 import CreateChoreModal from './CreateChoreModal.jsx';
@@ -22,15 +23,23 @@ const STATUS = {
 };
 
 export default function ChoresPage() {
-  const { familyId, isParent, home, version } = useFamily();
-  const [data, setData] = useState(null);
+  const { familyId, isParent, home, versions } = useFamily();
+  const cacheKey = familyId ? `chores:${familyId}` : null;
+  const cached = cacheKey ? getCached(cacheKey) : undefined;
+  const [state, setState] = useState(() => (cached ? { familyId, data: cached } : { familyId, data: null }));
   const [error, setError] = useState(null);
   const [creating, setCreating] = useState(false);
   const [submitting, setSubmitting] = useState(null);
   const [reviewing, setReviewing] = useState(null);
 
-  const load = useCallback(() => rpc('chores', { family_id: familyId }).then(setData, setError), [familyId]);
-  useEffect(() => { load(); }, [load, version]);
+  const data = state.familyId === familyId ? state.data : (cached ?? null);
+
+  const load = useCallback(() => rpc('chores', { family_id: familyId }).then((d) => {
+    if (cacheKey) setCached(cacheKey, d);
+    setState({ familyId, data: d });
+    setError(null);
+  }, setError), [familyId, cacheKey]);
+  useEffect(() => { load(); }, [load, versions.home]);
 
   if (!data) return error ? <ErrorText error={error} /> : <div className="grid place-items-center py-24"><Spinner /></div>;
 

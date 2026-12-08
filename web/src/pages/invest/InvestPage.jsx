@@ -1,30 +1,49 @@
 // /invest. Kids get Simple mode (balance, one chart, Buy/Sell) or Advanced
 // mode, the trading desk (MobileInvest below lg); parents get the
 // leaderboard and each kid's portfolio and controls.
-import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Columns2, Grid2x2, Square, X } from 'lucide-react';
 import { Card, ErrorText, Modal, Spinner } from '../../components/ui.jsx';
 import { rpc } from '../../lib/api.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
-import KidInvesting from '../kids/KidInvesting.jsx';
-import DealClosed, { DealToast } from './DealClosed.jsx';
-import DeskLayout, { LayoutPicker } from './DeskLayout.jsx';
 import Leaderboard from './Leaderboard.jsx';
-import MobileInvest from './MobileInvest.jsx';
-import OrderTicket from './ticket/OrderTicket.jsx';
 import OrdersTable from './OrdersTable.jsx';
 import PortfolioHeader from './PortfolioHeader.jsx';
 import PositionsTable from './PositionsTable.jsx';
 import ModeSwitch from './ModeSwitch.jsx';
-import SimpleInvest from './SimpleInvest.jsx';
-import { isChartType } from './chart/chartTypes.js';
 import { isInterval } from './chart/intervals.js';
 import { useInvestMode } from './mode.js';
 import { useClosedDeals } from './useClosedDeals.js';
 import { TradeAuthProvider } from './TradeAuth.jsx';
 import Watchlist from './Watchlist.jsx';
 import { useInvest, useIsDesktop, useOrderHistory } from './useInvest.js';
+
+const KidInvesting = lazy(() => import('../kids/KidInvesting.jsx'));
+const SimpleInvest = lazy(() => import('./SimpleInvest.jsx'));
+const DeskLayout = lazy(() => import('./DeskLayout.jsx'));
+const MobileInvest = lazy(() => import('./MobileInvest.jsx'));
+const OrderTicket = lazy(() => import('./ticket/OrderTicket.jsx'));
+const DealClosed = lazy(() => import('./DealClosed.jsx'));
+const DealToast = lazy(() => import('./DealClosed.jsx').then((m) => ({ default: m.DealToast })));
+
+const LAYOUTS = [[1, Square], [2, Columns2], [4, Grid2x2]];
+
+function LayoutPicker({ count, onChange }) {
+  return (
+    <div className="flex gap-0.5 rounded-lg bg-surface p-0.5" role="radiogroup" aria-label="Charts">
+      {LAYOUTS.map(([n, Icon]) => (
+        <button key={n} type="button" role="radio" aria-checked={count === n} aria-label={`${n} chart${n > 1 ? 's' : ''}`}
+          onClick={() => onChange(n)}
+          className={`grid size-8 place-items-center rounded-md ${count === n ? 'bg-surface-2 text-ink' : 'text-muted hover:text-ink'}`}>
+          <Icon className="size-4" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const ViewSpinner = () => <div className="grid place-items-center py-24"><Spinner /></div>;
 
 export default function InvestPage() {
   const { isParent, familyId } = useFamily();
@@ -48,13 +67,17 @@ function ParentInvest() {
       </Card>
       {kid && (
         <Modal open wide onClose={() => setKid(null)} title={kid.display_name}>
-          <KidInvesting kid={kid} />
+          <Suspense fallback={<ViewSpinner />}>
+            <KidInvesting kid={kid} />
+          </Suspense>
         </Modal>
       )}
     </div>
   );
 }
 
+const CHART_TYPE_IDS = new Set(['candles', 'hollow', 'heikin', 'bars', 'line', 'area']);
+const isChartType = (v) => CHART_TYPE_IDS.has(v);
 const CRYPTO_DEFAULTS = ['BTC-USD', 'ETH-USD', 'SOL-USD', 'DOGE-USD'];
 const STOCK_DEFAULTS = ['AAPL', 'BTC-USD', 'NVDA', 'SPY'];
 const DEFAULT_IND = ['volume'];
@@ -91,8 +114,7 @@ function KidInvest() {
   const { familyId } = useFamily();
   const data = useInvest();
   const desktop = useIsDesktop();
-  const [layout, setLayout] = useState(null);
-  const loadedFamilyRef = useRef(null);
+  const [userLayout, setUserLayout] = useState(null); // { familyId, layout }
   const dirtyRef = useRef(false);
   const { run, error: actionError } = useAction();
   const [cancelingId, setCancelingId] = useState(null);
@@ -100,37 +122,28 @@ function KidInvest() {
   const mode = useInvestMode();
   const [deal, nextDeal] = useClosedDeals(true);
 
-  // The saved desk layout, once the watchlist and status are in (reloaded on family switch).
-  const ready = Boolean(data.portfolio && data.status);
-  useEffect(() => {
-    if (!ready || loadedFamilyRef.current === familyId) return;
-    let alive = true;
-    // Mark the family loaded only once a layout lands: if the invest data
-    // refreshes first, this run is dropped and the next one fetches again.
-    const apply = (l) => {
-      if (!alive) return;
-      loadedFamilyRef.current = familyId;
-      dirtyRef.current = false;
-      setLayout(l);
-    };
-    rpc('desk_layout', {})
-      .then((r) => apply(validLayout(r.layout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status)))
-      .catch(() => apply(defaultLayout(data.watchlist, data.status)));
-    return () => { alive = false; };
-  }, [ready, familyId, data.watchlist, data.status, data.portfolio]);
+  // Derive the initial layout immediately from the batched invest payload (zero extra RTT!).
+  const derivedLayout = data.portfolio && data.status && data.savedLayout !== undefined
+    ? (validLayout(data.savedLayout, data.status, data.portfolio.positions) ?? defaultLayout(data.watchlist, data.status))
+    : null;
+  const layout = userLayout?.familyId === familyId ? userLayout.layout : derivedLayout;
 
   // Persist user layout changes outside the state updater (StrictMode-safe).
   useEffect(() => {
-    if (!layout || !dirtyRef.current) return undefined;
+    if (!userLayout || userLayout.familyId !== familyId || !dirtyRef.current) return undefined;
+    const toSave = userLayout.layout;
     const timer = setTimeout(() => {
-      rpc('save_desk_layout', { layout }).catch(() => {});
+      rpc('save_desk_layout', { layout: toSave }).catch(() => {});
     }, 1000);
     return () => clearTimeout(timer);
-  }, [layout]);
+  }, [userLayout, familyId]);
 
   const update = (fn) => {
     dirtyRef.current = true;
-    setLayout((cur) => (cur ? fn(cur) : cur));
+    setUserLayout((cur) => {
+      const base = cur?.familyId === familyId ? cur.layout : derivedLayout;
+      return base ? { familyId, layout: fn(base) } : cur;
+    });
   };
 
   const focusedSymbol = layout?.panels[layout.focused]?.symbol;
@@ -158,20 +171,24 @@ function KidInvest() {
 
   if (mode === 'simple') {
     return (
-      <>
+      <Suspense fallback={<ViewSpinner />}>
         <SimpleInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol} dealOpen={Boolean(deal)} />
         {deal && <DealClosed key={deal.id} order={deal} onDone={nextDeal} />}
-      </>
+      </Suspense>
     );
   }
 
-  const celebration = deal && <DealToast key={deal.id} order={deal} onDone={nextDeal} />;
+  const celebration = deal && (
+    <Suspense fallback={null}>
+      <DealToast key={deal.id} order={deal} onDone={nextDeal} />
+    </Suspense>
+  );
   const modeSwitch = <ModeSwitch mode="advanced" />;
 
   if (!desktop) {
     const focusedPanel = layout.panels[layout.focused];
     return (
-      <>
+      <Suspense fallback={<ViewSpinner />}>
         <ErrorText error={actionError} />
         <MobileInvest familyId={familyId} data={data} symbol={focusedSymbol} onSymbol={setSymbol}
           panel={focusedPanel}
@@ -180,7 +197,7 @@ function KidInvest() {
           }))}
           onCancel={cancel} cancelingId={cancelingId} headerActions={modeSwitch} />
         {celebration}
-      </>
+      </Suspense>
     );
   }
 
@@ -213,17 +230,21 @@ function KidInvest() {
               onChange={(count) => update((l) => ({ ...l, count, focused: Math.min(l.focused, count - 1) }))} />
           </div>
           <div className="min-h-0 flex-1">
-            <DeskLayout familyId={familyId} panels={layout.panels.slice(0, layout.count)} focused={layout.focused}
-              tradeContext={{ familyId, portfolio: data.portfolio, openOrders: data.openOrders, reload: data.reload, onError: setTradeError }}
-              onFocus={(i) => { if (i !== layout.focused) update((l) => ({ ...l, focused: i })); }}
-              onPanelChange={(i, changes) => update((l) => ({
-                ...l, panels: l.panels.map((p, j) => (j === i ? { ...p, ...changes } : p)),
-              }))} />
+            <Suspense fallback={<div className="grid h-full place-items-center rounded-tile bg-surface ring-1 ring-inset ring-edge"><Spinner /></div>}>
+              <DeskLayout familyId={familyId} panels={layout.panels.slice(0, layout.count)} focused={layout.focused}
+                tradeContext={{ familyId, portfolio: data.portfolio, openOrders: data.openOrders, reload: data.reload, onError: setTradeError }}
+                onFocus={(i) => { if (i !== layout.focused) update((l) => ({ ...l, focused: i })); }}
+                onPanelChange={(i, changes) => update((l) => ({
+                  ...l, panels: l.panels.map((p, j) => (j === i ? { ...p, ...changes } : p)),
+                }))} />
+            </Suspense>
           </div>
         </div>
         <div className="min-h-0 overflow-y-auto rounded-tile bg-surface ring-1 ring-inset ring-edge p-4">
-          <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio}
-            refreshKey={data.reloadKey} onPlaced={() => { setTradeError(null); data.reload(); }} />
+          <Suspense fallback={<div className="grid place-items-center py-12"><Spinner /></div>}>
+            <OrderTicket familyId={familyId} symbol={focusedSymbol} portfolio={data.portfolio}
+              refreshKey={data.reloadKey} onPlaced={() => { setTradeError(null); data.reload(); }} />
+          </Suspense>
         </div>
       </div>
       <BottomTabs familyId={familyId} data={data} onSymbol={setSymbol} onCancel={cancel} cancelingId={cancelingId} />
