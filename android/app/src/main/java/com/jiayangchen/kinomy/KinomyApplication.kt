@@ -15,8 +15,12 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 class KinomyApplication : Application() {
+    lateinit var api: ApiClient
+        private set
+
     override fun onCreate() {
         super.onCreate()
+        api = ApiClient(cacheDir)
         if (BuildConfig.CLERK_PUBLISHABLE_KEY.isNotBlank()) {
             Clerk.initialize(
                 this,
@@ -68,7 +72,8 @@ internal object PushRegistration {
 
 class KinomyMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        work.launch { PushRegistration.registerToken(applicationContext, ApiClient(), token) }
+        val api = (applicationContext as? KinomyApplication)?.api ?: ApiClient(applicationContext.cacheDir)
+        work.launch { PushRegistration.registerToken(applicationContext, api, token) }
     }
 
     private companion object {

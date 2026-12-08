@@ -40,13 +40,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-private data class ChoreMember(
+internal data class ChoreMember(
     @SerialName("membership_id") val id: String,
     @SerialName("display_name") val name: String,
 )
 
 @Serializable
-private data class ChoreOccurrenceUi(
+internal data class ChoreOccurrenceUi(
     @SerialName("occurrence_id") val id: String,
     val title: String,
     @SerialName("price_cents") val price: Long,
@@ -59,7 +59,7 @@ private data class ChoreOccurrenceUi(
 )
 
 @Serializable
-private data class ChoreTemplateUi(
+internal data class ChoreTemplateUi(
     @SerialName("chore_id") val id: String,
     val title: String,
     @SerialName("price_cents") val price: Long,
@@ -70,7 +70,7 @@ private data class ChoreTemplateUi(
 )
 
 @Serializable
-private data class ChoresUi(val occurrences: List<ChoreOccurrenceUi>, val templates: List<ChoreTemplateUi>)
+internal data class ChoresUi(val occurrences: List<ChoreOccurrenceUi>, val templates: List<ChoreTemplateUi>)
 
 private val ongoingChoreStatuses = setOf("open", "claimed", "sent_back")
 
@@ -79,7 +79,7 @@ fun ChoresScreen(app: AppModel) = key(app.familyId) {
     val family = app.familyId
     val action = remember { FeatureAction() }
     val scope = rememberCoroutineScope()
-    var data by remember { mutableStateOf<ChoresUi?>(null) }
+    var data by remember { mutableStateOf(app.choresCache) }
     var page by rememberSaveable { mutableStateOf("list") }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
@@ -89,7 +89,11 @@ fun ChoresScreen(app: AppModel) = key(app.familyId) {
         revision++
     }
     LaunchedEffect(revision, app.home?.unreadNotifications) {
-        action.run { data = app.api.call("chores", "family_id" to family) }
+        action.run {
+            val fresh: ChoresUi = app.api.call("chores", "family_id" to family)
+            data = fresh
+            app.choresCache = fresh
+        }
     }
     val selected = data?.occurrences?.firstOrNull { it.id == selectedId }
     when (page) {
@@ -253,13 +257,14 @@ private fun ReviewChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
     val intent = rememberSaveable(chore.id) { newIdempotencyKey() }
     var sendingBack by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
-    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    val cacheKey = "chore|${chore.id}"
+    var photo by remember(cacheKey) { mutableStateOf(PhotoMemoryCache.get(cacheKey)) }
     var photoRevision by remember { mutableIntStateOf(0) }
     LaunchedEffect(photoRevision) {
-        if (chore.hasPhoto) photoAction.run {
-            val bytes = app.api.photo(app.familyId, chore.id)
-            photo = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
-                ?: error("Couldn’t open this photo.")
+        if (chore.hasPhoto && (photo == null || photoRevision > 0)) photoAction.run {
+            photo = PhotoMemoryCache.load(cacheKey, maxPx = 1200) {
+                app.api.photo(app.familyId, chore.id)
+            } ?: error("Couldn’t open this photo.")
         }
     }
     FeaturePage(chore.title, back, action) {
@@ -349,8 +354,9 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
             ChorePhoto(selected)
             TextButton(enabled = !action.busy, onClick = { bitmap = null; uploadedPath = null }) { Text("Remove photo") }
         } else {
+            val hasCamera = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+                if (hasCamera) {
                     OutlinedButton(enabled = !action.busy, onClick = {
                         val permission = android.Manifest.permission.CAMERA
                         if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
@@ -382,7 +388,8 @@ private fun SubmitChore(app: AppModel, chore: ChoreOccurrenceUi, back: () -> Uni
 
 @Composable
 private fun ChorePhoto(image: Bitmap) {
-    Image(image.asImageBitmap(), "Chore photo",
+    val bitmap = remember(image) { image.asImageBitmap() }
+    Image(bitmap, "Chore photo",
         Modifier.fillMaxWidth().heightIn(max = 340.dp).clip(RoundedCornerShape(20.dp)),
         contentScale = ContentScale.Fit)
 }

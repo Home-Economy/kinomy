@@ -43,6 +43,8 @@ import java.lang.ref.WeakReference
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -142,21 +144,26 @@ class PinCoordinator(private val context: Context) {
         clearBiometrics(membershipId)
         var saved = false
         try {
-            val params = KeyGenParameterSpec.Builder(alias(membershipId),
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setUserAuthenticationRequired(true)
-                .setInvalidatedByBiometricEnrollment(true)
-            if (Build.VERSION.SDK_INT >= 30) {
-                params.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+            val cipher = withContext(Dispatchers.Default) {
+                val params = KeyGenParameterSpec.Builder(alias(membershipId),
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setUserAuthenticationRequired(true)
+                    .setInvalidatedByBiometricEnrollment(true)
+                if (Build.VERSION.SDK_INT >= 30) {
+                    params.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+                }
+                val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+                generator.init(params.build())
+                cipher().apply { init(Cipher.ENCRYPT_MODE, generator.generateKey()) }
             }
-            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-            generator.init(params.build())
-            val cipher = cipher().apply { init(Cipher.ENCRYPT_MODE, generator.generateKey()) }
             val authenticated = authenticate(cipher, "Enable biometric PIN") ?: return false
-            val encrypted = authenticated.doFinal(pin.encodeToByteArray())
-            prefs.edit().putString(membershipId, "${encoded(authenticated.iv)}:${encoded(encrypted)}").apply()
+            val payload = withContext(Dispatchers.Default) {
+                val encrypted = authenticated.doFinal(pin.encodeToByteArray())
+                "${encoded(authenticated.iv)}:${encoded(encrypted)}"
+            }
+            prefs.edit().putString(membershipId, payload).apply()
             saved = true
             return true
         } catch (_: GeneralSecurityException) {
@@ -170,11 +177,17 @@ class PinCoordinator(private val context: Context) {
         val record = prefs.getString(membershipId, null) ?: return null
         if (!biometricAvailable()) return null
         try {
-            val (iv, bytes) = record.split(':', limit = 2)
-            val key = keyStore().getKey(alias(membershipId), null) as? SecretKey
-                ?: throw GeneralSecurityException("PIN key missing")
-            val cipher = cipher().apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, decoded(iv))) }
-            return authenticate(cipher, title)?.doFinal(decoded(bytes))?.decodeToString()
+            val (cipher, encryptedBytes) = withContext(Dispatchers.Default) {
+                val (iv, bytes) = record.split(':', limit = 2)
+                val key = keyStore().getKey(alias(membershipId), null) as? SecretKey
+                    ?: throw GeneralSecurityException("PIN key missing")
+                val c = cipher().apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, decoded(iv))) }
+                c to decoded(bytes)
+            }
+            val authenticated = authenticate(cipher, title) ?: return null
+            return withContext(Dispatchers.Default) {
+                authenticated.doFinal(encryptedBytes).decodeToString()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

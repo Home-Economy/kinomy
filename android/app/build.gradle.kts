@@ -35,6 +35,12 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8787\"")
         }
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             buildConfigField("String", "API_BASE_URL", "\"https://api.kinomy.jiayangchen.com\"")
         }
     }
@@ -67,4 +73,5 @@ dependencies {
     implementation(libs.barcode)
     implementation(libs.zxing)
     implementation(libs.firebase)
+    implementation(libs.profileinstaller)
 }

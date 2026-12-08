@@ -57,6 +57,16 @@ class MainActivity : FragmentActivity() {
         setContent { KinomyTheme { KinomyRoot(model) } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        model.setForeground(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        model.setForeground(false)
+    }
+
     override fun onResume() {
         super.onResume()
         if (BuildConfig.CLERK_PUBLISHABLE_KEY.isNotBlank()) Clerk.attachActivity(this)

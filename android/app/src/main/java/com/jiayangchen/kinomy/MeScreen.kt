@@ -84,9 +84,10 @@ fun MeScreen(app: AppModel) {
                     }
                 }
                 Text("Security", style = MaterialTheme.typography.titleMedium)
+                val biometricSupported = remember(app.pins) { app.pins.biometricAvailable() }
                 Panel {
                     Column {
-                        if (app.pins.biometricAvailable()) FeatureRow("Use biometrics", "Instead of typing your PIN") {
+                        if (biometricSupported) FeatureRow("Use biometrics", "Instead of typing your PIN") {
                             Switch(checked = biometricOn, enabled = !action.busy, onCheckedChange = { enabled ->
                                 scope.launch {
                                     action.run {
@@ -159,7 +160,7 @@ private fun FamilySettings(app: AppModel, back: () -> Unit) {
             (timezone.trim() in zones || timezone.trim() == "UTC")) {
             app.api.run("update_family", "family_id" to app.familyId, "name" to name.trim(),
                 "timezone" to timezone.trim(), "savings_rate_bps" to bps)
-            app.bootstrap()
+            app.refreshFamilyMetadata()
             back()
         }
     }

@@ -376,7 +376,7 @@ private fun CheckoutPane(app: AppModel, session: RegisterSession, store: StoreMo
         }
     }
     if (step == CheckoutStep.WAITING) {
-        LaunchedEffect(app.version, checkout.sale?.saleId) { session.checkRequest(app) }
+        LaunchedEffect(app.storeVersion, checkout.sale?.saleId) { session.checkRequest(app) }
         LaunchedEffect(checkout.sale?.expiresAt) {
             // Check again just after the request expires (the server marks it on read).
             val expires = checkout.sale?.expiresAt?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() }

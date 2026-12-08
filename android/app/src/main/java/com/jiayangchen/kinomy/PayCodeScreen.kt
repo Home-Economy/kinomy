@@ -35,9 +35,12 @@ fun PayCodeScreen(app: AppModel) {
 
     BackHandler { app.closePayCode() }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(code.payCodeId, sale != null) {
+        if (sale != null) return@LaunchedEffect
         while (true) {
-            now = SystemClock.elapsedRealtime()
+            val currentNow = SystemClock.elapsedRealtime()
+            now = currentNow
+            if (currentNow - shown.receivedAt >= 60_000L) break
             delay(500)
         }
     }
@@ -60,7 +63,7 @@ fun PayCodeScreen(app: AppModel) {
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(code.payCodeId, app.version, resumes) {
+    LaunchedEffect(code.payCodeId, app.storeVersion, resumes) {
         if (sale != null) return@LaunchedEffect
         try {
             val status = app.api.call<PayCodeStatus>("pay_code", "family_id" to app.familyId,

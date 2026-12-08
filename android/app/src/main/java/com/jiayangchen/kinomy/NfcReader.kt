@@ -18,8 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -96,7 +95,15 @@ fun TapCardPane(prompt: String, cancel: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(96.dp).scale(scale).alpha(fade).border(3.dp, Cobalt.Accent, CircleShape))
+            Box(
+                Modifier.size(96.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = fade
+                    }
+                    .border(3.dp, Cobalt.Accent, CircleShape),
+            )
             Box(Modifier.size(96.dp).background(Cobalt.Accent.copy(alpha = .18f), CircleShape),
                 contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_nfc), null, Modifier.size(44.dp), tint = Cobalt.AccentText)

@@ -26,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -45,7 +47,10 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 sealed interface KinomyLink {
     val value: String
@@ -79,15 +84,30 @@ sealed interface KinomyLink {
 
 @Composable
 fun QrImage(value: String, modifier: Modifier = Modifier) {
-    val bitmap = remember(value) {
-        val code = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 512, 512)
-        val pixels = IntArray(code.width * code.height) { i ->
-            if (code[i % code.width, i / code.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    // Encode at native QR module size (~37x37 instead of 512x512) off the main thread;
+    // FilterQuality.None scales it razor-sharp with ~200x less CPU and memory.
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = value) {
+        this.value = withContext(Dispatchers.Default) {
+            val code = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 0, 0)
+            val width = code.width
+            val height = code.height
+            val pixels = IntArray(width * height)
+            var idx = 0
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    pixels[idx++] = if (code[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                }
+            }
+            Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
         }
-        Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     Box(modifier.background(Color.White, RoundedCornerShape(20.dp)).padding(12.dp)) {
-        Image(bitmap, "QR code", Modifier.size(226.dp), filterQuality = FilterQuality.None)
+        val img = bitmap
+        if (img != null) {
+            Image(img, "QR code", Modifier.size(226.dp), filterQuality = FilterQuality.None)
+        } else {
+            Box(Modifier.size(226.dp))
+        }
     }
 }
 
@@ -125,7 +145,8 @@ private fun ScannerPreview(onResult: (String) -> Unit) {
     )
     ErrorText(cameraError)
     DisposableEffect(owner, view) {
-        val executor = ContextCompat.getMainExecutor(context)
+        val mainExecutor = ContextCompat.getMainExecutor(context)
+        val analysisExecutor = Executors.newSingleThreadExecutor()
         val camera = ProcessCameraProvider.getInstance(context)
         val scanner = BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
@@ -134,7 +155,7 @@ private fun ScannerPreview(onResult: (String) -> Unit) {
         val disposed = AtomicBoolean(false)
         val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
         val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
-        analysis.setAnalyzer(executor) { image ->
+        analysis.setAnalyzer(analysisExecutor) { image ->
             val frame = image.image
             if (frame == null || delivered.get() || disposed.get()) {
                 image.close()
@@ -142,7 +163,9 @@ private fun ScannerPreview(onResult: (String) -> Unit) {
                 scanner.process(InputImage.fromMediaImage(frame, image.imageInfo.rotationDegrees))
                     .addOnSuccessListener { barcodes ->
                         val raw = barcodes.firstNotNullOfOrNull { it.rawValue }
-                        if (raw != null && !disposed.get() && delivered.compareAndSet(false, true)) result(raw)
+                        if (raw != null && !disposed.get() && delivered.compareAndSet(false, true)) {
+                            mainExecutor.execute { if (!disposed.get()) result(raw) }
+                        }
                     }
                     .addOnCompleteListener { image.close() }
             }
@@ -155,12 +178,13 @@ private fun ScannerPreview(onResult: (String) -> Unit) {
                     cameraError = "The camera is unavailable. Go back to paste a code."
                 }
             }
-        }, executor)
+        }, mainExecutor)
         onDispose {
             disposed.set(true)
             analysis.clearAnalyzer()
             if (camera.isDone) runCatching { camera.get().unbind(preview, analysis) }
             scanner.close()
+            analysisExecutor.shutdown()
         }
     }
 }

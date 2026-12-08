@@ -178,9 +178,10 @@ private fun SalesSection(app: AppModel, open: (StoreSale) -> Unit) {
     var hasMore by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val kids = app.home?.members.orEmpty().filter { it.role == Role.KID }
+    val scope = rememberCoroutineScope()
+    val kids = remember(app.home?.members) { app.home?.members.orEmpty().filter { it.role == Role.KID } }
 
-    LaunchedEffect(kidId, app.version) {
+    LaunchedEffect(kidId, app.storeVersion) {
         try {
             val page = app.api.call<SalesPage>("sales", "family_id" to app.familyId, "kid_id" to kidId, "limit" to pageSize)
             sales = page.items
@@ -194,23 +195,24 @@ private fun SalesSection(app: AppModel, open: (StoreSale) -> Unit) {
         }
     }
     val shown = sales
-    val last = shown?.lastOrNull()
-    // The list isn't lazy, so the last row is "shown" as soon as it's composed.
-    LaunchedEffect(last?.seq, hasMore) {
-        if (!hasMore || shown == null || last == null) return@LaunchedEffect
+    fun loadMore() {
+        val current = sales ?: return
+        val last = current.lastOrNull() ?: return
+        if (!hasMore || loadingMore) return
         loadingMore = true
-        try {
-            val page = app.api.call<SalesPage>("sales", "family_id" to app.familyId, "kid_id" to kidId,
-                "before_seq" to last.seq, "limit" to pageSize)
-            sales = (shown + page.items).distinctBy { it.saleId }
-            hasMore = page.items.size == pageSize
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = e.message
-            hasMore = false
-        } finally {
-            loadingMore = false
+        scope.launch {
+            try {
+                val page = app.api.call<SalesPage>("sales", "family_id" to app.familyId, "kid_id" to kidId,
+                    "before_seq" to last.seq, "limit" to pageSize)
+                sales = (current + page.items).distinctBy { it.saleId }
+                hasMore = page.items.size == pageSize
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message
+            } finally {
+                loadingMore = false
+            }
         }
     }
 
@@ -229,7 +231,13 @@ private fun SalesSection(app: AppModel, open: (StoreSale) -> Unit) {
                     SaleRow(sale, "${sale.kid.displayName} · $how · ${relativeTime(sale.paidAt ?: sale.createdAt)}",
                         onClick = { open(sale) })
                 }
-                if (loadingMore) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                if (loadingMore) {
+                    CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                } else if (hasMore) {
+                    TextButton(onClick = ::loadMore, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("Load more")
+                    }
+                }
             }
         }
     }

@@ -61,30 +61,34 @@ val displayFont = FontFamily(Font(R.font.bricolage_extrabold, FontWeight.ExtraBo
 private fun body(size: Int, weight: FontWeight = FontWeight.Normal) =
     TextStyle(fontFamily = inter, fontSize = size.sp, lineHeight = (size + 6).sp, fontWeight = weight)
 
+private val KinomyColorScheme = darkColorScheme(
+    primary = Cobalt.AccentText, onPrimary = Cobalt.Background,
+    primaryContainer = Cobalt.Accent.copy(alpha = .18f), onPrimaryContainer = Cobalt.AccentText,
+    background = Cobalt.Background, onBackground = Cobalt.Text,
+    surface = Cobalt.Surface, onSurface = Cobalt.Text,
+    surfaceVariant = Cobalt.Surface2, onSurfaceVariant = Cobalt.Muted,
+    outline = Cobalt.Muted, outlineVariant = Cobalt.Divider, error = Cobalt.Loss,
+    surfaceContainerLow = Cobalt.Background, surfaceContainer = Cobalt.Surface,
+    surfaceContainerHigh = Cobalt.Surface2,
+)
+
+private val KinomyTypography = Typography(
+    headlineLarge = TextStyle(
+        fontFamily = displayFont, fontWeight = FontWeight.ExtraBold,
+        fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-.96).sp,
+    ),
+    bodyLarge = body(16), bodyMedium = body(14), bodySmall = body(12),
+    titleLarge = body(22, FontWeight.SemiBold), titleMedium = body(16, FontWeight.SemiBold),
+    titleSmall = body(14, FontWeight.SemiBold),
+    labelLarge = body(15, FontWeight.SemiBold), labelMedium = body(13, FontWeight.Medium),
+    labelSmall = body(11, FontWeight.Medium),
+)
+
 @Composable
 fun KinomyTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Cobalt.AccentText, onPrimary = Cobalt.Background,
-            primaryContainer = Cobalt.Accent.copy(alpha = .18f), onPrimaryContainer = Cobalt.AccentText,
-            background = Cobalt.Background, onBackground = Cobalt.Text,
-            surface = Cobalt.Surface, onSurface = Cobalt.Text,
-            surfaceVariant = Cobalt.Surface2, onSurfaceVariant = Cobalt.Muted,
-            outline = Cobalt.Muted, outlineVariant = Cobalt.Divider, error = Cobalt.Loss,
-            surfaceContainerLow = Cobalt.Background, surfaceContainer = Cobalt.Surface,
-            surfaceContainerHigh = Cobalt.Surface2,
-        ),
-        typography = Typography(
-            headlineLarge = TextStyle(
-                fontFamily = displayFont, fontWeight = FontWeight.ExtraBold,
-                fontSize = 32.sp, lineHeight = 35.sp, letterSpacing = (-.96).sp,
-            ),
-            bodyLarge = body(16), bodyMedium = body(14), bodySmall = body(12),
-            titleLarge = body(22, FontWeight.SemiBold), titleMedium = body(16, FontWeight.SemiBold),
-            titleSmall = body(14, FontWeight.SemiBold),
-            labelLarge = body(15, FontWeight.SemiBold), labelMedium = body(13, FontWeight.Medium),
-            labelSmall = body(11, FontWeight.Medium),
-        ),
+        colorScheme = KinomyColorScheme,
+        typography = KinomyTypography,
         content = content,
     )
 }
@@ -166,18 +170,21 @@ fun SectionLabel(text: String) {
         style = MaterialTheme.typography.labelMedium, letterSpacing = .6.sp)
 }
 
-fun money(cents: Long): String = NumberFormat.getCurrencyInstance(Locale.US)
-    .format(BigDecimal.valueOf(cents, 2))
+private val moneyFormatter = ThreadLocal.withInitial { NumberFormat.getCurrencyInstance(Locale.US) }
+private val moneyInputRegex = Regex("[0-9]+(?:\\.[0-9]{0,2})?")
+private val mediumDateFormatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+
+fun money(cents: Long): String = moneyFormatter.get()!!.format(BigDecimal.valueOf(cents, 2))
 
 fun moneyInput(value: String): Long? {
-    if (!Regex("[0-9]+(?:\\.[0-9]{0,2})?").matches(value.trim())) return null
-    return runCatching { value.trim().toBigDecimal().movePointRight(2).longValueExact() }.getOrNull()
+    val trimmed = value.trim()
+    if (!moneyInputRegex.matches(trimmed)) return null
+    return runCatching { trimmed.toBigDecimal().movePointRight(2).longValueExact() }.getOrNull()
 }
 
 fun rate(bps: Int): String = BigDecimal.valueOf(bps.toLong(), 2).stripTrailingZeros().toPlainString() + "%"
 
 fun displayDate(value: String): String = runCatching {
     val time = OffsetDateTime.parse(value)
-    time.atZoneSameInstant(java.time.ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+    time.atZoneSameInstant(java.time.ZoneId.systemDefault()).format(mediumDateFormatter)
 }.getOrDefault(value)

@@ -26,10 +26,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal val weekdays = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+private val decimalCentsRegex = Regex("""(?:\d+(?:\.\d{0,2})?|\.\d{1,2})""")
+private val featureDateFormatter = DateTimeFormatter.ofPattern("MMM d, h:mm a")
 
 internal fun decimalCents(value: String): Long? {
     val normalized = value.trim().replace(',', '.')
-    if (!normalized.matches(Regex("""(?:\d+(?:\.\d{0,2})?|\.\d{1,2})"""))) return null
+    if (!normalized.matches(decimalCentsRegex)) return null
     return runCatching { BigDecimal(normalized).movePointRight(2).longValueExact() }.getOrNull()
 }
 
@@ -38,8 +40,7 @@ internal fun centsInput(value: Long?) = value?.let {
 }.orEmpty()
 
 internal fun featureDate(value: String): String = runCatching {
-    DateTimeFormatter.ofPattern("MMM d, h:mm a").withZone(ZoneId.systemDefault())
-        .format(OffsetDateTime.parse(value))
+    OffsetDateTime.parse(value).atZoneSameInstant(ZoneId.systemDefault()).format(featureDateFormatter)
 }.getOrDefault(value)
 
 internal class FeatureAction {
@@ -75,7 +76,7 @@ internal fun FeaturePage(
     if (back != null) BackHandler { if (action?.busy != true) back() }
     val page: @Composable () -> Unit = {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -169,8 +170,12 @@ internal fun Bitmap.uploadJpeg(maxSide: Int = 1200): ByteArray {
         Bitmap.createScaledBitmap(this, (width * ratio).toInt().coerceAtLeast(1),
             (height * ratio).toInt().coerceAtLeast(1), true)
     } else this
-    return ByteArrayOutputStream().use {
-        check(scaled.compress(Bitmap.CompressFormat.JPEG, 80, it)) { "Couldn’t prepare this photo." }
-        it.toByteArray()
+    try {
+        return ByteArrayOutputStream().use {
+            check(scaled.compress(Bitmap.CompressFormat.JPEG, 80, it)) { "Couldn’t prepare this photo." }
+            it.toByteArray()
+        }
+    } finally {
+        if (scaled !== this) scaled.recycle()
     }
 }

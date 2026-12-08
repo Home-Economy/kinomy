@@ -1,11 +1,20 @@
 package com.jiayangchen.kinomy
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import com.clerk.api.Clerk
 import com.clerk.api.network.serialization.ClerkResult
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -15,6 +24,7 @@ import kotlinx.serialization.json.JsonNamingStrategy
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.Cache
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -34,27 +44,45 @@ val wireJson = Json {
     ignoreUnknownKeys = true
 }
 
-class ApiClient {
+class ApiClient(cacheDir: File? = null) {
     private val base = BuildConfig.API_BASE_URL.toHttpUrl()
     private val jsonMediaType = "application/json".toMediaType()
+    private val tokenMutex = Mutex()
+    private var inFlightToken: CompletableDeferred<String>? = null
+
     internal val http = OkHttpClient.Builder()
         .callTimeout(20, TimeUnit.SECONDS)
         .pingInterval(25, TimeUnit.SECONDS)
         .followRedirects(false)
+        .apply {
+            if (cacheDir != null) {
+                cache(Cache(File(cacheDir, "http_cache"), 50L * 1024 * 1024))
+            }
+        }
         .build()
 
     suspend inline fun <reified T> call(fn: String, vararg args: Pair<String, Any?>): T =
         post("/api/rpc/$fn", true, *args)
 
+    suspend fun callRaw(fn: String, vararg args: Pair<String, Any?>): ByteArray =
+        requestJson("/api/rpc/$fn", "POST", true, args)
+
+    suspend inline fun <reified T> decodeOffMain(bytes: ByteArray): T = withContext(Dispatchers.Default) {
+        wireJson.decodeFromString(bytes.decodeToString())
+    }
+
     suspend fun run(fn: String, vararg args: Pair<String, Any?>) {
-        call<JsonObject>(fn, *args)
+        callRaw(fn, *args)
     }
 
     suspend inline fun <reified T> post(
         path: String,
         authenticated: Boolean = true,
         vararg args: Pair<String, Any?>,
-    ): T = wireJson.decodeFromString(requestJson(path, "POST", authenticated, args).decodeToString())
+    ): T {
+        val bytes = requestJson(path, "POST", authenticated, args)
+        return decodeOffMain(bytes)
+    }
 
     suspend fun requestJson(
         path: String,
@@ -62,8 +90,11 @@ class ApiClient {
         authenticated: Boolean,
         args: Array<out Pair<String, Any?>>,
     ): ByteArray {
-        val data = JsonObject(args.associate { (key, value) -> key to value.asJson() })
-        return request(path, method, data.toString().toRequestBody(jsonMediaType), authenticated)
+        val body = withContext(Dispatchers.Default) {
+            val data = JsonObject(args.associate { (key, value) -> key to value.asJson() })
+            data.toString().toRequestBody(jsonMediaType)
+        }
+        return request(path, method, body, authenticated)
     }
 
     suspend fun removeKid(familyId: String, kidId: String, pin: String, idempotencyKey: String) {
@@ -76,7 +107,7 @@ class ApiClient {
             .addFormDataPart("photo", "chore", bytes.toRequestBody(mime.toMediaType()))
             .build()
         val data = request(photoPath(familyId, occurrenceId), "POST", body)
-        return wireJson.decodeFromString<PhotoUploaded>(data.decodeToString()).photoPath
+        return decodeOffMain<PhotoUploaded>(data).photoPath
     }
 
     suspend fun photo(familyId: String, occurrenceId: String): ByteArray =
@@ -90,7 +121,7 @@ class ApiClient {
             .addFormDataPart("photo", "item", jpeg.toRequestBody("image/jpeg".toMediaType()))
             .build()
         val data = request("/api/families/$familyId/store-items/photo", "POST", body)
-        return wireJson.decodeFromString<PhotoUploaded>(data.decodeToString()).photoPath
+        return decodeOffMain<PhotoUploaded>(data).photoPath
     }
 
     suspend fun itemPhoto(familyId: String, itemId: String): ByteArray =
@@ -99,13 +130,38 @@ class ApiClient {
     internal suspend fun realtimeRequest(): Request =
         authorized("/realtime", true).build()
 
+    private suspend fun bearerToken(): String {
+        var existing: CompletableDeferred<String>? = null
+        var created: CompletableDeferred<String>? = null
+        tokenMutex.withLock {
+            existing = inFlightToken
+            if (existing == null) {
+                created = CompletableDeferred()
+                inFlightToken = created
+            }
+        }
+        existing?.let { return it.await() }
+        val deferred = created!!
+        return try {
+            val token = (Clerk.auth.getToken() as? ClerkResult.Success)?.value
+                ?: throw ApiError(401, "not_authenticated")
+            deferred.complete(token)
+            token
+        } catch (e: Throwable) {
+            deferred.completeExceptionally(e)
+            throw e
+        } finally {
+            tokenMutex.withLock {
+                if (inFlightToken === deferred) inFlightToken = null
+            }
+        }
+    }
+
     private suspend fun authorized(path: String, authenticated: Boolean): Request.Builder {
         val url = base.newBuilder().encodedPath(path).build()
         return Request.Builder().url(url).apply {
             if (authenticated) {
-                val token = (Clerk.auth.getToken() as? ClerkResult.Success)?.value
-                    ?: throw ApiError(401, "not_authenticated")
-                header("Authorization", "Bearer $token")
+                header("Authorization", "Bearer ${bearerToken()}")
             }
         }
     }
@@ -124,8 +180,12 @@ class ApiClient {
         } catch (_: IOException) {
             throw ApiError(0, "network")
         }
-        val error = runCatching { wireJson.decodeFromString<ErrorBody>(bytes.decodeToString()) }.getOrNull()
-        if (status !in 200..299 || error?.ok == false) {
+        // Server always maps { ok: false } to a non-2xx HTTP status, so skip
+        // decoding ErrorBody on 2xx responses (and never UTF-8 decode binary photos!).
+        if (status !in 200..299) {
+            val error = withContext(Dispatchers.Default) {
+                runCatching { wireJson.decodeFromString<ErrorBody>(bytes.decodeToString()) }.getOrNull()
+            }
             throw ApiError(status, error?.error ?: "server_error", error?.detail, error?.attemptsLeft,
                 error?.lockedUntil)
         }
@@ -232,4 +292,64 @@ class ApiError(
             "unsupported_image" -> "Use a JPEG, PNG or WebP photo."
             else -> detail ?: "Something went wrong."
         }
+}
+
+/** Shared in-memory bitmap cache with in-flight deduplication and inSampleSize downsampling. */
+internal object PhotoMemoryCache {
+    private val cache = object : LruCache<String, Bitmap>(32 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+    private val lock = Mutex()
+    private val inFlight = HashMap<String, CompletableDeferred<Bitmap?>>()
+
+    fun get(key: String): Bitmap? = cache.get(key)
+
+    suspend fun load(key: String, maxPx: Int, fetch: suspend () -> ByteArray): Bitmap? {
+        cache.get(key)?.let { return it }
+        var existing: CompletableDeferred<Bitmap?>? = null
+        var created: CompletableDeferred<Bitmap?>? = null
+        lock.withLock {
+            cache.get(key)?.let { return it }
+            existing = inFlight[key]
+            if (existing == null) {
+                created = CompletableDeferred()
+                inFlight[key] = created!!
+            }
+        }
+        existing?.let { return it.await() }
+        val deferred = created!!
+        return try {
+            val bytes = fetch()
+            val decoded = withContext(Dispatchers.Default) { decodeSampled(bytes, maxPx) }
+            if (decoded != null) cache.put(key, decoded)
+            deferred.complete(decoded)
+            decoded
+        } catch (e: CancellationException) {
+            deferred.cancel(e)
+            throw e
+        } catch (_: Exception) {
+            deferred.complete(null)
+            null
+        } finally {
+            lock.withLock {
+                if (inFlight[key] === deferred) inFlight.remove(key)
+            }
+        }
+    }
+
+    fun clear() {
+        cache.evictAll()
+    }
+
+    private fun decodeSampled(bytes: ByteArray, maxPx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        if (longest > maxPx && maxPx > 0) {
+            while (longest / (sample * 2) >= maxPx) sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    }
 }

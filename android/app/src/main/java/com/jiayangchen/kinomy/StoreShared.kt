@@ -57,12 +57,16 @@ class StoreModel {
             error = e.message
         }
     }
+    fun clear() {
+        data = null
+        error = null
+    }
 }
 
 @Composable
 fun rememberStore(app: AppModel): StoreModel {
-    val model = remember(app.familyId) { StoreModel() }
-    LaunchedEffect(app.familyId, app.version) { model.load(app) }
+    val model = app.storeModel
+    LaunchedEffect(app.familyId, app.storeVersion) { model.load(app) }
     return model
 }
 
@@ -80,21 +84,29 @@ internal fun relativeTime(value: String?): String {
 /** An item's picture: its photo (private, loaded through the API), else its emoji, else a bag. */
 @Composable
 fun ItemArt(app: AppModel, item: StoreItem, emojiSize: Int = 44, modifier: Modifier = Modifier) {
-    var image by remember(item.itemId) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(item.itemId, item.photoPath) {
-        image = if (item.photoPath == null) null else try {
-            val bytes = app.api.itemPhoto(app.familyId, item.itemId)
-            withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
+    val maxPx = if (emojiSize <= 28) 192 else 480
+    val cacheKey = item.photoPath?.let { "item|${item.itemId}|$it|$maxPx" }
+    var image by remember(cacheKey) { mutableStateOf(cacheKey?.let { PhotoMemoryCache.get(it) }) }
+    LaunchedEffect(cacheKey) {
+        if (cacheKey == null) {
+            image = null
+            return@LaunchedEffect
+        }
+        PhotoMemoryCache.get(cacheKey)?.let {
+            image = it
+            return@LaunchedEffect
+        }
+        image = PhotoMemoryCache.load(cacheKey, maxPx) {
+            app.api.itemPhoto(app.familyId, item.itemId)
         }
     }
-    Box(modifier.background(Cobalt.Surface2).clip(RoundedCornerShape(0.dp)), contentAlignment = Alignment.Center) {
+    Box(modifier.background(Cobalt.Surface2), contentAlignment = Alignment.Center) {
         val photo = image
         when {
-            photo != null -> Image(photo.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            photo != null -> {
+                val bitmap = remember(photo) { photo.asImageBitmap() }
+                Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
             !item.emoji.isNullOrEmpty() -> Text(item.emoji, fontSize = emojiSize.sp)
             else -> Icon(painterResource(R.drawable.ic_store), null, Modifier.size((emojiSize * .6f).dp), tint = Cobalt.Muted)
         }

@@ -36,8 +36,9 @@ fun AlertsScreen(app: AppModel, back: (() -> Unit)? = null) = key(app.familyId) 
     val pageSize = 40
 
     suspend fun markRead() {
+        val hasUnread = items?.any { !it.read } == true || (app.home?.unreadNotifications ?: 0) > 0
         val latest = items?.firstOrNull()?.createdAt
-        if (latest != null) {
+        if (hasUnread && latest != null) {
             app.api.run("mark_notifications_read", "family_id" to family, "up_to" to latest)
             items = items?.map { it.copy(read = true) }
             app.refresh()

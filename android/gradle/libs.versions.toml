@@ -14,6 +14,7 @@ barcode = "17.3.0"
 zxing = "3.5.4"
 firebase = "26.0.2"
 googleServices = "4.6.0"
+profileinstaller = "1.4.1"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
@@ -32,6 +33,7 @@ serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", v
 barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "barcode" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
 firebase = { module = "com.google.firebase:firebase-messaging", version.ref = "firebase" }
+profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 
 [plugins]
 android = { id = "com.android.application", version.ref = "agp" }

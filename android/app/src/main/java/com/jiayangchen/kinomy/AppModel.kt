@@ -9,8 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.clerk.api.Clerk
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -19,15 +21,22 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class AppModel(application: Application) : AndroidViewModel(application) {
     enum class Phase { LOADING, NEEDS_FAMILY, NEEDS_PIN, READY, FAILED }
 
-    val api = ApiClient()
+    val api = (application as? KinomyApplication)?.api ?: ApiClient(application.cacheDir)
     val pins = PinCoordinator(application)
+    val storeModel = StoreModel()
+    internal var choresCache by mutableStateOf<ChoresUi?>(null)
     private val prefs = application.getSharedPreferences("kinomy", Context.MODE_PRIVATE)
+    private val snapshotDir = File(application.cacheDir, "kinomy-snapshots")
     private val realtime = Realtime(api)
     private var socketJob: Job? = null
+    private var debouncedRefreshJob: Job? = null
+    private var isForeground = true
+    private var lastHomeLoadAt = 0L
     private val homeLock = Mutex()
     private val transitionLock = Mutex()
     private var sessionGeneration = 0L
@@ -57,8 +66,11 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         private set
     var pendingKidLogin by mutableStateOf<String?>(null)
         private set
-    /** Bumped after every realtime event for this family, so open store screens refetch. */
+    /** Bumped after general realtime events for this family. */
     var version by mutableStateOf(0)
+        private set
+    /** Bumped only after store_item / store_sale events so store screens don't refetch on unrelated events. */
+    var storeVersion by mutableStateOf(0)
         private set
     /** The kid's shown pay code. Lives here so rotation keeps the code and its countdown. */
     var payCode by mutableStateOf<ShownPayCode?>(null)
@@ -123,7 +135,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun bindSession(sessionId: String) {
         if (boundSessionId == sessionId) return
-        onSignedOut()
+        onSignedOut(clearDiskCache = false)
         boundSessionId = sessionId
         bootstrap()
     }
@@ -141,24 +153,98 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun loadMemberships() {
         val generation = sessionGeneration
-        phase = Phase.LOADING
+        val sessionId = boundSessionId
+        val rememberedFamilyId = familyId
         failure = null
+
+        val hydrated = if (sessionId != null && rememberedFamilyId.isNotEmpty()) {
+            hydrateSnapshot(sessionId, rememberedFamilyId)
+        } else false
+        if (!hydrated) phase = Phase.LOADING
+
         try {
-            val loaded = api.call<MeResponse>("me").memberships
-            if (sessionGeneration != generation) return
-            memberships = loaded
-            if (current == null) select(memberships.firstOrNull()?.familyId.orEmpty())
-            if (pendingInvite != null) showJoin = true
-            clearKidLogin()
-            startRealtime()
-            enterFamily()
+            if (rememberedFamilyId.isNotEmpty()) {
+                coroutineScope {
+                    val meJob = async { api.callRaw("me") }
+                    val homeJob = async { runCatching { api.callRaw("home", "family_id" to rememberedFamilyId) }.getOrNull() }
+                    val actJob = async { runCatching { api.callRaw("activity", "family_id" to rememberedFamilyId, "limit" to 30) }.getOrNull() }
+
+                    val meBytes = meJob.await()
+                    val loaded = api.decodeOffMain<MeResponse>(meBytes).memberships
+                    if (sessionGeneration != generation) return@coroutineScope
+                    memberships = loaded
+                    if (current == null) select(memberships.firstOrNull()?.familyId.orEmpty())
+                    if (pendingInvite != null) showJoin = true
+                    clearKidLogin()
+                    startRealtime()
+
+                    val targetFamily = familyId
+                    if (targetFamily == rememberedFamilyId && current?.hasPin == true) {
+                        val homeBytes = homeJob.await()
+                        val actBytes = actJob.await()
+                        if (homeBytes != null) {
+                            val nextHome = api.decodeOffMain<Home>(homeBytes)
+                            val nextActivity = actBytes?.let { runCatching { api.decodeOffMain<ActivityPage>(it).items }.getOrNull() }
+                            if (familyId == targetFamily && sessionGeneration == generation) {
+                                home = nextHome
+                                lastHomeLoadAt = SystemClock.elapsedRealtime()
+                                if (nextActivity != null) {
+                                    activity = nextActivity
+                                    activityHasMore = nextActivity.size == 30
+                                }
+                                phase = if (nextHome.me.hasPin) Phase.READY else Phase.NEEDS_PIN
+                                if (sessionId != null) {
+                                    saveSnapshot(sessionId, targetFamily, meBytes, homeBytes, actBytes)
+                                }
+                                if (nextActivity == null) {
+                                    viewModelScope.launch {
+                                        runCatching {
+                                            val page = api.call<ActivityPage>("activity", "family_id" to targetFamily, "limit" to 30)
+                                            if (familyId == targetFamily && sessionGeneration == generation) {
+                                                activity = page.items
+                                                activityHasMore = page.items.size == 30
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            return@coroutineScope
+                        }
+                    }
+                    enterFamily(meBytes)
+                }
+            } else {
+                val meBytes = api.callRaw("me")
+                val loaded = api.decodeOffMain<MeResponse>(meBytes).memberships
+                if (sessionGeneration != generation) return
+                memberships = loaded
+                if (current == null) select(memberships.firstOrNull()?.familyId.orEmpty())
+                if (pendingInvite != null) showJoin = true
+                clearKidLogin()
+                startRealtime()
+                enterFamily(meBytes)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (sessionGeneration == generation) {
+            if (sessionGeneration == generation && !hydrated) {
                 failure = e.message
                 phase = Phase.FAILED
             }
+        }
+    }
+
+    /** Refreshes memberships + home in place without resetting phase to LOADING. */
+    suspend fun refreshFamilyMetadata() {
+        val generation = sessionGeneration
+        val id = familyId
+        if (id.isEmpty()) return
+        coroutineScope {
+            val meJob = async { runCatching { api.call<MeResponse>("me").memberships }.getOrNull() }
+            val homeJob = async { refresh() }
+            val loaded = meJob.await()
+            if (loaded != null && sessionGeneration == generation) memberships = loaded
+            homeJob.await()
         }
     }
 
@@ -195,18 +281,20 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             activityHasMore = false
             payCode = null
             register = null
+            storeModel.clear()
+            choresCache = null
         }
         familyId = id
         prefs.edit().putString("family", id).apply()
     }
 
-    private suspend fun enterFamily() {
+    private suspend fun enterFamily(meBytes: ByteArray? = null) {
         val generation = sessionGeneration
         val nextPhase = when (current?.hasPin) {
             null -> Phase.NEEDS_FAMILY
             false -> Phase.NEEDS_PIN
             true -> {
-                loadHome(familyId)
+                loadHome(familyId, meBytes)
                 if (home?.me?.hasPin == false) Phase.NEEDS_PIN else Phase.READY
             }
         }
@@ -230,18 +318,96 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun loadHome(id: String) = homeLock.withLock {
+    private suspend fun loadHome(id: String, meBytes: ByteArray? = null) = homeLock.withLock {
         val generation = sessionGeneration
         coroutineScope {
-            val h = async { api.call<Home>("home", "family_id" to id) }
-            val a = async { api.call<ActivityPage>("activity", "family_id" to id, "limit" to 30) }
-            val nextHome = h.await()
-            val items = a.await().items
+            val h = async { api.callRaw("home", "family_id" to id) }
+            val a = async { runCatching { api.callRaw("activity", "family_id" to id, "limit" to 30) }.getOrNull() }
+            val homeBytes = h.await()
+            val actBytes = a.await()
+            val nextHome = api.decodeOffMain<Home>(homeBytes)
+            val items = actBytes?.let { runCatching { api.decodeOffMain<ActivityPage>(it).items }.getOrNull() }
             if (familyId == id && sessionGeneration == generation) {
                 home = nextHome
-                activity = items
-                activityHasMore = items.size == 30
+                lastHomeLoadAt = SystemClock.elapsedRealtime()
+                if (items != null) {
+                    activity = items
+                    activityHasMore = items.size == 30
+                }
+                boundSessionId?.let { saveSnapshot(it, id, meBytes, homeBytes, actBytes) }
             }
+        }
+    }
+
+    private fun snapshotFolder(sessionId: String, famId: String): File {
+        val s = sessionId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val f = famId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return File(File(snapshotDir, s), f)
+    }
+
+    private suspend fun hydrateSnapshot(sessionId: String, famId: String): Boolean {
+        val folder = snapshotFolder(sessionId, famId)
+        val raw = withContext(Dispatchers.IO) {
+            val meFile = File(folder, "me.json")
+            val homeFile = File(folder, "home.json")
+            if (!meFile.isFile || !homeFile.isFile) return@withContext null
+            if (System.currentTimeMillis() - homeFile.lastModified() > 7L * 24 * 60 * 60 * 1000) return@withContext null
+            val actFile = File(folder, "activity.json")
+            Triple(
+                runCatching { meFile.readBytes() }.getOrNull(),
+                runCatching { homeFile.readBytes() }.getOrNull(),
+                if (actFile.isFile) runCatching { actFile.readBytes() }.getOrNull() else null,
+            )
+        } ?: return false
+        val meBytes = raw.first ?: return false
+        val homeBytes = raw.second ?: return false
+        val cachedMe = runCatching { api.decodeOffMain<MeResponse>(meBytes) }.getOrNull() ?: return false
+        val cachedHome = runCatching { api.decodeOffMain<Home>(homeBytes) }.getOrNull() ?: return false
+        val cachedAct = raw.third?.let { runCatching { api.decodeOffMain<ActivityPage>(it).items }.getOrNull() }
+        val match = cachedMe.memberships.firstOrNull { it.familyId == famId } ?: return false
+        if (!match.hasPin || !cachedHome.me.hasPin) return false
+        memberships = cachedMe.memberships
+        home = cachedHome
+        if (cachedAct != null) {
+            activity = cachedAct
+            activityHasMore = cachedAct.size == 30
+        }
+        phase = Phase.READY
+        return true
+    }
+
+    private fun saveSnapshot(sessionId: String, famId: String, meBytes: ByteArray?, homeBytes: ByteArray, actBytes: ByteArray?) {
+        val folder = snapshotFolder(sessionId, famId)
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                folder.mkdirs()
+                if (meBytes != null) File(folder, "me.json").writeBytes(meBytes)
+                File(folder, "home.json").writeBytes(homeBytes)
+                if (actBytes != null) File(folder, "activity.json").writeBytes(actBytes)
+            }
+        }
+    }
+
+    fun setForeground(active: Boolean) {
+        if (isForeground == active) return
+        isForeground = active
+        if (active) {
+            if (boundSessionId != null && memberships.isNotEmpty()) {
+                startRealtime()
+                if (phase == Phase.READY) viewModelScope.launch { refresh() }
+            }
+        } else {
+            socketJob?.cancel()
+            socketJob = null
+        }
+    }
+
+    private fun scheduleRefresh() {
+        debouncedRefreshJob?.cancel()
+        debouncedRefreshJob = viewModelScope.launch {
+            delay(250)
+            if (SystemClock.elapsedRealtime() - lastHomeLoadAt < 350L) return@launch
+            refresh()
         }
     }
 
@@ -258,16 +424,26 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun startRealtime() {
-        if (socketJob?.isActive == true) return
+        if (!isForeground || socketJob?.isActive == true) return
         socketJob = viewModelScope.launch {
             var retry = 1_000L
-            while (true) {
+            while (isForeground) {
                 try {
                     realtime.events().collect { event ->
                         retry = 1_000L
                         if (event.familyId == familyId) {
-                            refresh()
-                            version++
+                            when (event.type) {
+                                "store_item" -> storeVersion++
+                                "store_sale" -> {
+                                    storeVersion++
+                                    version++
+                                    scheduleRefresh()
+                                }
+                                else -> {
+                                    version++
+                                    scheduleRefresh()
+                                }
+                            }
                         }
                     }
                 } catch (e: CancellationException) {
@@ -275,6 +451,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 } catch (_: Exception) {
                     // Reconnect with a fresh Clerk token.
                 }
+                if (!isForeground) break
                 delay(retry)
                 retry = (retry * 2).coerceAtMost(30_000L)
             }
@@ -287,12 +464,20 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         onSignedOut()
     }
 
-    fun onSignedOut() {
+    fun onSignedOut(clearDiskCache: Boolean = true) {
         sessionGeneration++
         boundSessionId = null
+        debouncedRefreshJob?.cancel()
+        debouncedRefreshJob = null
         socketJob?.cancel()
         socketJob = null
         pins.cancel()
+        PhotoMemoryCache.clear()
+        storeModel.clear()
+        choresCache = null
+        if (clearDiskCache) {
+            viewModelScope.launch(Dispatchers.IO) { runCatching { snapshotDir.deleteRecursively() } }
+        }
         memberships = emptyList()
         home = null
         activity = emptyList()
