@@ -109,6 +109,56 @@
   @apply w-full rounded-field bg-surface-2 px-4 py-3 text-[16px] text-ink placeholder:text-muted/70 outline-none ring-accent-text transition focus:ring-2;
 }
 
+/* RollingNumber (components/RollingNumber.jsx): odometer digits. */
+.rolling-digit { height: 1lh; }
+.rolling-column { transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.05); will-change: transform; }
+.rolling-char { animation: rolling-in 0.35s ease-out both; }
+@keyframes rolling-in { from { opacity: 0; transform: translateY(0.3em); } to { opacity: 1; transform: none; } }
+
+/* Advanced mode's closed-deal celebration (pages/invest/DealClosed.jsx). */
+@keyframes deal-card-in {
+  0% { opacity: 0; transform: translateY(24px) scale(0.9); }
+  60% { opacity: 1; transform: translateY(-4px) scale(1.02); }
+  100% { transform: none; }
+}
+@keyframes deal-confetti {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+  30% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(calc(var(--rot) * 0.4)); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx) * 1.25), calc(-50% + var(--dy) + 520px)) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes deal-coin {
+  0% { transform: translateY(-60px) rotateY(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(110vh) rotateY(900deg); opacity: 1; }
+}
+@keyframes deal-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+@keyframes deal-bounce {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-14px) rotate(-4deg); }
+  50% { transform: translateY(0) rotate(0); }
+  75% { transform: translateY(-7px) rotate(3deg); }
+}
+@keyframes deal-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.deal-card { animation: deal-card-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.deal-confetti { left: 0; top: 0; animation: deal-confetti 1.9s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+.deal-coin {
+  background: radial-gradient(circle at 35% 30%, #ffe9a3, #f5c542 45%, #c98a12);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.2), 0 4px 10px rgb(0 0 0 / 0.3);
+  animation-name: deal-coin; animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.6); animation-fill-mode: both;
+}
+.deal-toast { animation: deal-toast-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.deal-toast-timer { animation-name: deal-toast-timer; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes deal-toast-in { from { opacity: 0; transform: translateY(-16px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes deal-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.deal-pop { animation: deal-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.deal-bounce { animation: deal-bounce 1.1s ease-in-out 0.2s 2; }
+.deal-bar { transform-origin: left; animation: deal-bar 1.2s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
 /* Native <dialog> smooth top-layer transitions (with reduced-motion gating) */
 dialog.kinomy-dialog {
   opacity: 0;
@@ -207,4 +257,7 @@ dialog.kinomy-dialog[open]::backdrop {
   .motion-badge-ping {
     display: none;
   }
+  .deal-confetti, .deal-coin { display: none; }
+  .rolling-column, .deal-toast-timer { transition: none; animation: none; }
+  .rolling-char, .deal-card, .deal-toast, .deal-pop, .deal-bounce, .deal-bar { animation: none; }
 }

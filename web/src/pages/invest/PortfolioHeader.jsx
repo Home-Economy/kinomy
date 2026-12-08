@@ -1,10 +1,11 @@
 // The kid's investing summary across the top of the desk, valued at live prices.
+import RollingNumber from '../../components/RollingNumber.jsx';
 import { Clock, TriangleAlert } from 'lucide-react';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import { tone, usePrices } from '../../lib/market.js';
 import { liveValue } from './format.js';
 
-export default function PortfolioHeader({ familyId, portfolio, status, compact = false }) {
+export default function PortfolioHeader({ familyId, portfolio, status, compact = false, actions = null }) {
   const live = usePrices(familyId, portfolio.positions.map((p) => p.symbol));
   let value = 0;
   let day = 0;
@@ -23,17 +24,18 @@ export default function PortfolioHeader({ familyId, portfolio, status, compact =
     <div className={`flex flex-wrap items-end gap-x-8 gap-y-2 ${compact ? '' : 'rounded-tile bg-surface px-5 py-4'}`}>
       <div>
         <p className="section-label">Investing</p>
-        <p className="display text-[34px] tabular-nums">{formatMoney(value)}</p>
+        <p className="display text-[34px] tabular-nums"><RollingNumber value={value} format={formatMoney} pulse /></p>
       </div>
-      <Stat label="Today" value={signedMoney(day)} className={tone(day)} />
+      <Stat label="Today" value={<RollingNumber value={day} format={signedMoney} />} className={tone(day)} />
       <Stat label="Buying power" value={formatMoney(portfolio.buying_power_cents)} />
       {!compact && <Stat label="Limit" value={`${formatMoney(portfolio.invested_cents)} of ${formatMoney(portfolio.cap_cents)}`} />}
-      <div className="ml-auto flex flex-wrap gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         {status?.stocks_enabled && !status.market_open && (
           <Badge icon={Clock}>Stock market closed{status.next_open ? ` · opens ${new Date(status.next_open).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</Badge>
         )}
         {delayed && <Badge icon={TriangleAlert} warn>Prices delayed</Badge>}
         {!portfolio.controls.trading_enabled && <Badge icon={TriangleAlert} warn>Trading is off</Badge>}
+        {actions}
       </div>
     </div>
   );
