@@ -200,7 +200,7 @@ export const STICKERS = [
   {
     "id": "game-coins",
     "label": "Game coins",
-    "emoji": "🪙",
+    "emoji": "💰",
     "group": "Screen time",
     "src": "/stickers/game-coins.webp"
   },
@@ -228,7 +228,7 @@ export const STICKERS = [
   {
     "id": "park",
     "label": "Park",
-    "emoji": "🛝",
+    "emoji": "🌳",
     "group": "Fun and outings",
     "src": "/stickers/park.webp"
   },
@@ -263,7 +263,7 @@ export const STICKERS = [
   {
     "id": "pool",
     "label": "Pool",
-    "emoji": "🛟",
+    "emoji": "🏊",
     "group": "Fun and outings",
     "src": "/stickers/pool.webp"
   },
@@ -333,7 +333,7 @@ export const STICKERS = [
   {
     "id": "slime",
     "label": "Slime",
-    "emoji": "🫧",
+    "emoji": "🟢",
     "group": "Things",
     "src": "/stickers/slime.webp"
   },

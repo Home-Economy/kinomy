@@ -22,8 +22,11 @@ CREATE TRIGGER store_sale_lines_icon BEFORE INSERT ON store_sale_lines
 
 DROP FUNCTION api.save_store_item(uuid, uuid, text, text, text, bigint, integer, boolean, integer);
 CREATE FUNCTION api.save_store_item(
-  p_family_id uuid, p_item_id uuid, p_name text, p_emoji text, p_icon text, p_photo_path text,
-  p_price_cents bigint, p_stock integer, p_kid_can_buy boolean, p_expected_stock integer DEFAULT NULL
+  p_family_id uuid, p_item_id uuid, p_name text, p_emoji text, p_photo_path text,
+  p_price_cents bigint, p_stock integer, p_kid_can_buy boolean, p_expected_stock integer DEFAULT NULL,
+  -- Last and defaulted: an API still running the old code during a deploy, and
+  -- positional callers like scripts/seed-demo.js, keep working.
+  p_icon text DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -81,7 +84,7 @@ BEGIN
 END $$;
 
 GRANT EXECUTE ON FUNCTION
-  api.save_store_item(uuid, uuid, text, text, text, text, bigint, integer, boolean, integer) TO kinomy_user;
+  api.save_store_item(uuid, uuid, text, text, text, bigint, integer, boolean, integer, text) TO kinomy_user;
 
 CREATE OR REPLACE FUNCTION internal.sale_json(p_sale_id uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$

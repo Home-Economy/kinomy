@@ -84,7 +84,7 @@ internal fun ItemEditor(app: AppModel, item: StoreItem?, close: () -> Unit) {
                             val selected = icon == sticker.id
                             Box(
                                 Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Cobalt.Surface2)
-                                    .border(if (selected) 2.dp else 0.dp, Cobalt.Accent, RoundedCornerShape(16.dp))
+                                    .then(if (selected) Modifier.border(2.dp, Cobalt.Accent, RoundedCornerShape(16.dp)) else Modifier)
                                     .clickable(role = SemanticRole.RadioButton) {
                                         icon = sticker.id
                                         emoji = sticker.emoji

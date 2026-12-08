@@ -53,9 +53,9 @@ came back as a 1254×1254 transparent PNG, the same format as the Bo masters.
 | Treats | ice-cream 🍦, candy 🍬, chocolate 🍫, lollipop 🍭, cookie 🍪, donut 🍩, cake 🍰, popcorn 🍿, cupcake 🧁, chips 🥔 |
 | Drinks | soda 🥤, boba 🧋, juice 🧃, hot-chocolate ☕, milkshake 🥛, slushie 🧊 |
 | Food | pizza 🍕, burger 🍔, fries 🍟, taco 🌮, pancakes 🥞 |
-| Screen time | tv 📺, video-game 🎮, tablet 📱, phone 📱, movie 🎬, extra-time ⏳, headphones 🎧, game-coins 🪙, gift-card 🎁 |
-| Fun and outings | ticket 🎟️, trip 🚗, park 🛝, sleepover 🏕️, friend-over 🏠, arcade 🕹️, bowling 🎳, pool 🛟, mall 🛍️ |
-| Things | toy 🧸, book 📚, gift 🎁, ball ⚽, art 🎨, star ⭐, blocks 🧱, trading-cards 🃏, slime 🫧, bike 🚲, nail-polish 💅 |
+| Screen time | tv 📺, video-game 🎮, tablet 📱, phone 📱, movie 🎬, extra-time ⏳, headphones 🎧, game-coins 💰, gift-card 🎁 |
+| Fun and outings | ticket 🎟️, trip 🚗, park 🌳, sleepover 🏕️, friend-over 🏠, arcade 🕹️, bowling 🎳, pool 🏊, mall 🛍️ |
+| Things | toy 🧸, book 📚, gift 🎁, ball ⚽, art 🎨, star ⭐, blocks 🧱, trading-cards 🃏, slime 🟢, bike 🚲, nail-polish 💅 |
 | Privileges | stay-up-late 🌙, sleep-in 🛌, skip-chore 🎫, pick-dinner 🍽️, front-seat 💺, pick-music 🎵, skip-veggies 🥦 |
 
 ### Art pipeline

@@ -170,7 +170,7 @@
   {
     "id": "game-coins",
     "label": "Game coins",
-    "emoji": "🪙",
+    "emoji": "💰",
     "group": "Screen time"
   },
   {
@@ -194,7 +194,7 @@
   {
     "id": "park",
     "label": "Park",
-    "emoji": "🛝",
+    "emoji": "🌳",
     "group": "Fun and outings"
   },
   {
@@ -224,7 +224,7 @@
   {
     "id": "pool",
     "label": "Pool",
-    "emoji": "🛟",
+    "emoji": "🏊",
     "group": "Fun and outings"
   },
   {
@@ -284,7 +284,7 @@
   {
     "id": "slime",
     "label": "Slime",
-    "emoji": "🫧",
+    "emoji": "🟢",
     "group": "Things"
   },
   {
