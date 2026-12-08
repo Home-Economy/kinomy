@@ -41,6 +41,15 @@ enum Market {
     return (abs(d) >= 1 ? usd : smallUsd).string(from: n) ?? "—"
   }
 
+  /// "$43.7B" for big dollar amounts.
+  static func compactUsd(_ d: Decimal?) -> String {
+    guard let d else { return "—" }
+    let n = d.double
+    let (div, suffix): (Double, String) = n >= 1e12 ? (1e12, "T") : n >= 1e9 ? (1e9, "B") : n >= 1e6 ? (1e6, "M") : n >= 1e3 ? (1e3, "K") : (1, "")
+    let text = String(format: "%.2f", n / div).replacingOccurrences(of: "\\.?0+$", with: "", options: .regularExpression)
+    return "$\(text)\(suffix)"
+  }
+
   /// "0.0216076", "4", "1,250".
   static func qty(_ d: Decimal?) -> String {
     guard let d else { return "0" }
@@ -167,7 +176,7 @@ struct QuoteRowView: View {
       }
       Spacer(minLength: Theme.Spacing.s)
       VStack(alignment: .trailing, spacing: 2) {
-        Text(Market.price(px)).font(Theme.body(16, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
+        RollingText(text: Market.price(px), value: px?.double ?? 0, font: Theme.body(16, weight: .semibold), pulse: true)
         Text(Market.pct(pct)).font(Theme.body(13, weight: .medium)).monospacedDigit().foregroundStyle(Market.tone(pct))
       }
     }

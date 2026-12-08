@@ -6,6 +6,8 @@ struct InstrumentView: View {
   @Environment(AppModel.self) private var model
   let symbol: String
   @State private var detail: InstrumentDetail?
+  @State private var marketStats: MarketStats?
+  @State private var explaining: String?
   @State private var portfolio: Portfolio?
   @State private var watchingOverride: Bool?
   @State private var scrub: (Decimal, Date)?
@@ -75,26 +77,95 @@ struct InstrumentView: View {
   private func header(_ d: InstrumentDetail) -> some View {
     let live = model.realtime.price(for: symbol)
     let px = scrub?.0 ?? live?.price ?? d.price
-    let pct = Market.changePct(live?.price ?? d.price, live?.prevClose ?? d.prevClose)
+    let prev = live?.prevClose ?? d.prevClose
+    let pct = Market.changePct(px, prev)
+    let moveCents: Int? = {
+      guard let px, let prev else { return nil }
+      return Market.cents(1, px) - Market.cents(1, prev)
+    }()
     return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
       Text(d.name).font(Theme.body(15)).foregroundStyle(Theme.muted).lineLimit(1)
-      Text(Market.price(px))
-        .font(Theme.display(44)).tracking(Theme.displayTracking(44)).monospacedDigit().foregroundStyle(Theme.text)
-      if let scrub {
-        Text(scrub.1.formatted(date: .abbreviated, time: .shortened)).font(Theme.body(14)).foregroundStyle(Theme.muted)
-      } else {
-        Text("\(Market.pct(pct)) today").font(Theme.body(15, weight: .semibold)).foregroundStyle(Market.tone(pct))
+      RollingText(text: Market.price(px), value: px?.double ?? 0, font: Theme.display(44),
+                  tracking: Theme.displayTracking(44), pulse: scrub == nil)
+      HStack(spacing: 4) {
+        if let pct {
+          Image(systemName: pct >= 0 ? "arrow.up.right" : "arrow.down.right").font(.system(size: 13, weight: .bold))
+          if let moveCents {
+            RollingText(text: Money.format(abs(moveCents)), value: Double(abs(moveCents)),
+                        font: Theme.body(15, weight: .semibold), color: Market.tone(pct))
+          }
+          RollingText(text: String(format: "(%.2f%%)", abs(pct)), value: abs(pct),
+                      font: Theme.body(15, weight: .semibold), color: Market.tone(pct))
+        }
+        if let scrub {
+          Text(scrub.1.formatted(date: .abbreviated, time: .shortened)).font(Theme.body(14)).foregroundStyle(Theme.muted)
+        } else if pct != nil {
+          Text("today").font(Theme.body(15)).foregroundStyle(Theme.muted)
+        }
       }
+      .foregroundStyle(Market.tone(pct))
     }
   }
 
+  /// Coinbase-style stats: a two-column grid whose dotted labels explain themselves on tap.
   private func stats(_ d: InstrumentDetail) -> some View {
-    investSection("About") {
-      stat("Previous close", Market.price(d.prevClose))
-      stat("Type", d.kind == .crypto ? "Crypto" : d.kind == .etf ? "ETF" : "Stock")
-      if let ex = d.exchange { stat("Exchange", ex) }
-      stat("Fractional", d.fractionable ? "Yes" : "Whole shares only")
-      stat("Can short", d.shortable ? "Yes" : "No")
+    let s = marketStats
+    let crypto = d.kind == .crypto
+    var rows: [(String, String, String)] = [
+      crypto
+        ? ("24h volume", "How many dollars of it people traded in the last 24 hours.", Market.compactUsd(s?.volumeUsd))
+        : ("Open", "The price when the market opened today.", Market.price(s?.open)),
+      crypto
+        ? ("30-day volume", "How many dollars of it people traded in the last 30 days.", Market.compactUsd(s?.volume30dUsd))
+        : ("Previous close", "The price when the market closed last trading day.", Market.price(d.prevClose)),
+      (crypto ? "24h high" : "Day high", crypto ? "The highest price in the last 24 hours." : "The highest price today.", Market.price(s?.high)),
+      (crypto ? "24h low" : "Day low", crypto ? "The lowest price in the last 24 hours." : "The lowest price today.", Market.price(s?.low)),
+      ("52-week high", "The highest price in the past year.", Market.price(s?.high52w)),
+      ("52-week low", "The lowest price in the past year.", Market.price(s?.low52w)),
+    ]
+    if crypto, let ath = s?.allTimeHigh {
+      rows.append(("All-time high", "The highest price it has ever traded at on Coinbase.", Market.price(ath)))
+    }
+    let kind = d.kind == .crypto ? "Crypto" : d.kind == .etf ? "ETF" : "Stock"
+    var about: [(String, String?, String)] = [("Type", nil, kind)]
+    if let ex = d.exchange { about.append(("Traded on", nil, crypto ? "Coinbase" : ex)) }
+    about.append(("Fractional", "Whether you can buy part of one instead of a whole one.", d.fractionable ? "Yes" : "Whole shares only"))
+    if !crypto { about.append(("Can short", "Whether you can bet on the price going down.", d.shortable ? "Yes" : "No")) }
+    return VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+      statGrid("Stats", rows.map { ($0.0, Optional($0.1), $0.2) })
+      statGrid("About \(d.name)", about)
+    }
+  }
+
+  private func statGrid(_ title: String, _ items: [(String, String?, String)]) -> some View {
+    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+      Text(title).font(Theme.body(20, weight: .semibold)).foregroundStyle(Theme.text)
+      LazyVGrid(columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
+                alignment: .leading, spacing: Theme.Spacing.l) {
+        ForEach(items, id: \.0) { item in
+          let (label, help, value) = item
+          VStack(alignment: .leading, spacing: 4) {
+            if let help {
+              Button { withAnimation(.snappy) { explaining = explaining == label ? nil : label } } label: {
+                Text(label).font(Theme.body(14)).underline(pattern: .dot, color: Theme.muted)
+                  .foregroundStyle(Theme.muted)
+              }
+              .buttonStyle(.plain)
+              .accessibilityHint(help)
+            } else {
+              Text(label).font(Theme.body(14)).foregroundStyle(Theme.muted)
+            }
+            Text(value).font(Theme.body(17, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
+              .lineLimit(1).minimumScaleFactor(0.7)
+            if let help, explaining == label {
+              Text(help).font(Theme.body(13)).foregroundStyle(Theme.text)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12))
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+          }
+        }
+      }
     }
   }
 
@@ -161,12 +232,15 @@ struct InstrumentView: View {
     do {
       if model.isParent {
         detail = try await model.api.instrument(familyId: familyId, symbol: symbol)
+        marketStats = try? await model.api.marketStats(familyId: familyId, symbol: symbol)
       } else {
         async let instTask = model.api.instrument(familyId: familyId, symbol: symbol)
         async let portTask: Portfolio? = try? model.api.portfolio(familyId: familyId)
+        async let statsTask: MarketStats? = try? model.api.marketStats(familyId: familyId, symbol: symbol)
         let (inst, port) = try await (instTask, portTask)
         detail = inst
         if let port { portfolio = port }
+        if let st = await statsTask { marketStats = st }
       }
       watchingOverride = nil
       error = nil

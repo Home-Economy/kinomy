@@ -76,6 +76,45 @@ struct BalanceText: View {
   }
 }
 
+/// A number whose digits roll the way it moved, like Coinbase: up when it
+/// rises, down when it falls. With pulse, it flashes green or red for a moment.
+struct RollingText: View {
+  let text: String
+  let value: Double
+  var font: Font
+  var color: Color = Theme.text
+  var tracking: CGFloat = 0
+  var pulse = false
+  @State private var flash: Color?
+  @State private var fade: Task<Void, Never>?
+
+  var body: some View {
+    Text(text)
+      .font(font)
+      .tracking(tracking)
+      .monospacedDigit()
+      .foregroundStyle(flash ?? color)
+      .contentTransition(.numericText(value: value))
+      .animation(.spring(response: 0.5, dampingFraction: 0.85), value: value)
+      .onChange(of: value) { old, new in
+        guard pulse, old != new, old.isFinite, new.isFinite else { return }
+        flash = new > old ? Theme.gain : Theme.loss
+        fade?.cancel()
+        fade = Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(700))
+          guard !Task.isCancelled else { return }
+          withAnimation(.easeOut(duration: 0.6)) { flash = nil }
+        }
+      }
+      .onDisappear { fade?.cancel() }
+  }
+}
+
+extension Decimal {
+  /// For animating and comparing only; money math stays in Decimal or cents.
+  var double: Double { NSDecimalNumber(decimal: self).doubleValue }
+}
+
 @MainActor
 enum Haptics {
   private static let notification = UINotificationFeedbackGenerator()

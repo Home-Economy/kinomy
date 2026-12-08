@@ -419,6 +419,17 @@ extension APIClient {
 
   /// Chart bars, oldest first (GET /api/market/bars), cached briefly in memory
   /// with in-flight deduplication so switching ranges or reopening symbols is instant.
+  func marketStats(familyId: String, symbol: String) async throws -> MarketStats {
+    var request = try await authorizedRequest(path: "/api/market/stats", method: "GET")
+    if let url = request.url, var full = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+      full.queryItems = [.init(name: "family_id", value: familyId), .init(name: "symbol", value: symbol)]
+      request.url = full.url
+    }
+    let (data, response) = try await perform(request)
+    guard (200..<300).contains(response.statusCode) else { throw error(from: data, status: response.statusCode) }
+    return try await decodeOffMain(MarketStatsResponse.self, from: data).stats
+  }
+
   func marketBars(familyId: String, symbol: String, range: String) async throws -> [BarsResponse.Bar] {
     let key = "\(familyId)|\(symbol)|\(range)"
     if let hit = barsCache[key], hit.expires > Date() {

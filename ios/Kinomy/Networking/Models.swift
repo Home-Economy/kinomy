@@ -489,6 +489,24 @@ struct InstrumentDetail: Decodable {
   let max: MaxSizes?
 }
 
+/// GET /api/market/stats. Prices are nil when the vendor has nothing; coins
+/// add volume (USD) and the all-time high on Coinbase.
+struct MarketStatsResponse: Decodable {
+  let stats: MarketStats
+}
+
+struct MarketStats: Decodable {
+  @DecimalString var open: Decimal?
+  @DecimalString var high: Decimal?
+  @DecimalString var low: Decimal?
+  @DecimalString var volumeUsd: Decimal?
+  @DecimalString var volume30dUsd: Decimal?
+  @DecimalString var high52w: Decimal?
+  @DecimalString var low52w: Decimal?
+  @DecimalString var allTimeHigh: Decimal?
+  let allTimeHighAt: String?
+}
+
 struct TradingUnlocked: Decodable { let unlockToken: String; let expiresAt: Date }
 struct ExitsSaved: Decodable { let exits: PositionExits? }
 

@@ -64,13 +64,15 @@ private struct KidInvestView: View {
     let day = live.reduce(0) { $0 + $1.day }
     return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
       Text("Investing").sectionLabel()
-      Text(Money.format(value))
-        .font(Theme.display(44)).tracking(Theme.displayTracking(44)).monospacedDigit()
-        .foregroundStyle(Theme.text).contentTransition(.numericText())
+      RollingText(text: Money.format(value), value: Double(value), font: Theme.display(44),
+                  tracking: Theme.displayTracking(44), pulse: scrub == nil)
       if let scrub {
         Text(scrub.at.formatted(date: .abbreviated, time: .shortened)).font(Theme.body(14)).foregroundStyle(Theme.muted)
       } else {
-        Text("\(Money.signed(day)) today").font(Theme.body(15, weight: .semibold)).foregroundStyle(Market.tone(day))
+        HStack(spacing: 4) {
+          RollingText(text: Money.signed(day), value: Double(day), font: Theme.body(15, weight: .semibold), color: Market.tone(day))
+          Text("today").font(Theme.body(15, weight: .semibold)).foregroundStyle(Market.tone(day))
+        }
       }
     }
   }
