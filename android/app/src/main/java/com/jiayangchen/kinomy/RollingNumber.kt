@@ -87,18 +87,15 @@ fun RollingNumber(
     }
 }
 
+/** [Display]'s look, with tabular digits so rolling numbers don't jitter. */
+fun displayStyle(size: Int) = TextStyle(
+    fontFamily = displayFont, fontWeight = FontWeight.ExtraBold,
+    fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = (-size * .03f).sp,
+    fontFeatureSettings = "tnum",
+)
+
 /** A big rolling money balance, styled like [Display]. */
 @Composable
 fun RollingMoney(cents: Long, size: Int = 32, color: Color = Cobalt.Text, pulse: Boolean = true) {
-    RollingNumber(
-        text = money(cents),
-        value = cents.toDouble(),
-        style = TextStyle(
-            fontFamily = displayFont, fontWeight = FontWeight.ExtraBold,
-            fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = (-size * .03f).sp,
-            fontFeatureSettings = "tnum",
-        ),
-        color = color,
-        pulse = pulse,
-    )
+    RollingNumber(money(cents), cents.toDouble(), displayStyle(size), color = color, pulse = pulse)
 }

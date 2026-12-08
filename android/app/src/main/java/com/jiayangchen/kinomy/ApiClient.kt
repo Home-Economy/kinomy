@@ -134,6 +134,12 @@ class ApiClient(cacheDir: File? = null) {
         return decodeOffMain<BarsResponse>(bytes).bars
     }
 
+    /** Day, 52-week and all-time stats for one symbol (GET /api/market/stats). */
+    suspend fun marketStats(familyId: String, symbol: String): MarketStats {
+        val bytes = request("/api/market/stats", "GET", query = listOf("family_id" to familyId, "symbol" to symbol))
+        return decodeOffMain<MarketStatsResponse>(bytes).stats
+    }
+
     internal suspend fun realtimeRequest(): Request =
         authorized("/realtime", true).build()
 

@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -302,7 +305,7 @@ internal fun QuoteRowView(app: AppModel, row: QuoteRow, onClick: () -> Unit) {
             Text(row.name, color = Cobalt.Muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(Market.price(px), style = MaterialTheme.typography.titleMedium)
+            RollingNumber(Market.price(px), px?.toDouble() ?: 0.0, MaterialTheme.typography.titleMedium, pulse = true)
             Text(Market.pct(pct), color = Market.tone(pct), style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -323,7 +326,7 @@ internal fun PositionRow(app: AppModel, pos: Position, onClick: (() -> Unit)? = 
                 color = Cobalt.Muted, style = MaterialTheme.typography.bodyMedium)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(money(live.value), style = MaterialTheme.typography.titleMedium)
+            RollingNumber(money(live.value), live.value.toDouble(), MaterialTheme.typography.titleMedium, pulse = true)
             Text(Market.signed(live.gain), color = Market.tone(live.gain), style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -522,4 +525,62 @@ internal fun PriceChart(app: AppModel, symbol: String, onScrub: (Pair<BigDecimal
         }
         RangePicker(listOf("1D", "1W", "1M", "3M", "1Y", "5Y"), range) { range = it }
     }
+}
+
+/** One cell of a [StatGrid]: a label, an optional plain-words explanation, and the value. */
+internal data class Stat(val label: String, val value: String, val help: String? = null)
+
+/**
+ * Coinbase-style stats: a titled two-column grid. Labels with an explanation
+ * get a dotted underline and show it when tapped.
+ */
+@Composable
+internal fun StatGrid(title: String, stats: List<Stat>) {
+    var open by remember { mutableStateOf<String?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        stats.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                pair.forEach { stat ->
+                    Column(Modifier.weight(1f).animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val help = stat.help
+                        if (help != null) {
+                            Text(
+                                stat.label, color = Cobalt.Muted, style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier
+                                    .clickable(role = SemanticRole.Button) { open = if (open == stat.label) null else stat.label }
+                                    .drawBehind {
+                                        val y = size.height - 1.dp.toPx()
+                                        drawLine(Cobalt.Muted, Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 2.dp.toPx())))
+                                    },
+                            )
+                        } else {
+                            Text(stat.label, color = Cobalt.Muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Text(stat.value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        if (help != null && open == stat.label) {
+                            Text(help, style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.background(Cobalt.Surface2, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** "$43.7B" for big dollar amounts. */
+internal fun compactUsd(d: BigDecimal?): String {
+    if (d == null) return "—"
+    val n = d.toDouble()
+    val (div, suffix) = when {
+        n >= 1e12 -> 1e12 to "T"
+        n >= 1e9 -> 1e9 to "B"
+        n >= 1e6 -> 1e6 to "M"
+        n >= 1e3 -> 1e3 to "K"
+        else -> 1.0 to ""
+    }
+    return "$" + BigDecimal(n / div).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + suffix
 }

@@ -98,10 +98,13 @@ private fun KidInvestHome(app: AppModel, push: (InvestRoute) -> Unit) {
                 val day = live.sumOf { it.day }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SectionLabel("Investing")
-                    Display(money(value), 44)
+                    RollingMoney(value, 44, pulse = scrub == null)
                     val s = scrub
                     if (s != null) Text(Market.time(s.at), color = Cobalt.Muted)
-                    else Text("${Market.signed(day)} today", color = Market.tone(day))
+                    else Row {
+                        RollingNumber(Market.signed(day), day.toDouble(), LocalTextStyle.current, color = Market.tone(day))
+                        Text(" today", color = Market.tone(day))
+                    }
                 }
                 PortfolioChart(app, onScrub = { scrub = it })
                 listOfNotNull(
@@ -148,6 +151,7 @@ private fun KidInvestHome(app: AppModel, push: (InvestRoute) -> Unit) {
 @Composable
 private fun InstrumentPage(app: AppModel, symbol: String, back: () -> Unit, push: (InvestRoute) -> Unit) {
     var detail by remember { mutableStateOf<InstrumentDetail?>(null) }
+    var stats by remember { mutableStateOf<MarketStats?>(null) }
     var portfolio by remember { mutableStateOf<Portfolio?>(null) }
     var watchingOverride by remember { mutableStateOf<Boolean?>(null) }
     var scrub by remember { mutableStateOf<Pair<BigDecimal, String>?>(null) }
@@ -158,11 +162,13 @@ private fun InstrumentPage(app: AppModel, symbol: String, back: () -> Unit, push
         try {
             coroutineScope {
                 val inst = async { app.api.call<InstrumentDetail>("instrument", "family_id" to app.familyId, "symbol" to symbol) }
+                val st = async { runCatching { app.api.marketStats(app.familyId, symbol) }.getOrNull() }
                 val port = if (app.isParent) null else async {
                     runCatching { app.api.call<Portfolio>("portfolio", "family_id" to app.familyId) }.getOrNull()
                 }
                 detail = inst.await()
                 port?.await()?.let { portfolio = it }
+                st.await()?.let { stats = it }
             }
             watchingOverride = null
             error = null
@@ -179,13 +185,26 @@ private fun InstrumentPage(app: AppModel, symbol: String, back: () -> Unit, push
         if (d != null) {
             val live = app.prices[symbol]
             val px = scrub?.first ?: live?.price ?: d.price
-            val pct = Market.changePct(live?.price ?: d.price, live?.prevClose ?: d.prevClose)
+            val prev = live?.prevClose ?: d.prevClose
+            val pct = Market.changePct(px, prev)
+            val moveCents = if (px != null && prev != null) Market.cents(BigDecimal.ONE, px) - Market.cents(BigDecimal.ONE, prev) else null
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(d.name, color = Cobalt.Muted, maxLines = 1)
-                Display(Market.price(px), 44)
-                val s = scrub
-                if (s != null) Text(s.second, color = Cobalt.Muted)
-                else Text("${Market.pct(pct)} today", color = Market.tone(pct))
+                RollingNumber(Market.price(px), px?.toDouble() ?: 0.0, displayStyle(44), pulse = scrub == null)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val tone = Market.tone(pct)
+                    val style = MaterialTheme.typography.titleSmall
+                    if (pct != null) {
+                        Text(if (pct >= 0) "↗ " else "↘ ", color = tone, style = style)
+                        if (moveCents != null) RollingNumber(money(kotlin.math.abs(moveCents)), kotlin.math.abs(moveCents).toDouble(), style, color = tone)
+                        Text(" (", color = tone, style = style)
+                        RollingNumber(String.format(java.util.Locale.US, "%.2f%%", kotlin.math.abs(pct)), kotlin.math.abs(pct), style, color = tone)
+                        Text(")", color = tone, style = style)
+                    }
+                    val s = scrub
+                    if (s != null) Text("  ${s.second}", color = Cobalt.Muted, style = style)
+                    else if (pct != null) Text(" today", color = Cobalt.Muted, style = style)
+                }
             }
             if (!app.isParent) {
                 val watching = watchingOverride ?: d.watching
@@ -212,13 +231,29 @@ private fun InstrumentPage(app: AppModel, symbol: String, back: () -> Unit, push
         ErrorText(error)
         if (error == null || d != null) PriceChart(app, symbol) { scrub = it }
         if (d != null) {
-            InvestSection("About") {
-                StatRow("Previous close", Market.price(d.prevClose))
-                StatRow("Type", when (d.kind) { "crypto" -> "Crypto"; "etf" -> "ETF"; else -> "Stock" })
-                d.exchange?.let { StatRow("Exchange", it) }
-                StatRow("Fractional", if (d.fractionable) "Yes" else "Whole shares only")
-                StatRow("Can short", if (d.shortable) "Yes" else "No")
-            }
+            val crypto = d.kind == "crypto"
+            val st = stats
+            StatGrid("Stats", listOfNotNull(
+                if (crypto) Stat("24h volume", compactUsd(st?.volumeUsd), "How many dollars of it people traded in the last 24 hours.")
+                else Stat("Open", Market.price(st?.open), "The price when the market opened today."),
+                if (crypto) Stat("30-day volume", compactUsd(st?.volume30dUsd), "How many dollars of it people traded in the last 30 days.")
+                else Stat("Previous close", Market.price(d.prevClose), "The price when the market closed last trading day."),
+                Stat(if (crypto) "24h high" else "Day high", Market.price(st?.high),
+                    if (crypto) "The highest price in the last 24 hours." else "The highest price today."),
+                Stat(if (crypto) "24h low" else "Day low", Market.price(st?.low),
+                    if (crypto) "The lowest price in the last 24 hours." else "The lowest price today."),
+                Stat("52-week high", Market.price(st?.high52w), "The highest price in the past year."),
+                Stat("52-week low", Market.price(st?.low52w), "The lowest price in the past year."),
+                st?.allTimeHigh?.takeIf { crypto }?.let {
+                    Stat("All-time high", Market.price(it), "The highest price it has ever traded at on Coinbase.")
+                },
+            ))
+            StatGrid("About ${d.name}", listOfNotNull(
+                Stat("Type", when (d.kind) { "crypto" -> "Crypto"; "etf" -> "ETF"; else -> "Stock" }),
+                d.exchange?.let { Stat("Traded on", if (crypto) "Coinbase" else it) },
+                Stat("Fractional", if (d.fractionable) "Yes" else "Whole shares only", "Whether you can buy part of one instead of a whole one."),
+                Stat("Can short", if (d.shortable) "Yes" else "No", "Whether you can bet on the price going down.").takeIf { !crypto },
+            ))
             d.position?.let { pos ->
                 val live = Market.live(pos, app.prices[symbol]?.price)
                 InvestSection(if (pos.isShort) "Your short" else "Your position") {

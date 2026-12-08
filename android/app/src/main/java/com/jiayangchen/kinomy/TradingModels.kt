@@ -2,6 +2,7 @@ package com.jiayangchen.kinomy
 
 import java.math.BigDecimal
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -222,3 +223,19 @@ enum class OrderSide(val wire: String, val label: String) {
 enum class OrderType(val wire: String, val label: String) {
     MARKET("market", "Market"), LIMIT("limit", "Limit"), STOP("stop", "Stop"),
 }
+
+/** GET /api/market/stats. Prices are null when the vendor has nothing; coins add volume (USD) and the all-time high. */
+@Serializable
+data class MarketStatsResponse(val stats: MarketStats)
+
+@Serializable
+data class MarketStats(
+    val open: Dec? = null,
+    val high: Dec? = null,
+    val low: Dec? = null,
+    val volumeUsd: Dec? = null,
+    @SerialName("volume_30d_usd") val volume30dUsd: Dec? = null,
+    @SerialName("high_52w") val high52w: Dec? = null,
+    @SerialName("low_52w") val low52w: Dec? = null,
+    val allTimeHigh: Dec? = null,
+)
