@@ -91,7 +91,7 @@ export function ActivityRow({ item, isParent, index = 0 }) {
     <li className="motion-rise flex items-center gap-3 py-3" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
       {person && item.direction !== 'other'
         ? <Avatar name={person.display_name} size={40} />
-        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><Icon className="size-[18px]" /></span>}
+        : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text"><Icon className="size-[18px]" /></span>}
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold">{title(item, isParent)}</p>
         <p className="truncate text-[14px] text-muted">{subtitle(item, isParent)}</p>

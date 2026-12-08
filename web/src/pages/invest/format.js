@@ -17,6 +17,24 @@ export function liveValue(p, price) {
   return { value: Math.max(p.margin_cents + gain, 0), gain };
 }
 
+/**
+ * A position's change today (cents) at a live price. Shares held since before
+ * today move from the previous close; shares opened today move from what was
+ * paid (or received) for them. Display only.
+ */
+export function dayChange(p, price, prevClose) {
+  const px = Number(price ?? p.price);
+  if (!Number.isFinite(px) || p.day_new_quantity == null) return p.day_change_cents;
+  const prev = prevClose == null ? NaN : Number(prevClose);
+  const base = Number(p.day_base_quantity);
+  const fresh = Number(p.day_new_quantity);
+  // No previous close yet (a coin's first day) is no change, not a move from 0.
+  const move = prev > 0 ? Math.round((px - prev) * base * 100) : 0;
+  return Number(p.quantity) > 0
+    ? move + Math.floor(fresh * px * 100) - p.day_new_cents
+    : -move + p.day_new_cents - Math.ceil(fresh * px * 100);
+}
+
 export function orderSize(o) {
   if (o.amount_cents != null) return formatMoney(o.amount_cents);
   return o.kind === 'crypto' ? formatQty(o.quantity) : `${formatQty(o.quantity)} sh`;

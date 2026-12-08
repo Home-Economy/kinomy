@@ -7,7 +7,7 @@ import { ArrowDownRight, ArrowUpRight, Wallet } from 'lucide-react';
 import { Button, Card } from '../../components/ui.jsx';
 import { formatMoney, signedMoney } from '../../lib/money.js';
 import { changePct, formatPct, formatPrice, formatQty, tone, usePrices } from '../../lib/market.js';
-import { liveValue } from './format.js';
+import { dayChange, liveValue } from './format.js';
 import ModeSwitch from './ModeSwitch.jsx';
 import SimpleChart from './SimpleChart.jsx';
 import SimpleTrade from './SimpleTrade.jsx';
@@ -30,9 +30,7 @@ export default function SimpleInvest({ familyId, data, symbol, onSymbol, dealOpe
   for (const p of portfolio.positions) {
     const q = live[p.symbol];
     value += liveValue(p, q?.price).value;
-    const prev = Number(q?.prevClose ?? p.prev_close);
-    const px = Number(q?.price ?? p.price);
-    day += Number.isFinite(prev) && Number.isFinite(px) ? Math.round((px - prev) * Number(p.quantity) * 100) : p.day_change_cents;
+    day += dayChange(p, q?.price, q?.prevClose ?? p.prev_close);
   }
   const dayPct = value - day > 0 ? (day / (value - day)) * 100 : null;
 

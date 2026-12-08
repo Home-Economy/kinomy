@@ -150,10 +150,10 @@ export function AmountInput({ label = 'Amount', value, onChange, autoFocus, hint
 
 export function Segmented({ value, onChange, options, label }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-full bg-bg p-1 ring-1 ring-inset ring-edge">
+    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col rounded-full bg-surface-2 p-1">
       {options.map(([v, text]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`h-9 rounded-full text-[14px] font-semibold transition ${value === v ? 'bg-surface-3 text-ink shadow-sm shadow-black/40' : 'text-muted hover:text-ink'}`}>
+          className={`h-9 rounded-full text-[14px] font-semibold transition ${value === v ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`}>
           {text}
         </button>
       ))}

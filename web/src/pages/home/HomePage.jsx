@@ -40,10 +40,9 @@ export default function HomePage() {
         <p className="text-[15px] text-muted">Hi, {home.me.display_name}</p>
         {isParent ? <ParentBalance home={home} /> : <KidBalance home={home} onSavings={() => setSavings(true)} />}
         <div className="grid grid-cols-2 gap-3">
-          {/* One primary action; the second is secondary so blue means "the main thing". */}
-          {actions.map(([mode, label, Icon], i) => (
+          {actions.map(([mode, label, Icon]) => (
             <button key={mode} type="button" onClick={() => setFlow(mode)} disabled={!isParent && home.me.frozen && mode === 'pay'}
-              className={pillClass(i === 0 ? 'primary' : 'secondary', 'h-14 text-[17px]')}>
+              className={pillClass('primary', 'h-14 text-[17px]')}>
               <Icon className="size-5" /> {label}
             </button>
           ))}
@@ -51,7 +50,7 @@ export default function HomePage() {
         {!isParent && (
           <button type="button" disabled={home.me.frozen}
             onClick={() => { setPayCodeError(null); newPayCode().catch(setPayCodeError); }}
-            className={pillClass('ghost', '-mt-2 disabled:text-muted')}>
+            className={pillClass('ghost', '-mt-2 bg-surface hover:bg-surface-2 disabled:text-muted')}>
             <ScanLine className="size-5" /> Pay at the store
           </button>
         )}
@@ -92,7 +91,7 @@ function KidBalance({ home, onSavings }) {
       <button type="button" onClick={onSavings}
         style={{ animationDelay: '60ms' }}
         className="motion-rise flex items-center gap-4 rounded-tile bg-surface p-4 text-left ring-1 ring-inset ring-edge transition hover:bg-surface-2 active:scale-[0.985]">
-        <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><Landmark className="size-5" /></span>
+        <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><Landmark className="size-5" /></span>
         <span className="flex-1">
           <span className="block text-[14px] text-muted">Savings</span>
           <span className="block text-[20px] font-semibold"><AnimatedMoney cents={saved} /></span>
@@ -110,7 +109,7 @@ function InvestingCard({ investing }) {
   return (
     <Link to="/invest" style={{ animationDelay: '100ms' }}
       className="motion-rise -mt-2 flex items-center gap-4 rounded-tile bg-surface p-4 ring-1 ring-inset ring-edge transition hover:bg-surface-2 active:scale-[0.985]">
-      <span className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge"><TrendingUp className="size-5" /></span>
+      <span className="grid size-11 place-items-center rounded-full bg-accent/20 text-accent-text"><TrendingUp className="size-5" /></span>
       <span className="flex-1">
         <span className="block text-[14px] text-muted">Investing</span>
         <span className="block text-[20px] font-semibold"><AnimatedMoney cents={investing.value_cents} /></span>

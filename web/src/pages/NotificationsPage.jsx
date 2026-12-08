@@ -43,7 +43,7 @@ export default function NotificationsPage() {
             <ul className="divide-y divide-divider">
               {items.map((n) => (
                 <li key={n.id} className="flex items-start gap-3 py-3">
-                  <span className="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-inset ring-edge">
+                  <span className="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-accent/20 text-accent-text">
                     <Bell className="size-[18px]" />
                     {!n.read && <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full border-2 border-surface bg-accent" aria-label="New" />}
                   </span>
