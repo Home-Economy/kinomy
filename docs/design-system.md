@@ -96,7 +96,8 @@ map's coins don't render at all.
 | `EmptyState` | Bo, a title, one sentence, and optionally the action that fills the space. |
 | `Skeleton`, `SkeletonRows` | Loading placeholders shaped like the content, used instead of spinners in pages. |
 | `Notice`, `ErrorText` | Inline messages; errors use `role="alert"`. |
-| `Mascot` | Bo, by pose: `waving`, `peeking`, `chores`, `card`, `saving`, `shrug`, `thinking`, `sleeping`, `cheer`. |
+| `Mascot` | Bo, by pose: `waving`, `peeking`, `chores`, `card`, `saving`, `shrug`, `thinking`, `sleeping`, `cheer`, `celebrating`, `tossing`, `worried`. |
+| `ItemArt`, `LineArt` | A store item's picture: photo, else sticker, else emoji, else a bag. `LineArt` is the row-sized version for receipts and carts. |
 
 ## Bo usage rules
 
@@ -105,6 +106,18 @@ map's coins don't render at all.
 - Pose matches the moment: `waving` for welcome, `chores` for empty chores, `sleeping` for no alerts, `shrug` for
   errors, `peeking` in the wordmark.
 - Bo's art always has `alt=""` because he is decorative. The words next to him carry the meaning.
+
+## Store stickers
+
+- Store items are pictured with stickers drawn in Bo's style: thick dark-brown outline, soft shading, warm colors,
+  transparent background. They are objects only. Bo never appears in a sticker, so his one-per-screen rule still holds.
+- The list lives in `assets/stickers/catalog.json` (`id`, `label`, fallback `emoji`, `group`). An item stores the id in
+  `icon` and the fallback emoji in `emoji`, so clients that don't know the id still show something.
+- To add one: add a catalog entry and a subject line in `scripts/gen-stickers.mjs`, run
+  `node scripts/gen-stickers.mjs --only <id>`, check `assets/stickers/contact-sheet.png`, then run
+  `node scripts/sticker-assets.mjs` to rebuild the images and every client's sticker list. Don't edit the generated
+  `stickers.js`, `Stickers.swift` or `Stickers.kt` by hand.
+- Stickers sit on the `surface-2` tile at about 72% of its size, never cropped.
 
 ## Voice
 

@@ -58,8 +58,8 @@ export function webRouter() {
     setHeaders: (res, file) => {
       // Vite fingerprints assets; the HTML pages must always be fresh.
       if (file.includes(`${path.sep}assets${path.sep}`)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
-      // Fonts and Bo art keep their names across releases: cache a week, then revalidate.
-      else if (/[\\/](fonts|bo|og)[\\/]/.test(file)) res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+      // Fonts, Bo art and store stickers keep their names across releases: cache a week, then revalidate.
+      else if (/[\\/](fonts|bo|stickers|og)[\\/]/.test(file)) res.set('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
     },
   }));
   const page = (file) => (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(DIST, file));
