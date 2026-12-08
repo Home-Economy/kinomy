@@ -112,6 +112,57 @@
 /* Hero amounts: the cents step down so the dollars carry the number. */
 .money-fraction { font-size: 0.55em; opacity: 0.6; letter-spacing: 0; margin-left: 0.04em; }
 
+/* BalanceGlow (components/BalanceGlow.jsx). Light behind the number, not a
+   corner-to-corner wash: a cobalt bloom, a caramel ember, both drifting on
+   different clocks so they never line up the same way twice, under grain. */
+.balance-glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.balance-glow::before,
+.balance-glow::after,
+.balance-glow-swell { content: ''; position: absolute; border-radius: 50%; }
+.balance-glow::before {
+  width: 85%; aspect-ratio: 1.5; left: -14%; top: 4%;
+  background: radial-gradient(closest-side, rgb(51 102 255 / 0.78), rgb(36 73 199 / 0.34) 55%, transparent);
+  filter: blur(18px);
+  animation: glow-drift-a 17s ease-in-out infinite alternate;
+}
+.balance-glow::after {
+  width: 40%; aspect-ratio: 1; right: -12%; bottom: -34%;
+  background: radial-gradient(closest-side, rgb(255 158 84 / 0.5), rgb(255 140 70 / 0.12) 55%, transparent);
+  filter: blur(14px);
+  animation: glow-drift-b 23s ease-in-out infinite alternate;
+}
+.balance-glow--calm::after { display: none; }
+/* Money moved: the bloom takes a breath. */
+.balance-glow-swell {
+  width: 70%; aspect-ratio: 1.6; left: -4%; top: 12%;
+  background: radial-gradient(closest-side, rgb(123 155 255 / 0.45), transparent);
+  filter: blur(20px);
+  animation: glow-swell 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.balance-glow-grain {
+  position: absolute; inset: 0; opacity: 0.07; mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes glow-drift-a {
+  0% { transform: translate(0, 0) scale(1); }
+  45% { transform: translate(7%, -5%) scale(1.06); }
+  100% { transform: translate(3%, 6%) scale(0.97); }
+}
+@keyframes glow-drift-b {
+  0% { transform: translate(0, 0); opacity: 0.8; }
+  60% { transform: translate(-12%, -8%); opacity: 1; }
+  100% { transform: translate(-4%, 4%); opacity: 0.7; }
+}
+@keyframes glow-swell {
+  0% { opacity: 0; transform: scale(0.85); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .balance-glow::before, .balance-glow::after { animation: none; }
+  .balance-glow-swell { display: none; }
+}
+
 @utility field {
   @apply w-full rounded-field bg-surface-2 px-4 py-3 text-[16px] text-ink placeholder:text-muted/70 outline-none ring-accent-text transition focus:ring-2;
 }

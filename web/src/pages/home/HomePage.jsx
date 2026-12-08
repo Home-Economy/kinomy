@@ -5,6 +5,7 @@ import { useFamily } from '../../state/FamilyProvider.jsx';
 import { Card, ErrorText, Spinner, pillClass } from '../../components/ui.jsx';
 import { AnimatedMoney } from '../../components/Motion.jsx';
 import { usePin } from '../../components/PinProvider.jsx';
+import BalanceGlow from '../../components/BalanceGlow.jsx';
 import { rpc } from '../../lib/api.js';
 import PayCodeModal from '../store/PayCodeModal.jsx';
 import { formatMoney, signedMoney } from '../../lib/money.js';
@@ -76,7 +77,8 @@ function KidBalance({ home, onSavings }) {
   const { cash_cents: cash = 0, savings_cents: saved = 0, week_change_cents: week } = home.balances;
   return (
     <>
-      <Card className="motion-rise relative overflow-hidden p-6">
+      <Card className="motion-rise relative isolate overflow-hidden p-6">
+        <BalanceGlow value={cash} />
         <p className="section-label text-white/70">Cash</p>
         <p className="display mt-2 text-[56px] sm:text-[64px]"><AnimatedMoney cents={cash} splitCents /></p>
         {week != null && week !== 0 && (
@@ -124,7 +126,8 @@ function InvestingCard({ investing }) {
 function ParentBalance({ home }) {
   const printed = -(home.balances.treasury_cents ?? 0);
   return (
-    <Card className="motion-rise p-6">
+    <Card className="motion-rise relative isolate overflow-hidden p-6">
+      <BalanceGlow value={printed} />
       <p className="section-label text-white/70">Family bank</p>
       <p className="mt-1 flex items-center gap-3" aria-label="Unlimited">
         <InfinityIcon className="size-16 sm:size-20" strokeWidth={2.4} />

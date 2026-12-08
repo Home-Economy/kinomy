@@ -6,6 +6,7 @@ import { newIdempotencyKey, rpc } from '../../lib/api.js';
 import { formatMoney, formatRate } from '../../lib/money.js';
 import { useAction } from '../../lib/useAction.js';
 import { useFamily } from '../../state/FamilyProvider.jsx';
+import BalanceGlow from '../../components/BalanceGlow.jsx';
 
 /** Cash ↔ Savings. Into savings needs no PIN; taking it out does. */
 export default function SavingsModal({ onClose }) {
@@ -54,7 +55,8 @@ export default function SavingsModal({ onClose }) {
   return (
     <Modal open onClose={onClose} title="Savings">
       <div className="flex flex-col gap-5">
-        <div className="rounded-tile bg-surface-2 p-5">
+        <div className="relative isolate overflow-hidden rounded-tile bg-surface-2 p-5">
+          <BalanceGlow value={savings} ember={false} />
           <p className="section-label">In savings</p>
           <p className="display mt-1 text-[44px]">
             <AnimatedMoney cents={savings} />
