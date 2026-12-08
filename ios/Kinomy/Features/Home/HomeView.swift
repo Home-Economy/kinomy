@@ -66,8 +66,19 @@ struct HomeView: View {
              numericValue: Double(home.balances.savingsCents ?? 0))
       }
       .buttonStyle(CardPressStyle())
-      Tile(icon: "chart.line.uptrend.xyaxis", title: "Investing", value: "Soon", caption: "Coming soon")
-        .opacity(0.6)
+      if let investing = home.investing {
+        NavigationLink { InvestView() } label: {
+          Tile(icon: "chart.line.uptrend.xyaxis", title: "Investing",
+               value: Money.format(investing.valueCents),
+               caption: investing.dayChangeCents == 0 ? "Buy and sell shares" : "\(Money.signed(investing.dayChangeCents)) today",
+               numericValue: Double(investing.valueCents))
+        }
+        .buttonStyle(CardPressStyle())
+      } else {
+        // Older servers don't send the investing summary.
+        Tile(icon: "chart.line.uptrend.xyaxis", title: "Investing", value: "Soon", caption: "Coming soon")
+          .opacity(0.6)
+      }
     }
   }
 }
