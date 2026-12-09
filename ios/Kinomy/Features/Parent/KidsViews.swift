@@ -24,38 +24,31 @@ struct KidsListView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: Theme.Spacing.m) {
+      VStack(alignment: .leading, spacing: Theme.Spacing.l) {
         if model.kids.isEmpty {
           Card {
             VStack(spacing: Theme.Spacing.m) {
-              Mascot(pose: .waving, size: 90)
-              Text("No kids yet").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-              Text("Show your kid a code; they scan it on their phone and pick their own name and PIN. No email or password.")
-                .font(Theme.body(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-              Button("Add a kid") { adding = true }.buttonStyle(.pill)
+              EmptyState(pose: .waving, title: "No kids yet",
+                         text: "Show your kid a code; they scan it on their phone and pick their own name and PIN. No email or password.")
+              Button { adding = true } label: { Label("Add a kid", systemImage: "plus") }.buttonStyle(.pill)
             }
-            .frame(maxWidth: .infinity)
           }
-        }
-        ForEach(model.kids) { kid in
-          NavigationLink { KidDetailView(kid: kid, model: model) } label: {
-            HStack(spacing: Theme.Spacing.m) {
-              Avatar(name: kid.displayName, size: 48)
-              VStack(alignment: .leading, spacing: 2) {
-                Text(kid.displayName).font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text)
-                Text("$\(kid.handle)\(kid.frozen ? " · Frozen" : "")").font(Theme.body(14))
-                  .foregroundStyle(kid.frozen ? Theme.loss : Theme.muted)
-              }
-              Spacer()
-              VStack(alignment: .trailing, spacing: 2) {
-                Text(Money.format(kid.cashCents)).font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text).monospacedDigit()
-                Text("\(Money.format(kid.savingsCents)) saved").font(Theme.body(13)).foregroundStyle(Theme.muted).monospacedDigit()
-              }
+        } else {
+          HStack(spacing: Theme.Spacing.m) {
+            StatTile(label: "Cash", value: Money.format(model.kids.reduce(0) { $0 + $1.cashCents }),
+                     icon: "banknote.fill", iconColor: Theme.accentText)
+            StatTile(label: "Saved", value: Money.format(model.kids.reduce(0) { $0 + $1.savingsCents }),
+                     icon: "building.columns.fill", iconColor: Theme.gain)
+          }
+          .staggeredAppear(0)
+          SectionCard("\(model.kids.count) \(model.kids.count == 1 ? "kid" : "kids")") {
+            ForEach(model.kids) { kid in
+              NavigationLink { KidDetailView(kid: kid, model: model) } label: { KidRow(kid: kid) }
+                .buttonStyle(.plain)
+              if kid.id != model.kids.last?.id { RowDivider(inset: 64) }
             }
-            .padding(Theme.Spacing.l)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
           }
-          .buttonStyle(.plain)
+          .staggeredAppear(1)
         }
         ErrorText(message: model.error)
       }
@@ -73,6 +66,64 @@ struct KidsListView: View {
     .sheet(isPresented: $adding, onDismiss: { Task { await model.load(app) } }) { AddKidView() }
     .navigationTitle("Kids")
     .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+/// One kid in the Kids list: avatar, handle and status, cash and savings.
+private struct KidRow: View {
+  let kid: KidSummary
+
+  var body: some View {
+    HStack(spacing: Theme.Spacing.m) {
+      Avatar(name: kid.displayName, size: 48)
+      VStack(alignment: .leading, spacing: 3) {
+        Text(kid.displayName).font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text)
+        HStack(spacing: 6) {
+          Text("$\(kid.handle)").font(Theme.body(13)).foregroundStyle(Theme.muted)
+          if kid.frozen { Chip(text: "Frozen", icon: "snowflake", color: Theme.sky) }
+        }
+      }
+      Spacer()
+      VStack(alignment: .trailing, spacing: 2) {
+        Text(Money.format(kid.cashCents)).font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text).monospacedDigit()
+        Text("\(Money.format(kid.savingsCents)) saved").font(Theme.body(13)).foregroundStyle(Theme.gain).monospacedDigit()
+      }
+      Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted.opacity(0.7))
+    }
+    .padding(.vertical, Theme.Spacing.m)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// How much of today's sending limit a kid has used.
+private struct SendMeter: View {
+  let sent: Int
+  let limit: Int?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+      HStack {
+        Text("Sent today").font(Theme.body(14, weight: .medium)).foregroundStyle(Theme.muted)
+        Spacer()
+        Text(limit.map { "\(Money.format(sent)) of \(Money.format($0))" } ?? Money.format(sent))
+          .font(Theme.body(14, weight: .semibold)).foregroundStyle(Theme.text).monospacedDigit()
+      }
+      if let limit, limit > 0 {
+        let ratio = min(1, Double(sent) / Double(limit))
+        GeometryReader { geo in
+          ZStack(alignment: .leading) {
+            Capsule().fill(Theme.surface2)
+            Capsule().fill(ratio >= 1 ? Theme.loss : ratio > 0.75 ? Theme.amber : Theme.accent)
+              .frame(width: max(8, geo.size.width * ratio))
+          }
+        }
+        .frame(height: 8)
+      }
+    }
+    .padding(Theme.Spacing.l)
+    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -97,66 +148,81 @@ struct KidDetailView: View {
     let k = current
     ScrollView {
       VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+        VStack(spacing: Theme.Spacing.s) {
+          Avatar(name: k.displayName, size: 76)
+            .overlay(Circle().strokeBorder(k.frozen ? Theme.sky : Theme.caramel, lineWidth: 2.5).padding(-5))
+            .padding(5)
+          Text(k.displayName).font(Theme.display(28)).tracking(Theme.displayTracking(28)).foregroundStyle(Theme.text)
+          HStack(spacing: 6) {
+            Text("$\(k.handle)").font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.muted)
+            if k.frozen { Chip(text: "Frozen", icon: "snowflake", color: Theme.sky) }
+            if k.pinLockedUntil != nil { Chip(text: "PIN locked", icon: "lock.fill", color: Theme.loss) }
+          }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Theme.Spacing.s)
+
         HStack(spacing: Theme.Spacing.m) {
-          Tile(icon: "banknote.fill", title: "Cash", value: Money.format(k.cashCents), caption: "Sent today \(Money.format(k.sentTodayCents))")
-          Tile(icon: "building.columns.fill", title: "Savings", value: Money.format(k.savingsCents), caption: "Earning interest")
+          StatTile(label: "Cash", value: Money.format(k.cashCents), icon: "banknote.fill", iconColor: Theme.accentText)
+          StatTile(label: "Savings", value: Money.format(k.savingsCents), icon: "building.columns.fill", iconColor: Theme.gain)
+        }
+        if k.sentTodayCents > 0 || k.dailySendLimitCents != nil {
+          SendMeter(sent: k.sentTodayCents, limit: k.dailySendLimitCents)
         }
 
-        section("Allowance") {
+        SectionCard("Allowance") {
           Button { editingAllowance = true } label: {
-            ListRow(icon: "calendar", title: k.allowance.map { "\(Money.format($0.amountCents)) \(frequencyText($0))" } ?? "No allowance",
-                    subtitle: k.allowance.map { "Next on \($0.nextRunOn)" } ?? "Set one up") {
-              Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
-            }
+            NavRow(icon: "calendar", color: Theme.sky,
+                   title: k.allowance.map { "\(Money.format($0.amountCents)) \(frequencyText($0))" } ?? "No allowance",
+                   subtitle: k.allowance.map { "Next on \($0.nextRunOn)" } ?? "Set one up")
           }
           .buttonStyle(.plain)
         }
 
-        section("Controls") {
+        SectionCard("Controls") {
           Toggle(isOn: Binding(get: { k.frozen }, set: { v in Task { await setFrozen(v) } })) {
-            ListRow(icon: "snowflake", title: "Freeze wallet", subtitle: "Blocks sending; saving still works")
+            toggleLabel("snowflake", Theme.sky, "Freeze wallet", "Blocks sending; saving still works")
           }
           .tint(Theme.accent)
+          .padding(.vertical, Theme.Spacing.m)
+          RowDivider()
           Button { editingLimit = true } label: {
-            ListRow(icon: "gauge.with.dots.needle.33percent", title: "Daily sending limit",
-                    subtitle: k.dailySendLimitCents.map { Money.format($0) } ?? "No limit") {
-              Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
-            }
+            NavRow(icon: "gauge.with.dots.needle.33percent", color: Theme.amber, title: "Daily sending limit",
+                   value: k.dailySendLimitCents.map { Money.format($0) } ?? "None")
           }
           .buttonStyle(.plain)
         }
 
-        section("Investing") {
+        SectionCard("Investing") {
           NavigationLink { KidInvestingView(kidId: k.membershipId, name: k.displayName) } label: {
-            ListRow(icon: "chart.line.uptrend.xyaxis", title: "Portfolio and trading", subtitle: "Controls, holdings and orders") {
-              Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
-            }
+            NavRow(icon: "chart.line.uptrend.xyaxis", color: Theme.gain, title: "Portfolio and trading", subtitle: "Controls, holdings and orders")
           }
           .buttonStyle(.plain)
         }
 
-        section("Account") {
+        SectionCard("Account") {
           Button { showingLoginCode = true } label: {
-            ListRow(icon: "qrcode", title: "Sign-in code", subtitle: "Show a code \(k.displayName) scans to sign in") {
-              Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
-            }
+            NavRow(icon: "qrcode", color: Theme.violet, title: "Sign-in code", subtitle: "Show a code \(k.displayName) scans to sign in")
           }
           .buttonStyle(.plain)
-          actionRow("lock.rotation", "Reset PIN", k.pinLockedUntil.map { _ in "Locked right now" } ?? "They'll pick a new one") {
+          RowDivider()
+          actionRow("lock.rotation", Theme.amber, "Reset PIN", k.pinLockedUntil.map { _ in "Locked right now" } ?? "They'll pick a new one") {
             try await app.api.run("reset_member_pin", ["family_id": app.selectedFamilyId, "membership_id": k.membershipId])
             message = "\(k.displayName) will set a new PIN next time."
           }
+          RowDivider()
           Button { settingPassword = true } label: {
-            ListRow(icon: "key.fill", title: "Reset password", subtitle: "Only if they made their own account")
+            NavRow(icon: "key.fill", color: Theme.pink, title: "Reset password", subtitle: "Only if they made their own account")
           }
           .buttonStyle(.plain)
-          actionRow("rectangle.portrait.and.arrow.right", "Sign out everywhere", "Ends every session on every device") {
+          RowDivider()
+          actionRow("rectangle.portrait.and.arrow.right", Theme.loss, "Sign out everywhere", "Ends every session on every device") {
             try await app.api.signOutKidEverywhere(familyId: app.selectedFamilyId ?? "", kidId: k.membershipId)
             message = "\(k.displayName) is signed out everywhere."
           }
         }
 
-        if let message { Text(message).font(Theme.body(14, weight: .medium)).foregroundStyle(Theme.gain) }
+        if let message { NoticeBanner(icon: "checkmark.circle.fill", text: message, color: Theme.gain) }
         ErrorText(message: error)
 
         Button("Remove from family") { confirmRemove = true }
@@ -168,7 +234,7 @@ struct KidDetailView: View {
       .padding(Theme.Spacing.l)
     }
     .screenBackground()
-    .navigationTitle(k.displayName)
+    .navigationTitle("")
     .navigationBarTitleDisplayMode(.inline)
     .sheet(isPresented: $editingAllowance, onDismiss: reload) { AllowanceEditor(kid: k) }
     .sheet(isPresented: $editingLimit, onDismiss: reload) { SendLimitEditor(kid: k) }
@@ -191,23 +257,33 @@ struct KidDetailView: View {
     }
   }
 
-  private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-      Text(title).sectionLabel().padding(.leading, Theme.Spacing.s)
-      VStack(spacing: Theme.Spacing.s) { content() }
-        .padding(Theme.Spacing.l)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+  private func toggleLabel(_ icon: String, _ color: Color, _ title: String, _ subtitle: String) -> some View {
+    HStack(spacing: Theme.Spacing.m) {
+      IconCircle(systemName: icon, color: color)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text)
+        Text(subtitle).font(Theme.body(13)).foregroundStyle(Theme.muted)
+      }
     }
   }
 
-  private func actionRow(_ icon: String, _ title: String, _ subtitle: String, action: @escaping () async throws -> Void) -> some View {
+  private func actionRow(_ icon: String, _ color: Color, _ title: String, _ subtitle: String, action: @escaping () async throws -> Void) -> some View {
     Button {
       Task {
         error = nil; message = nil
         do { try await action(); Haptics.success(); reload() } catch { self.error = errorMessage(error) }
       }
     } label: {
-      ListRow(icon: icon, title: title, subtitle: subtitle)
+      HStack(spacing: Theme.Spacing.m) {
+        IconCircle(systemName: icon, color: color)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title).font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text)
+          Text(subtitle).font(Theme.body(13)).foregroundStyle(Theme.muted)
+        }
+        Spacer()
+      }
+      .padding(.vertical, Theme.Spacing.m)
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
   }

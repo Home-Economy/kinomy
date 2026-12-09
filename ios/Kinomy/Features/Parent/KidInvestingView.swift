@@ -14,11 +14,17 @@ struct KidInvestingView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: Theme.Spacing.l) {
         if let p = portfolio {
-          VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text("Investing").sectionLabel()
-            Text(Money.format(p.valueCents))
-              .font(Theme.display(40)).tracking(Theme.displayTracking(40)).monospacedDigit().foregroundStyle(Theme.text)
-            Text("\(Money.signed(p.dayChangeCents)) today").font(Theme.body(15, weight: .semibold)).foregroundStyle(Market.tone(p.dayChangeCents))
+          HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+              Text("\(name)'s portfolio").sectionLabel()
+              Text(Money.format(p.valueCents))
+                .font(Theme.display(40)).tracking(Theme.displayTracking(40)).monospacedDigit().foregroundStyle(Theme.text)
+              Text("\(Money.signed(p.dayChangeCents)) today").font(Theme.body(15, weight: .semibold)).foregroundStyle(Market.tone(p.dayChangeCents))
+            }
+            Spacer()
+            Chip(text: p.controls.tradingEnabled ? "Trading on" : "Trading off",
+                 icon: p.controls.tradingEnabled ? "checkmark" : "pause.fill",
+                 color: p.controls.tradingEnabled ? Theme.gain : Theme.muted)
           }
           PortfolioChart(kidId: kidId)
           controls(p)
@@ -41,15 +47,19 @@ struct KidInvestingView: View {
   }
 
   private func controls(_ p: Portfolio) -> some View {
-    investSection("Controls") {
+    SectionCard("Controls") {
       Toggle(isOn: Binding(get: { p.controls.tradingEnabled }, set: { v in Task { await save(trading: v) } })) {
-        ListRow(icon: "chart.line.uptrend.xyaxis", title: "Trading", subtitle: "Off cancels open buys; they can still sell")
+        toggleLabel("chart.line.uptrend.xyaxis", Theme.gain, "Trading", "Off cancels open buys; they can still sell")
       }
       .tint(Theme.accent)
+      .padding(.vertical, Theme.Spacing.m)
+      RowDivider()
       Toggle(isOn: Binding(get: { p.controls.shortingEnabled }, set: { v in Task { await save(shorting: v) } })) {
-        ListRow(icon: "arrow.down.right", title: "Shorting", subtitle: "Betting a stock goes down")
+        toggleLabel("arrow.down.right", Theme.loss, "Shorting", "Betting a stock goes down")
       }
       .tint(Theme.accent)
+      .padding(.vertical, Theme.Spacing.m)
+      RowDivider()
       VStack(alignment: .leading, spacing: Theme.Spacing.s) {
         HStack {
           Text("Investing limit").font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text)
@@ -64,26 +74,28 @@ struct KidInvestingView: View {
         Text("Of all their money. Now \(Money.format(p.investedCents)) of \(Money.format(p.capCents)).")
           .font(Theme.body(13)).foregroundStyle(Theme.muted)
       }
+      .padding(.vertical, Theme.Spacing.m)
+    }
+  }
+
+  private func toggleLabel(_ icon: String, _ color: Color, _ title: String, _ subtitle: String) -> some View {
+    HStack(spacing: Theme.Spacing.m) {
+      IconCircle(systemName: icon, color: color)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text)
+        Text(subtitle).font(Theme.body(13)).foregroundStyle(Theme.muted)
+      }
     }
   }
 
   @ViewBuilder private func positions(_ p: Portfolio) -> some View {
-    investSection("Holdings") {
-      if p.positions.isEmpty { Text("No positions yet.").font(Theme.body(15)).foregroundStyle(Theme.muted) }
+    SectionCard("Holdings") {
+      if p.positions.isEmpty {
+        EmptyState(pose: .thinking, title: "No positions yet", text: "\(name) hasn't bought anything.", mascotSize: 72)
+      }
       ForEach(p.positions) { pos in
-        let live = Market.live(pos, price: app.realtime.price(for: pos.symbol)?.price)
-        HStack {
-          VStack(alignment: .leading, spacing: 2) {
-            Text(pos.symbol + (pos.isShort ? " · Short" : "")).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-            Text("\(Market.qty(pos.quantity)) \(pos.kind == .crypto ? "coins" : "shares")").font(Theme.body(13)).foregroundStyle(Theme.muted)
-          }
-          Spacer()
-          VStack(alignment: .trailing, spacing: 2) {
-            Text(Money.format(live.value)).font(Theme.body(16, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
-            Text(Money.signed(live.gain)).font(Theme.body(13, weight: .medium)).monospacedDigit().foregroundStyle(Market.tone(live.gain))
-          }
-        }
-        .frame(minHeight: Theme.Size.minTouch)
+        HoldingRow(position: pos)
+        if pos.id != p.positions.last?.id { RowDivider() }
       }
     }
   }
@@ -92,20 +104,28 @@ struct KidInvestingView: View {
     let all = p.orders ?? []
     let open = all.filter { $0.status == .open }
     if !open.isEmpty {
-      investSection("Open orders") {
+      SectionCard("Open orders") {
         ForEach(open) { o in
-          HStack {
+          HStack(spacing: Theme.Spacing.s) {
             OrderRow(order: o)
-            Button { Task { await cancel(o) } } label: { Image(systemName: "xmark.circle.fill") }
-              .foregroundStyle(Theme.muted).accessibilityLabel("Cancel \(o.symbol) order")
+            Button { Task { await cancel(o) } } label: {
+              Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.loss)
+                .frame(width: 30, height: 30).background(Theme.loss.opacity(0.14), in: Circle())
+                .frame(width: Theme.Size.minTouch, height: Theme.Size.minTouch)
+            }
+            .accessibilityLabel("Cancel \(o.symbol) order")
           }
+          if o.id != open.last?.id { RowDivider() }
         }
       }
     }
-    let recent = all.filter { $0.status != .open }.prefix(10)
+    let recent = Array(all.filter { $0.status != .open }.prefix(10))
     if !recent.isEmpty {
-      investSection("Recent trades") {
-        ForEach(Array(recent)) { OrderRow(order: $0) }
+      SectionCard("Recent trades") {
+        ForEach(recent) { o in
+          OrderRow(order: o)
+          if o.id != recent.last?.id { RowDivider() }
+        }
       }
     }
   }
