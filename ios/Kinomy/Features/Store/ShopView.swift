@@ -11,25 +11,24 @@ struct ShopView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center) {
           Text("Store").screenTitle()
           Spacer()
           if let cash = app.home?.balances.cashCents {
-            Text(Money.format(cash)).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.muted).monospacedDigit()
+            HStack(spacing: 6) {
+              Image(systemName: "banknote.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.gain)
+              Text(Money.format(cash)).font(Theme.body(15, weight: .semibold)).foregroundStyle(Theme.text).monospacedDigit()
+            }
+            .padding(.horizontal, Theme.Spacing.m).padding(.vertical, 7)
+            .background(Theme.surface, in: Capsule())
+            .accessibilityLabel("Cash \(Money.format(cash))")
           }
         }
         .padding(.top, Theme.Spacing.s)
 
         if let data = model.data {
           if data.items.isEmpty {
-            Card {
-              VStack(spacing: Theme.Spacing.m) {
-                Mascot(pose: .shrug, size: 90)
-                Text("The store is empty").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-                Text("Ask a parent to add something to buy.").font(Theme.body(14)).foregroundStyle(Theme.muted)
-              }
-              .frame(maxWidth: .infinity)
-            }
+            Card { EmptyState(pose: .shrug, title: "The store is empty", text: "Ask a parent to add something to buy.") }
           } else {
             LazyVGrid(columns: columns, spacing: Theme.Spacing.m) {
               ForEach(data.items) { item in
@@ -38,7 +37,7 @@ struct ShopView: View {
             }
           }
           if !data.myOrders.isEmpty {
-            Text("Your orders").sectionLabel().padding(.leading, Theme.Spacing.s).padding(.top, Theme.Spacing.s)
+            Text("Your orders").sectionLabel().padding(.leading, Theme.Spacing.s).padding(.top, Theme.Spacing.m)
             ListCard {
               ForEach(data.myOrders) { sale in SaleRow(sale: sale).listRow() }
             }

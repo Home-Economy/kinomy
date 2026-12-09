@@ -170,6 +170,7 @@ struct QuoteRowView: View {
     let px = live?.price ?? price
     let pct = Market.changePct(px, live?.prevClose ?? prevClose)
     HStack(spacing: Theme.Spacing.m) {
+      SymbolBadge(symbol: symbol)
       VStack(alignment: .leading, spacing: 2) {
         Text(symbol).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
         Text(trailingCaption ?? name).font(Theme.body(13)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -177,9 +178,12 @@ struct QuoteRowView: View {
       Spacer(minLength: Theme.Spacing.s)
       VStack(alignment: .trailing, spacing: 2) {
         RollingText(text: Market.price(px), value: px?.double ?? 0, font: Theme.body(16, weight: .semibold), pulse: true)
-        Text(Market.pct(pct)).font(Theme.body(13, weight: .medium)).monospacedDigit().foregroundStyle(Market.tone(pct))
+        Text(Market.pct(pct)).font(Theme.body(13, weight: .semibold)).monospacedDigit().foregroundStyle(Market.tone(pct))
+          .padding(.horizontal, 7).padding(.vertical, 2)
+          .background(Market.tone(pct).opacity(0.14), in: Capsule())
       }
     }
+    .padding(.vertical, Theme.Spacing.s)
     .frame(minHeight: Theme.Size.minTouch)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)

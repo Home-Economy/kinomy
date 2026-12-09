@@ -12,13 +12,9 @@ struct InviteView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: Theme.Spacing.xl) {
+      VStack(spacing: Theme.Spacing.l) {
         if fixedKind == nil {
-          Picker("Who", selection: $kind) {
-            Text("Kid").tag("kid")
-            Text("Parent").tag("parent")
-          }
-          .pickerStyle(.segmented)
+          PillSegments(options: [("kid", "Kid"), ("parent", "Parent")], selection: $kind)
         } else {
           Text("Add a kid").screenTitle().frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -27,35 +23,68 @@ struct InviteView: View {
           VStack(spacing: Theme.Spacing.l) {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
               let left = invite.expiresAt.timeIntervalSince(ctx.date)
+              let total = kind == "kid" ? 600.0 : 7 * 86_400.0
               VStack(spacing: Theme.Spacing.l) {
                 QRCodeImage(value: InviteLink.url(token: invite.token))
                   .padding(Theme.Spacing.l)
                   .background(Color.white, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-                  .frame(maxWidth: 280)
+                  .frame(maxWidth: 260)
                   .opacity(left > 0 ? 1 : 0.2)
                   .blur(radius: left > 0 ? 0 : 4)
-                Text(left > 0 ? "Expires \(invite.expiresAt.formatted(.relative(presentation: .numeric)))"
-                     : refreshing ? "Getting a new code…" : "Expired")
-                  .font(Theme.body(15, weight: .medium))
-                  .foregroundStyle(left > 0 || refreshing ? Theme.muted : Theme.loss)
+                VStack(spacing: Theme.Spacing.s) {
+                  if left > 0 {
+                    GeometryReader { geo in
+                      ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.surface2)
+                        Capsule().fill(Theme.accent).frame(width: geo.size.width * min(1, max(0, left / total)))
+                      }
+                    }
+                    .frame(width: 180, height: 6)
+                  }
+                  Text(left > 0 ? "Expires \(invite.expiresAt.formatted(.relative(presentation: .numeric)))"
+                       : refreshing ? "Getting a new code…" : "Expired")
+                    .font(Theme.body(14, weight: .medium))
+                    .foregroundStyle(left > 0 || refreshing ? Theme.muted : Theme.loss)
+                    .monospacedDigit()
+                }
               }
             }
-            Text(kind == "kid"
-                 ? "On your kid's phone: open kinomy, tap “I'm a kid: scan”, and scan this. They pick their name, $handle and PIN. Already have kinomy? They use Join with a code. Works once."
-                 : "Send this to the other parent. It works once.")
-              .font(Theme.body(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-            if kind == "parent" {
-              ShareLink(item: InviteLink.url(token: invite.token)) { Label("Share link", systemImage: "square.and.arrow.up") }
-                .buttonStyle(.pillSecondary)
-            }
+            Chip(text: "Works once", icon: "lock.fill", color: Theme.accentText)
           }
+          .padding(Theme.Spacing.xl)
+          .frame(maxWidth: .infinity)
+          .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+
+          if kind == "kid" {
+            SectionCard("On your kid's phone") {
+              step(1, "Open kinomy", "Tap “I'm a kid: scan”. Already have kinomy? Use Join with a code.")
+              RowDivider(inset: 44)
+              step(2, "Scan this code", "Hold their phone up to this screen.")
+              RowDivider(inset: 44)
+              step(3, "Make it theirs", "They pick a name, a $handle and a PIN.")
+            }
+          } else {
+            NoticeBanner(icon: "paperplane.fill", text: "Send this to the other parent. It works once and lasts 7 days.", color: Theme.accentText)
+            ShareLink(item: InviteLink.url(token: invite.token)) { Label("Share link", systemImage: "square.and.arrow.up") }
+              .buttonStyle(.pill)
+          }
+          AsyncPillButton(title: "New code", style: .pillSecondary) { await create() }
         } else {
-          Mascot(pose: .waving, size: 120)
+          VStack(spacing: Theme.Spacing.m) {
+            Mascot(pose: .waving, size: 120)
+            Text(kind == "kid" ? "Add a kid" : "Add a parent").font(Theme.body(18, weight: .semibold)).foregroundStyle(Theme.text)
+            Text(kind == "kid" ? "Make a code they scan on their phone. No email or password needed."
+                 : "Make a link the other parent opens to join your family.")
+              .font(Theme.body(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+          }
+          .padding(Theme.Spacing.xl)
+          .frame(maxWidth: .infinity)
+          .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+          AsyncPillButton(title: "Create code") { await create() }
         }
-        AsyncPillButton(title: invite == nil ? "Create code" : "New code") { await create() }
         ErrorText(message: error)
       }
-      .padding(Theme.Spacing.xl)
+      .padding(Theme.Spacing.l)
     }
     .screenBackground()
     .navigationTitle("Invite")
@@ -76,6 +105,20 @@ struct InviteView: View {
         if invite == nil { await create() }
       }
     }
+  }
+
+  private func step(_ n: Int, _ title: String, _ text: String) -> some View {
+    HStack(alignment: .top, spacing: Theme.Spacing.m) {
+      Text("\(n)").font(Theme.body(14, weight: .bold)).foregroundStyle(Theme.accentText)
+        .frame(width: 30, height: 30).background(Theme.accentTint, in: Circle())
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(Theme.body(15, weight: .semibold)).foregroundStyle(Theme.text)
+        Text(text).font(Theme.body(13)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.vertical, Theme.Spacing.m)
+    .accessibilityElement(children: .combine)
   }
 
   private func create(quiet: Bool = false) async {

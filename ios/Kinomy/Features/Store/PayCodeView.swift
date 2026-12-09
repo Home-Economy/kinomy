@@ -20,23 +20,34 @@ struct PayCodeView: View {
           Spacer()
           Button("Done") { dismiss() }.buttonStyle(.pill)
         } else {
-          Text("Show this to the parent at the register.").font(Theme.body(16)).foregroundStyle(Theme.muted)
-            .multilineTextAlignment(.center)
           TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let left = max(0, Int(code.expiresAt.timeIntervalSince(context.date).rounded(.up)))
             VStack(spacing: Theme.Spacing.l) {
-              QRCodeImage(value: "kinomy://pay?code=\(code.code)")
-                .padding(Theme.Spacing.l)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
-                .frame(maxWidth: 300)
-                .opacity(left == 0 ? 0.15 : 1)
-                .blur(radius: left == 0 ? 6 : 0)
-              Text(app.home?.me.displayName ?? "").font(Theme.body(20, weight: .semibold)).foregroundStyle(Theme.text)
+              VStack(spacing: Theme.Spacing.l) {
+                HStack(spacing: Theme.Spacing.m) {
+                  Avatar(name: app.home?.me.displayName ?? "", size: 44)
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text(app.home?.me.displayName ?? "").font(Theme.body(17, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text("Cash \(Money.format(app.home?.balances.cashCents ?? 0))")
+                      .font(Theme.body(13)).foregroundStyle(Theme.muted).monospacedDigit()
+                  }
+                  Spacer()
+                  CountdownRing(left: left, total: 60)
+                }
+                QRCodeImage(value: "kinomy://pay?code=\(code.code)")
+                  .padding(Theme.Spacing.l)
+                  .background(Color.white, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+                  .frame(maxWidth: 280)
+                  .opacity(left == 0 ? 0.15 : 1)
+                  .blur(radius: left == 0 ? 6 : 0)
+              }
+              .padding(Theme.Spacing.xl)
+              .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+
               if left > 0 {
-                ProgressView(value: Double(left), total: 60).tint(Theme.accent).frame(width: 180)
-                Text("Works once · \(left)s left").font(Theme.body(14)).foregroundStyle(Theme.muted).monospacedDigit()
+                NoticeBanner(icon: "storefront.fill", text: "Show this to the parent at the register. It works once.", color: Theme.accentText)
               } else {
-                Text("This code expired.").font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.loss)
+                NoticeBanner(icon: "clock.badge.xmark", text: "This code expired. Make a new one to pay.", color: Theme.loss)
                 ErrorText(message: error)
                 AsyncPillButton(title: "New code") { await newCode() }
               }
@@ -78,5 +89,26 @@ struct PayCodeView: View {
     } catch {
       self.error = errorMessage(error)
     }
+  }
+}
+
+/// Seconds left on the pay code, as a draining ring.
+private struct CountdownRing: View {
+  let left: Int
+  let total: Int
+
+  var body: some View {
+    let ratio = Double(left) / Double(total)
+    let color = left == 0 ? Theme.loss : left <= 10 ? Theme.amber : Theme.accentText
+    ZStack {
+      Circle().stroke(Theme.surface2, lineWidth: 4)
+      Circle().trim(from: 0, to: ratio)
+        .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+        .animation(.linear(duration: 0.5), value: ratio)
+      Text("\(left)").font(Theme.body(14, weight: .bold)).foregroundStyle(color).monospacedDigit()
+    }
+    .frame(width: 44, height: 44)
+    .accessibilityLabel("\(left) seconds left")
   }
 }

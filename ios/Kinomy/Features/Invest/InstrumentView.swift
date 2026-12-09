@@ -36,14 +36,26 @@ struct InstrumentView: View {
           stats(d)
           if let pos = d.position { positionCard(pos) }
           if !d.openOrders.isEmpty {
-            investSection("Open orders") {
-              ForEach(d.openOrders) { OrderRow(order: $0) }
+            SectionCard("Open orders") {
+              ForEach(d.openOrders) { o in
+                OrderRow(order: o)
+                if o.id != d.openOrders.last?.id { RowDivider() }
+              }
             }
           }
-          if !model.isParent { tradeButtons(d) }
         }
       }
       .padding(Theme.Spacing.l)
+    }
+    .safeAreaInset(edge: .bottom) {
+      if let d = detail, !model.isParent {
+        VStack(spacing: Theme.Spacing.s) { tradeButtons(d) }
+          .padding(.horizontal, Theme.Spacing.l)
+          .padding(.top, Theme.Spacing.m)
+          .padding(.bottom, Theme.Spacing.s)
+          .background(Theme.background.opacity(0.96).ignoresSafeArea(edges: .bottom))
+          .overlay(alignment: .top) { Rectangle().fill(Theme.divider).frame(height: 1) }
+      }
     }
     .screenBackground()
     .navigationTitle(symbol)
@@ -84,7 +96,18 @@ struct InstrumentView: View {
       return Market.cents(1, px) - Market.cents(1, prev)
     }()
     return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-      Text(d.name).font(Theme.body(15)).foregroundStyle(Theme.muted).lineLimit(1)
+      HStack(spacing: Theme.Spacing.m) {
+        SymbolBadge(symbol: symbol, size: 44)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(d.name).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+          HStack(spacing: 6) {
+            Text(symbol).font(Theme.body(13, weight: .medium)).foregroundStyle(Theme.muted)
+            Chip(text: d.kind == .crypto ? "Crypto" : d.kind == .etf ? "ETF" : "Stock",
+                 color: d.kind == .crypto ? Theme.amber : d.kind == .etf ? Theme.violet : Theme.sky)
+          }
+        }
+      }
+      .padding(.bottom, Theme.Spacing.s)
       RollingText(text: Market.price(px), value: px?.double ?? 0, font: Theme.display(44),
                   tracking: Theme.displayTracking(44), pulse: scrub == nil)
       HStack(spacing: 4) {
@@ -171,22 +194,41 @@ struct InstrumentView: View {
 
   private func positionCard(_ pos: Position) -> some View {
     let live = Market.live(pos, price: model.realtime.price(for: symbol)?.price)
-    return investSection(pos.isShort ? "Your short" : "Your position") {
-      stat(pos.kind == .crypto ? "Coins" : "Shares", Market.qty(pos.quantity))
-      stat("Value", Money.format(live.value))
-      stat(pos.isShort ? "Sold at" : "Average cost", Market.price(pos.avgCost))
-      stat("Gain", Money.signed(live.gain), tone: Market.tone(live.gain))
-      if pos.isShort {
-        stat("Margin held", Money.format(pos.marginCents))
-        if let c = pos.coverage { stat("Coverage", "\(Int((NSDecimalNumber(decimal: c).doubleValue * 100).rounded()))% (bought back under 120%)") }
+    return SectionCard(pos.isShort ? "Your short" : "Your position") {
+      HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(Money.format(live.value)).font(Theme.display(28)).tracking(Theme.displayTracking(28))
+            .foregroundStyle(Theme.text).monospacedDigit()
+          Text("\(Market.qty(pos.quantity)) \(pos.kind == .crypto ? "coins" : "shares")")
+            .font(Theme.body(13)).foregroundStyle(Theme.muted)
+        }
+        Spacer()
+        Text(Money.signed(live.gain)).font(Theme.body(15, weight: .bold)).monospacedDigit()
+          .foregroundStyle(Market.tone(live.gain))
+          .padding(.horizontal, 10).padding(.vertical, 5)
+          .background(Market.tone(live.gain).opacity(0.14), in: Capsule())
       }
-      if let tp = pos.exits?.takeProfit { stat("Auto-sell", Market.price(tp.price), tone: Theme.gain) }
-      if let sl = pos.exits?.stopLoss { stat("Loss limit", Market.price(sl.price), tone: Theme.loss) }
+      .padding(.vertical, Theme.Spacing.m)
+      RowDivider(inset: 0)
+      VStack(spacing: 0) {
+        stat(pos.isShort ? "Sold at" : "Average cost", Market.price(pos.avgCost))
+        if pos.isShort {
+          stat("Margin held", Money.format(pos.marginCents))
+          if let c = pos.coverage { stat("Coverage", "\(Int((NSDecimalNumber(decimal: c).doubleValue * 100).rounded()))% (bought back under 120%)") }
+        }
+        if let tp = pos.exits?.takeProfit { stat("Auto-sell", Market.price(tp.price), tone: Theme.gain) }
+        if let sl = pos.exits?.stopLoss { stat("Loss limit", Market.price(sl.price), tone: Theme.loss) }
+      }
+      .padding(.vertical, Theme.Spacing.s)
       if !model.isParent {
-        Button(pos.exits?.isEmpty == false ? "Edit exits" : "Add auto-sell or loss limit") { editingExits = pos }
-          .font(Theme.body(15, weight: .semibold))
-          .foregroundStyle(Theme.accentText)
-          .frame(minHeight: Theme.Size.minTouch)
+        RowDivider(inset: 0)
+        Button { editingExits = pos } label: {
+          Label(pos.exits?.isEmpty == false ? "Edit exits" : "Add auto-sell or loss limit", systemImage: "slider.horizontal.3")
+            .font(Theme.body(15, weight: .semibold))
+            .foregroundStyle(Theme.accentText)
+            .frame(maxWidth: .infinity, minHeight: Theme.Size.minTouch)
+        }
+        .padding(.vertical, Theme.Spacing.xs)
       }
     }
   }
@@ -197,7 +239,7 @@ struct InstrumentView: View {
       Spacer()
       Text(value).font(Theme.body(15, weight: .semibold)).monospacedDigit().foregroundStyle(tone)
     }
-    .frame(minHeight: 32)
+    .frame(minHeight: 34)
   }
 
   @ViewBuilder private func tradeButtons(_ d: InstrumentDetail) -> some View {

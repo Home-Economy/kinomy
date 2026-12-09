@@ -10,31 +10,27 @@ struct NotificationsView: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 0) {
+        LazyVStack(alignment: .leading, spacing: Theme.Spacing.xl) {
           if loaded && items.isEmpty {
-            VStack(spacing: Theme.Spacing.m) {
-              Mascot(pose: .sleeping, size: 100)
-              Text("All caught up").font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-            }
-            .frame(maxWidth: .infinity).padding(.top, 80)
+            EmptyState(pose: .sleeping, title: "All caught up",
+                       text: "Payments, chores and requests show up here.", mascotSize: 120)
+              .padding(.top, 60)
+          } else if !loaded {
+            ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 80)
           }
-          ForEach(items) { n in
-            HStack(alignment: .top, spacing: Theme.Spacing.m) {
-              IconCircle(systemName: icon(n.kind))
-              VStack(alignment: .leading, spacing: 2) {
-                Text(n.title).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-                Text(n.body).font(Theme.body(14)).foregroundStyle(Theme.muted)
-                Text(n.createdAt.formatted(.relative(presentation: .named)))
-                  .font(Theme.body(12)).foregroundStyle(Theme.muted)
+          ForEach(groups, id: \.title) { group in
+            SectionCard(group.title) {
+              ForEach(group.items) { n in
+                NotificationRow(notification: n, style: style(n.kind))
+                  .onAppear { if n.id == items.last?.id { Task { await load(more: true) } } }
+                if n.id != group.items.last?.id { RowDivider() }
               }
-              Spacer()
-              if !n.read { Circle().fill(Theme.accent).frame(width: 8, height: 8).padding(.top, 6) }
             }
-            .padding(.vertical, Theme.Spacing.m)
-            .onAppear { if n.id == items.last?.id { Task { await load(more: true) } } }
           }
         }
         .padding(.horizontal, Theme.Spacing.l)
+        .padding(.top, Theme.Spacing.s)
+        .padding(.bottom, Theme.Spacing.xxl)
       }
       .screenBackground()
       .navigationTitle("Notifications")
@@ -67,17 +63,67 @@ struct NotificationsView: View {
     loaded = true
   }
 
-  private func icon(_ kind: String) -> String {
-    switch kind {
-    case "payment_received": "arrow.down.left"
-    case "money_requested", "request_declined", "request_paid": "arrow.left.arrow.right"
-    case "chore_assigned", "chore_submitted", "chore_approved", "chore_sent_back": "checklist"
-    case "allowance_paid": "calendar"
-    case "interest_paid": "percent"
-    case "pin_locked", "pin_reset": "lock.fill"
-    case "member_joined": "person.badge.plus"
-    case "charged": "minus.circle.fill"
-    default: "bell.fill"
+  /// Notifications bucketed by day: Today, Yesterday, This week, Earlier.
+  private var groups: [(title: String, items: [AppNotification])] {
+    let cal = Calendar.current
+    let weekAgo = cal.date(byAdding: .day, value: -7, to: cal.startOfDay(for: .now)) ?? .distantPast
+    func bucket(_ d: Date) -> String {
+      if cal.isDateInToday(d) { return "Today" }
+      if cal.isDateInYesterday(d) { return "Yesterday" }
+      return d >= weekAgo ? "This week" : "Earlier"
     }
+    var out: [(title: String, items: [AppNotification])] = []
+    for n in items {
+      let b = bucket(n.createdAt)
+      if out.last?.title == b { out[out.count - 1].items.append(n) } else { out.append((b, [n])) }
+    }
+    return out
+  }
+
+  private func style(_ kind: String) -> (icon: String, color: Color) {
+    switch kind {
+    case "payment_received": ("arrow.down.left", Theme.gain)
+    case "money_requested", "request_declined", "request_paid": ("arrow.left.arrow.right", Theme.accentText)
+    case "chore_assigned", "chore_submitted", "chore_sent_back": ("checklist", Theme.violet)
+    case "chore_approved": ("checkmark.seal.fill", Theme.gain)
+    case "allowance_paid": ("calendar", Theme.sky)
+    case "interest_paid": ("sparkles", Theme.amber)
+    case "pin_locked", "pin_reset": ("lock.fill", Theme.loss)
+    case "member_joined": ("person.badge.plus", Theme.pink)
+    case "charged": ("minus.circle.fill", Theme.loss)
+    case "order_filled": ("chart.line.uptrend.xyaxis", Theme.gain)
+    case "order_canceled", "order_expired": ("xmark.circle.fill", Theme.muted)
+    case "store_receipt", "store_handed_over": ("bag.fill", Theme.pink)
+    default: ("bell.fill", Theme.accentText)
+    }
+  }
+}
+
+private struct NotificationRow: View {
+  let notification: AppNotification
+  let style: (icon: String, color: Color)
+
+  var body: some View {
+    let n = notification
+    HStack(alignment: .top, spacing: Theme.Spacing.m) {
+      IconCircle(systemName: style.icon, color: style.color)
+      VStack(alignment: .leading, spacing: 3) {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
+          Text(n.title).font(Theme.body(15, weight: n.read ? .medium : .semibold)).foregroundStyle(Theme.text)
+          Spacer(minLength: 0)
+          Text(n.createdAt.formatted(Calendar.current.isDateInToday(n.createdAt)
+                                     ? .dateTime.hour().minute()
+                                     : .dateTime.month(.abbreviated).day()))
+            .font(Theme.body(12, weight: .medium)).foregroundStyle(Theme.muted).monospacedDigit()
+        }
+        Text(n.body).font(Theme.body(14)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+      }
+      if !n.read {
+        Circle().fill(Theme.accent).frame(width: 8, height: 8).padding(.top, 6)
+          .accessibilityLabel("Unread")
+      }
+    }
+    .padding(.vertical, Theme.Spacing.m)
+    .accessibilityElement(children: .combine)
   }
 }
