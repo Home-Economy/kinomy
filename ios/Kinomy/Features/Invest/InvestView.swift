@@ -26,12 +26,11 @@ private struct KidInvestView: View {
           header(portfolio)
           PortfolioChart(onScrub: { scrub = $0 })
           badges(portfolio)
-          Card(padding: Theme.Spacing.l) {
-            HStack {
-              Text("Buying power").font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text)
-              Spacer()
-              Text(Money.format(portfolio.buyingPowerCents)).font(Theme.body(16, weight: .semibold)).monospacedDigit()
-            }
+          HStack(spacing: Theme.Spacing.m) {
+            StatTile(label: "Buying power", value: Money.format(portfolio.buyingPowerCents),
+                     icon: "bolt.fill", iconColor: Theme.amber)
+            StatTile(label: "Invested", value: Money.format(portfolio.investedCents),
+                     icon: "chart.pie.fill", iconColor: Theme.violet)
           }
           holdings(portfolio)
           watchlistSection
@@ -84,42 +83,29 @@ private struct KidInvestView: View {
       status.map { $0.stockFeedStale || $0.cryptoFeedStale } == true ? "Prices are delayed right now." : nil,
     ].compactMap { $0 }
     ForEach(notes, id: \.self) { note in
-      Label(note, systemImage: "info.circle")
-        .font(Theme.body(14, weight: .medium)).foregroundStyle(Theme.caramel)
+      NoticeBanner(icon: "info.circle.fill", text: note)
     }
   }
 
   @ViewBuilder private func holdings(_ p: Portfolio) -> some View {
     if !p.positions.isEmpty {
-      investSection("Holdings") {
+      SectionCard("Holdings") {
         ForEach(p.positions) { pos in
-          let live = Market.live(pos, price: model.realtime.price(for: pos.symbol)?.price)
           NavigationLink { InstrumentView(symbol: pos.symbol) } label: {
-            HStack {
-              VStack(alignment: .leading, spacing: 2) {
-                Text(pos.symbol + (pos.isShort ? " · Short" : "")).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-                Text("\(Market.qty(pos.quantity)) \(pos.kind == .crypto ? "coins" : "shares")").font(Theme.body(13)).foregroundStyle(Theme.muted)
-              }
-              Spacer()
-              VStack(alignment: .trailing, spacing: 2) {
-                Text(Money.format(live.value)).font(Theme.body(16, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
-                Text(Money.signed(live.gain)).font(Theme.body(13, weight: .medium)).monospacedDigit().foregroundStyle(Market.tone(live.gain))
-              }
-            }
-            .frame(minHeight: Theme.Size.minTouch)
-            .contentShape(Rectangle())
+            HoldingRow(position: pos)
           }
           .buttonStyle(.plain)
+          if pos.id != p.positions.last?.id { RowDivider() }
         }
       }
     }
   }
 
   private var watchlistSection: some View {
-    investSection("Watchlist") {
+    SectionCard("Watchlist") {
       if watchlist.isEmpty {
         NavigationLink { SearchView() } label: {
-          ListRow(icon: "star", title: "Find stocks and crypto", subtitle: "Tap the star on one to watch it")
+          NavRow(icon: "star.fill", color: Theme.amber, title: "Find stocks and crypto", subtitle: "Tap the star on one to watch it")
         }
         .buttonStyle(.plain)
       }
@@ -128,21 +114,33 @@ private struct KidInvestView: View {
           QuoteRowView(symbol: q.symbol, name: q.name, price: q.price, prevClose: q.prevClose)
         }
         .buttonStyle(.plain)
+        if q.id != watchlist.last?.id { RowDivider() }
       }
     }
   }
 
   private var links: some View {
-    investSection("More") {
-      NavigationLink { OrdersView() } label: {
-        ListRow(icon: "list.bullet.rectangle", title: "Orders") { Image(systemName: "chevron.right").foregroundStyle(Theme.muted) }
-      }
-      .buttonStyle(.plain)
-      NavigationLink { LeaderboardView() } label: {
-        ListRow(icon: "trophy", title: "Leaderboard") { Image(systemName: "chevron.right").foregroundStyle(Theme.muted) }
-      }
-      .buttonStyle(.plain)
+    HStack(spacing: Theme.Spacing.m) {
+      NavigationLink { OrdersView() } label: { linkTile("list.bullet.rectangle.fill", Theme.sky, "Orders", "Open and past") }
+        .buttonStyle(CardPressStyle())
+      NavigationLink { LeaderboardView() } label: { linkTile("trophy.fill", Theme.amber, "Leaderboard", "How you rank") }
+        .buttonStyle(CardPressStyle())
     }
+  }
+
+  private func linkTile(_ icon: String, _ color: Color, _ title: String, _ caption: String) -> some View {
+    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+      HStack {
+        IconCircle(systemName: icon, color: color)
+        Spacer()
+        Image(systemName: "arrow.up.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.muted)
+      }
+      Text(title).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
+      Text(caption).font(Theme.body(13)).foregroundStyle(Theme.muted)
+    }
+    .padding(Theme.Spacing.l)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
   }
 
   private func load() async {
@@ -159,6 +157,35 @@ private struct KidInvestView: View {
     } catch {
       self.error = errorMessage(error)
     }
+  }
+}
+
+/// One position: badge, symbol and size, live value and gain.
+struct HoldingRow: View {
+  @Environment(AppModel.self) private var model
+  let position: Position
+
+  var body: some View {
+    let pos = position
+    let live = Market.live(pos, price: model.realtime.price(for: pos.symbol)?.price)
+    HStack(spacing: Theme.Spacing.m) {
+      SymbolBadge(symbol: pos.symbol)
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 6) {
+          Text(pos.symbol).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
+          if pos.isShort { Chip(text: "Short", color: Theme.loss) }
+        }
+        Text("\(Market.qty(pos.quantity)) \(pos.kind == .crypto ? "coins" : "shares")").font(Theme.body(13)).foregroundStyle(Theme.muted)
+      }
+      Spacer()
+      VStack(alignment: .trailing, spacing: 2) {
+        Text(Money.format(live.value)).font(Theme.body(16, weight: .semibold)).monospacedDigit().foregroundStyle(Theme.text)
+        Text(Money.signed(live.gain)).font(Theme.body(13, weight: .semibold)).monospacedDigit().foregroundStyle(Market.tone(live.gain))
+      }
+    }
+    .padding(.vertical, Theme.Spacing.m)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
   }
 }
 

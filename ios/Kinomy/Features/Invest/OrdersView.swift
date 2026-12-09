@@ -1,36 +1,59 @@
 import SwiftUI
 
-/// Open orders (swipe to cancel) and finished ones, newest first.
+/// Open orders (tap × to cancel) and finished ones, newest first.
 struct OrdersView: View {
   @Environment(AppModel.self) private var model
   @State private var open: [Order] = []
   @State private var done: [Order] = []
   @State private var nextBefore: Int?
   @State private var error: String?
+  @State private var loaded = false
+  @State private var tab: Tab = .open
+  enum Tab: Hashable { case open, history }
 
   var body: some View {
-    List {
-      if let error { ErrorText(message: error).listRowBackground(Theme.background) }
-      Section("Open") {
-        if open.isEmpty { Text("No open orders.").foregroundStyle(Theme.muted) }
-        ForEach(open) { o in
-          OrderRow(order: o)
-            .swipeActions {
-              Button("Cancel", role: .destructive) { Task { await cancel(o) } }
+    ScrollView {
+      LazyVStack(alignment: .leading, spacing: Theme.Spacing.l) {
+        PillSegments(options: [(Tab.open, open.isEmpty ? "Open" : "Open (\(open.count))"), (Tab.history, "History")], selection: $tab)
+        ErrorText(message: error)
+        if !loaded {
+          ProgressView().tint(Theme.muted).frame(maxWidth: .infinity).padding(.top, 60)
+        } else if tab == .open {
+          if open.isEmpty {
+            Card { EmptyState(pose: .thinking, title: "No open orders", text: "Limit and stop orders wait here until they fill.") }
+          } else {
+            SectionCard(nil) {
+              ForEach(open) { o in
+                HStack(spacing: Theme.Spacing.s) {
+                  OrderRow(order: o)
+                  Button { Task { await cancel(o) } } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.loss)
+                      .frame(width: 30, height: 30).background(Theme.loss.opacity(0.14), in: Circle())
+                      .frame(width: Theme.Size.minTouch, height: Theme.Size.minTouch)
+                  }
+                  .accessibilityLabel("Cancel \(o.symbol) order")
+                }
+                .contextMenu {
+                  Button("Cancel order", systemImage: "xmark.circle", role: .destructive) { Task { await cancel(o) } }
+                }
+                if o.id != open.last?.id { RowDivider() }
+              }
             }
+          }
+        } else if done.isEmpty {
+          Card { EmptyState(pose: .shrug, title: "No trades yet", text: "Buy your first share and it shows up here.") }
+        } else {
+          SectionCard(nil) {
+            ForEach(done) { o in
+              OrderRow(order: o)
+                .onAppear { if o.id == done.last?.id { Task { await more() } } }
+              if o.id != done.last?.id { RowDivider() }
+            }
+          }
         }
       }
-      .listRowBackground(Theme.surface)
-      Section("History") {
-        if done.isEmpty { Text("No trades yet.").foregroundStyle(Theme.muted) }
-        ForEach(done) { o in
-          OrderRow(order: o)
-            .onAppear { if o.id == done.last?.id { Task { await more() } } }
-        }
-      }
-      .listRowBackground(Theme.surface)
+      .padding(Theme.Spacing.l)
     }
-    .scrollContentBackground(.hidden)
     .screenBackground()
     .navigationTitle("Orders")
     .task(id: model.tradingVersion) { await load() }
@@ -47,8 +70,11 @@ struct OrdersView: View {
       done = dp.orders
       nextBefore = dp.nextBeforeSeq
       error = nil
+      loaded = true
+      if open.isEmpty && !done.isEmpty && tab == .open { tab = .history }
     } catch {
       self.error = errorMessage(error)
+      loaded = true
     }
   }
 
@@ -79,14 +105,12 @@ struct OrderRow: View {
   var name: String? = nil
 
   var body: some View {
+    let buying = order.side == .buy || order.side == .cover
     HStack(spacing: Theme.Spacing.m) {
-      Text(order.side.rawValue.capitalized)
-        .font(Theme.body(14, weight: .semibold))
-        .foregroundStyle(order.side == .buy || order.side == .cover ? Theme.gain : Theme.loss)
-        .frame(width: 48, alignment: .leading)
+      IconCircle(systemName: buying ? "arrow.down.left" : "arrow.up.right", color: buying ? Theme.gain : Theme.loss)
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
-          Text("\(order.symbol) · \(OrderText.size(order))").font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.text)
+          Text("\(order.side.rawValue.capitalized) \(order.symbol) · \(OrderText.size(order))").font(Theme.body(15, weight: .medium)).foregroundStyle(Theme.text)
           if let role = order.exitRole {
             let tp = role == "take_profit"
             Text(tp ? "Auto-sell" : "Loss limit")
@@ -101,9 +125,10 @@ struct OrderRow: View {
           .font(Theme.body(13)).foregroundStyle(Theme.muted).lineLimit(1)
       }
       Spacer(minLength: Theme.Spacing.s)
-      Text(OrderText.status(order)).font(Theme.body(13, weight: .semibold))
-        .foregroundStyle(order.status == .filled ? Theme.gain : order.status == .open ? Theme.accentText : Theme.muted)
+      Chip(text: OrderText.status(order),
+           color: order.status == .filled ? Theme.gain : order.status == .open ? Theme.accentText : Theme.muted)
     }
+    .padding(.vertical, Theme.Spacing.m)
     .frame(minHeight: Theme.Size.minTouch)
     .accessibilityElement(children: .combine)
   }
