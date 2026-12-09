@@ -113,7 +113,7 @@ struct ChoresView: View {
     let recent = data.occurrences.filter { $0.status == .approved }
 
     if data.templates.isEmpty && data.occurrences.isEmpty {
-      EmptyChores(text: "Post a chore with a price. Kids claim it, send a photo, and you approve to pay.")
+      EmptyChores(title: "No chores yet", text: "Post a chore with a price. Kids claim it, send a photo, and you approve to pay.")
     }
     section("Needs review", review) { occ in
       ChoreRow(occurrence: occ, showAssignee: true) {
@@ -130,11 +130,9 @@ struct ChoresView: View {
     }
     if !data.templates.isEmpty {
       NavigationLink { ChoreTemplatesView(templates: data.templates) { await model.load(app) } } label: {
-        ListRow(icon: "repeat", title: "All chores", subtitle: "\(data.templates.count) active") {
-          Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
-        }
-        .padding(Theme.Spacing.l)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
+        NavRow(icon: "repeat", color: Theme.violet, title: "All chores", subtitle: "\(data.templates.count) active")
+          .padding(.horizontal, Theme.Spacing.l)
+          .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
       }
       .buttonStyle(.plain)
     }
@@ -164,7 +162,7 @@ struct ChoreRow<Trailing: View>: View {
 
   var body: some View {
     HStack(spacing: Theme.Spacing.m) {
-      IconCircle(systemName: occurrence.status == .approved ? "checkmark.seal.fill" : "checklist")
+      IconCircle(systemName: icon.name, color: icon.color)
       VStack(alignment: .leading, spacing: 2) {
         Text(occurrence.title).font(Theme.body(16, weight: .medium)).foregroundStyle(Theme.text).lineLimit(2)
         Text(subtitle).font(Theme.body(13)).foregroundStyle(occurrence.status == .sentBack ? Theme.loss : Theme.muted).lineLimit(2)
@@ -174,6 +172,16 @@ struct ChoreRow<Trailing: View>: View {
         Text(Money.format(occurrence.priceCents)).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text).monospacedDigit()
         trailing
       }
+    }
+  }
+
+  private var icon: (name: String, color: Color) {
+    switch occurrence.status {
+    case .approved: ("checkmark.seal.fill", Theme.gain)
+    case .submitted: ("hourglass", Theme.amber)
+    case .sentBack: ("arrow.uturn.backward", Theme.loss)
+    case .claimed: ("hand.raised.fill", Theme.sky)
+    default: ("checklist", Theme.violet)
     }
   }
 
@@ -230,15 +238,10 @@ struct AsyncSmallPill: View {
 }
 
 private struct EmptyChores: View {
+  var title = "Nothing to do"
   let text: String
 
   var body: some View {
-    Card {
-      VStack(spacing: Theme.Spacing.m) {
-        Mascot(pose: .chores, size: 90)
-        Text(text).font(Theme.body(15)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-      }
-      .frame(maxWidth: .infinity)
-    }
+    Card { EmptyState(pose: .chores, title: title, text: text) }
   }
 }
