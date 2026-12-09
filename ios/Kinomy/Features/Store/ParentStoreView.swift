@@ -31,12 +31,10 @@ struct ParentStoreView: View {
         }
         .padding(.top, Theme.Spacing.s)
 
-        Picker("Section", selection: $section) {
-          ForEach(Section.allCases, id: \.self) { s in
-            Text(s == .handOver && (model.data?.toHandOver.count ?? 0) > 0 ? "\(s.rawValue) (\(model.data!.toHandOver.count))" : s.rawValue).tag(s)
-          }
-        }
-        .pickerStyle(.segmented)
+        PillSegments(options: Section.allCases.map { s in
+          let n = model.data?.toHandOver.count ?? 0
+          return (s, s == .handOver && n > 0 ? "\(s.rawValue) (\(n))" : s.rawValue)
+        }, selection: $section)
 
         ErrorText(message: error ?? model.error)
         if let data = model.data {
@@ -171,9 +169,7 @@ struct EmptyCard: View {
   var body: some View {
     Card {
       VStack(spacing: Theme.Spacing.m) {
-        Mascot(pose: .sleeping, size: 80)
-        Text(title).font(Theme.body(16, weight: .semibold)).foregroundStyle(Theme.text)
-        Text(text).font(Theme.body(14)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+        EmptyState(pose: .sleeping, title: title, text: text, mascotSize: 80)
       }
       .frame(maxWidth: .infinity)
     }

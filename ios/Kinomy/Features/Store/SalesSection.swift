@@ -14,10 +14,16 @@ struct SalesSection: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-      HStack {
+      HStack(spacing: Theme.Spacing.m) {
         if let page {
-          Text("Today ").font(Theme.body(15)).foregroundStyle(Theme.muted)
-            + Text(Money.format(page.todayCents)).font(Theme.body(15, weight: .semibold)).foregroundStyle(Theme.text)
+          HStack(spacing: Theme.Spacing.m) {
+            IconCircle(systemName: "chart.bar.fill", color: Theme.gain)
+            VStack(alignment: .leading, spacing: 0) {
+              Text("Sold today").font(Theme.body(13, weight: .medium)).foregroundStyle(Theme.muted)
+              Text(Money.format(page.todayCents)).font(Theme.display(22)).tracking(Theme.displayTracking(22))
+                .foregroundStyle(Theme.text).monospacedDigit()
+            }
+          }
         }
         Spacer()
         if kids.count > 1 {
@@ -26,8 +32,12 @@ struct SalesSection: View {
             ForEach(kids) { Text($0.displayName).tag(Optional($0.membershipId)) }
           }
           .tint(Theme.accentText)
+          .padding(.horizontal, Theme.Spacing.xs)
+          .background(Theme.surface2, in: Capsule())
         }
       }
+      .padding(Theme.Spacing.l)
+      .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
       ErrorText(message: error)
       if let page {
         if page.items.isEmpty {

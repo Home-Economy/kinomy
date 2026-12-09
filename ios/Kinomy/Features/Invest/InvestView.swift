@@ -189,16 +189,6 @@ struct HoldingRow: View {
   }
 }
 
-/// A titled card of rows, like the parent screens use.
-func investSection<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-  VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-    Text(title).sectionLabel().padding(.leading, Theme.Spacing.s)
-    VStack(spacing: Theme.Spacing.s) { content() }
-      .padding(Theme.Spacing.l)
-      .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-  }
-}
-
 private struct ParentInvestView: View {
   var body: some View {
     LeaderboardView(linksToKids: true)
