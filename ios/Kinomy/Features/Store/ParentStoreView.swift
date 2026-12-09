@@ -71,7 +71,7 @@ struct ParentStoreView: View {
       ListCard {
         ForEach(sales) { sale in
           SaleRow(sale: sale, subtitle: "\(sale.kid.displayName) · \(Money.format(sale.totalCents)) · \((sale.paidAt ?? sale.createdAt).formatted(.relative(presentation: .named)))") {
-            AsyncPillButton(title: "Handed over") { await markHandedOver(sale) }.frame(width: 140)
+            AsyncSmallPill(title: "Hand over") { await markHandedOver(sale) }
           }
           .listRow()
           .onTapGesture { openSale = sale }

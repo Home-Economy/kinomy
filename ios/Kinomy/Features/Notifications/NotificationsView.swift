@@ -91,6 +91,9 @@ struct NotificationsView: View {
     case "pin_locked", "pin_reset": ("lock.fill", Theme.loss)
     case "member_joined": ("person.badge.plus", Theme.pink)
     case "charged": ("minus.circle.fill", Theme.loss)
+    case "order_filled": ("chart.line.uptrend.xyaxis", Theme.gain)
+    case "order_canceled", "order_expired": ("xmark.circle.fill", Theme.muted)
+    case "store_receipt", "store_handed_over": ("bag.fill", Theme.pink)
     default: ("bell.fill", Theme.accentText)
     }
   }
